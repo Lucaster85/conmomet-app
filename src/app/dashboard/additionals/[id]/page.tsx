@@ -27,6 +27,7 @@ import {
 import { useAuth } from '../../../../utils/auth';
 import { ConflictError } from '../../../../utils/apiErrors';
 import { findPrice } from '../../../../utils/materialPrices';
+import { formatMoney } from '../../../../utils/billing';
 import { BUDGET_STATUS_CHIP, PROJECT_STATUS_LABELS } from '../../../../utils/additionalStatus';
 import { assigneesLabel, canNotifyFinish } from '../../../../utils/additionalFinish';
 
@@ -311,8 +312,22 @@ export default function AdditionalDetailPage() {
   const budgetChip = budget ? BUDGET_STATUS_CHIP[budget.status] : null;
 
   // ----- Grilla de materiales -----
-  const gridTemplate = ['minmax(0, 2.4fr)', 'minmax(0, 1.8fr)', '88px', '110px', ...(hasCostsRead ? ['140px'] : []), '40px'].join(' ');
-  const headers = ['Material', 'Proveedor', 'Cant.', 'Unidad', ...(hasCostsRead ? ['Costo real'] : []), ''];
+  // Total por línea = cantidad × costo real (sin margen: acá nunca hay precio al cliente). Sin costo cargado no hay total.
+  // El snapshot puede llegar como string (DECIMAL de Sequelize): Number() es obligatorio.
+  const lineCurrency = (item: AdditionalMaterialItem): BudgetCurrency => item.material_cost_currency || budgetCurrency;
+  const lineTotal = (item: AdditionalMaterialItem): number | null =>
+    item.material_cost_snapshot == null ? null : (Number(item.quantity) || 0) * (Number(item.material_cost_snapshot) || 0);
+  const totalsByCurrency = items.reduce<Record<BudgetCurrency, number>>((acc, item) => {
+    acc[lineCurrency(item)] += lineTotal(item) ?? 0;
+    return acc;
+  }, { ARS: 0, USD: 0 });
+  const grandTotalLabel = (['ARS', 'USD'] as BudgetCurrency[])
+    .filter((currency) => totalsByCurrency[currency] !== 0)
+    .map((currency) => formatMoney(totalsByCurrency[currency], currency))
+    .join(' + ') || formatMoney(0, budgetCurrency);
+
+  const gridTemplate = ['minmax(0, 2.4fr)', 'minmax(0, 1.8fr)', '88px', '110px', ...(hasCostsRead ? ['140px', '130px'] : []), '40px'].join(' ');
+  const headers = ['Material', 'Proveedor', 'Cant.', 'Unidad', ...(hasCostsRead ? ['Costo real', 'Total'] : []), ''];
 
   const renderItem = (item: AdditionalMaterialItem, idx: number) => {
     const lbl = (text: string) => (stacked ? text : '');
@@ -355,6 +370,13 @@ export default function AdditionalDetailPage() {
         onChange={(cost) => updateItem(idx, { material_cost_snapshot: cost, material_cost_currency: item.material_cost_currency || budgetCurrency })}
       />
     );
+    const total = lineTotal(item);
+    const totalField = !hasCostsRead ? null : (
+      <Box sx={{ minWidth: 0, textAlign: stacked ? 'left' : 'right', pr: stacked ? 0 : 1 }}>
+        {stacked && <Typography variant="caption" color="text.secondary" display="block">Total</Typography>}
+        <Typography variant="body2" fontWeight={600} noWrap>{total == null ? '—' : formatMoney(total, lineCurrency(item))}</Typography>
+      </Box>
+    );
     const removeButton = materialsReadOnly ? <Box /> : (
       <Tooltip title="Quitar material">
         <IconButton size="small" color="error" onClick={() => removeItem(idx)}><DeleteIcon fontSize="small" /></IconButton>
@@ -364,7 +386,7 @@ export default function AdditionalDetailPage() {
     if (!stacked) {
       return (
         <Box key={idx} sx={{ display: 'grid', gridTemplateColumns: gridTemplate, gap: 1, alignItems: 'center', py: 0.75, borderBottom: '1px solid', borderColor: 'divider' }}>
-          {materialField}{providerField}{quantityField}{unitField}{costField}
+          {materialField}{providerField}{quantityField}{unitField}{costField}{totalField}
           <Box textAlign="center">{removeButton}</Box>
         </Box>
       );
@@ -379,7 +401,7 @@ export default function AdditionalDetailPage() {
             {removeButton}
           </Box>
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 1.5 }}>
-            {quantityField}{unitField}{costField}
+            {quantityField}{unitField}{costField}{totalField}
           </Box>
         </Stack>
       </Box>
@@ -550,6 +572,13 @@ export default function AdditionalDetailPage() {
             <Stack spacing={stacked ? 1.5 : 0} sx={{ mt: stacked ? 0 : 0.5 }}>
               {items.map((item, idx) => renderItem(item, idx))}
             </Stack>
+            {hasCostsRead && (
+              <Box display="flex" justifyContent="flex-end" alignItems="baseline" gap={1} pt={1.5} mt={stacked ? 1.5 : 0}
+                sx={{ borderTop: stacked ? 'none' : '2px solid', borderColor: 'divider' }}>
+                <Typography variant="body2" color="text.secondary">Total general</Typography>
+                <Typography variant="subtitle1" fontWeight={700}>{grandTotalLabel}</Typography>
+              </Box>
+            )}
           </Box>
         )}
         {!materialsReadOnly && (
