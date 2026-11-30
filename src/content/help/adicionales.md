@@ -54,7 +54,13 @@ detalle está en el tema **Proyectos**, sección "Horas manuales".
 ## Cargar materiales
 
 En la sección **Materiales** del adicional se cargan **material, cantidad, unidad, proveedor** y —con
-permiso para ver costos— el **costo real**. Los materiales **viven en el presupuesto** del adicional.
+permiso para ver costos— el **costo real** (por unidad). Los materiales **viven en el presupuesto** del adicional.
+
+Con el permiso de costos, cada línea muestra además su **Total** (cantidad × costo real) y, debajo de la
+lista, el **Total general** de los materiales. Si hay líneas en pesos y en dólares, el total general se
+muestra separado por moneda. Una línea sin costo cargado no suma (se ve "—"). Los totales se recalculan
+mientras se edita, antes de guardar.
+
 **No se carga ni se ve el margen ni el precio al cliente**: eso lo define quien arma el presupuesto, y
 si ya cargó un margen, **se conserva** al editar cantidades desde acá. Los materiales nuevos nacen con
 margen 0.
@@ -141,7 +147,7 @@ tema **Filtros de los listados**).
 
 El acceso al módulo se asigna con los permisos **additionals_***. Alcanza con ellos para crear
 adicionales y cargar materiales, sin necesidad de acceso a Presupuestos ni a Proyectos (esos accesos
-solo habilitan los enlaces a esas pantallas). Sin el permiso de costos no se ve el costo real.
+solo habilitan los enlaces a esas pantallas). Sin el permiso de costos no se ve el costo real ni los totales de materiales.
 
 El botón **"Notificar finalización"** requiere el permiso de **modificar adicionales**
 (**additionals_update**). La lista de personas a las que se puede avisar no pide ningún permiso extra.
