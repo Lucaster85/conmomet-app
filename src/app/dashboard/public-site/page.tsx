@@ -41,6 +41,7 @@ function SiteContentScreen() {
   const [defaults, setDefaults] = useState<SiteDefaults | null>(null);
   const [loading, setLoading] = useState(canSite);
   const [noSite, setNoSite] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -48,7 +49,9 @@ function SiteContentScreen() {
   const reload = useCallback(async () => {
     try {
       setData(await SiteContentService.getAll());
+      setLoadFailed(false);
     } catch (err) {
+      setLoadFailed(true);
       setError(err instanceof Error ? err.message : 'Error al cargar el contenido del sitio web');
     }
   }, []);
@@ -68,6 +71,8 @@ function SiteContentScreen() {
         setDefaults(manifest);
         setNoSite(!manifest);
       } catch (err) {
+        // No es lo mismo que "este ambiente no tiene sitio": acá falló la API, y el mensaje tiene que decirlo.
+        setLoadFailed(true);
         setError(err instanceof Error ? err.message : 'Error al cargar el contenido del sitio web');
       } finally {
         setLoading(false);
@@ -92,6 +97,13 @@ function SiteContentScreen() {
 
   const renderTab = () => {
     if (activeTab === 'articles') return <ArticlesTab />;
+    if (loadFailed) {
+      return (
+        <Alert severity="error">
+          No se pudo cargar el contenido del sitio web desde el servidor. Si el problema sigue, avisá al administrador.
+        </Alert>
+      );
+    }
     if (noSite || !data || !defaults) {
       return <Alert severity="info">Este ambiente no tiene un sitio web público configurado, así que no hay nada para editar acá.</Alert>;
     }
