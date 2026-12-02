@@ -435,9 +435,9 @@ export default function ProjectsPage() {
             <TableHead>
               <TableRow sx={{ bgcolor: 'grey.50' }}>
                 <TableCell><strong>Código</strong></TableCell>
+                <TableCell><strong>N° Cot. Cliente</strong></TableCell>
                 <TableCell><strong>Nombre</strong></TableCell>
                 <TableCell><strong>Cliente</strong></TableCell>
-                <TableCell><strong>N° Cot. Cliente</strong></TableCell>
                 <TableCell><strong>Estado</strong></TableCell>
                 <TableCell sx={{ minWidth: 200 }}><strong>Progreso de Horas</strong></TableCell>
                 {hasBudgetsRead && <TableCell><strong>Presupuesto</strong></TableCell>}
@@ -456,6 +456,11 @@ export default function ProjectsPage() {
                   <TableRow key={proj.id} hover>
                     <TableCell><Typography variant="body2" color="text.secondary" fontWeight="medium">{proj.code}</Typography></TableCell>
                     <TableCell>
+                      <Typography variant="body2" color={proj.quote_request?.client_quote_number ? 'text.primary' : 'text.secondary'}>
+                        {proj.quote_request?.client_quote_number || '—'}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
                       <Box display="flex" alignItems="center" gap={1}>
                         <Typography fontWeight="medium">{proj.name}</Typography>
                         {!!proj.subproject_count && (
@@ -471,11 +476,6 @@ export default function ProjectsPage() {
                           👥 {proj.supervisors.length} supervisor(es)
                         </Typography>
                       )}
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2" color={proj.quote_request?.client_quote_number ? 'text.primary' : 'text.secondary'}>
-                        {proj.quote_request?.client_quote_number || '—'}
-                      </Typography>
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2" color={proj.status === 'active' ? 'success.main' : 'text.secondary'} fontWeight="medium">
