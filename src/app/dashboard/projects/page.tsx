@@ -338,7 +338,7 @@ export default function ProjectsPage() {
       <ListFilters
         search={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Buscar por código o nombre del proyecto…"
+        searchPlaceholder="Buscar por código, nombre o N° de cotización/presupuesto del cliente…"
         onClear={clearFilters}
         hasActiveFilters={hasActiveFilters}
       >
@@ -385,6 +385,9 @@ export default function ProjectsPage() {
                       )}
                     </Box>
                     <Typography variant="body2" color="text.secondary">{proj.client?.razonSocial}</Typography>
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      N° Cot. Cliente: {proj.quote_request?.client_quote_number || '—'}
+                    </Typography>
                     {proj.supervisors && proj.supervisors.length > 0 && (
                       <Typography variant="caption" color="primary.main" display="block" sx={{ mt: 0.5 }}>
                         👥 {proj.supervisors.length} supervisor(es)
@@ -434,6 +437,7 @@ export default function ProjectsPage() {
                 <TableCell><strong>Código</strong></TableCell>
                 <TableCell><strong>Nombre</strong></TableCell>
                 <TableCell><strong>Cliente</strong></TableCell>
+                <TableCell><strong>N° Cot. Cliente</strong></TableCell>
                 <TableCell><strong>Estado</strong></TableCell>
                 <TableCell sx={{ minWidth: 200 }}><strong>Progreso de Horas</strong></TableCell>
                 {hasBudgetsRead && <TableCell><strong>Presupuesto</strong></TableCell>}
@@ -443,7 +447,7 @@ export default function ProjectsPage() {
             <TableBody>
               {projects.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={hasBudgetsRead ? 7 : 6} align="center" sx={{ py: 4 }}>
+                  <TableCell colSpan={hasBudgetsRead ? 8 : 7} align="center" sx={{ py: 4 }}>
                     <Typography variant="body2" color="text.secondary">{emptyMessage}</Typography>
                   </TableCell>
                 </TableRow>
@@ -467,6 +471,11 @@ export default function ProjectsPage() {
                           👥 {proj.supervisors.length} supervisor(es)
                         </Typography>
                       )}
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="body2" color={proj.quote_request?.client_quote_number ? 'text.primary' : 'text.secondary'}>
+                        {proj.quote_request?.client_quote_number || '—'}
+                      </Typography>
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2" color={proj.status === 'active' ? 'success.main' : 'text.secondary'} fontWeight="medium">

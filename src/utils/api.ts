@@ -843,6 +843,8 @@ export interface Project {
   subprojects?: (Project & { consumed_hours_own?: number })[];
   subproject_count?: number;
   budget?: Budget;
+  // PC del cliente del presupuesto del proyecto (FLOWS.md §87). No se gatea por budgets_read; un adicional → null.
+  quote_request?: { id: number; number: string; client_quote_number: string | null } | null;
   supervisors?: { id: number; name: string; lastname: string }[];
   createdAt: string;
 }
