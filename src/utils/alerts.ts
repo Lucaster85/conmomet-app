@@ -9,6 +9,7 @@ export type AlertType =
   | 'tool_in_repair'
   | 'salary_advance_deletion'
   | 'loan_change'
+  | 'termination_pending_confirm'
   | 'termination_agreement'
   | 'additional_pending_budget'
   | 'budget_awaiting_response'
@@ -30,6 +31,7 @@ export const ALERT_ORDER: AlertType[] = [
   'tool_in_repair',
   'salary_advance_deletion',
   'loan_change',
+  'termination_pending_confirm',
   'termination_agreement',
   'additional_pending_budget',
   'budget_awaiting_response',
@@ -51,6 +53,7 @@ export const ALERT_SHORT_LABEL: Record<AlertType, string> = {
   tool_in_repair: 'Herramientas',
   salary_advance_deletion: 'Adelantos anulados',
   loan_change: 'Préstamos modificados',
+  termination_pending_confirm: 'Egresos a confirmar',
   termination_agreement: 'Cuotas de egreso vencidas',
   additional_pending_budget: 'Adicionales a presupuestar',
   budget_awaiting_response: 'Presupuestos sin respuesta',

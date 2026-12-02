@@ -9,6 +9,8 @@ Además de las quincenas, en junio y diciembre aparece una liquidación aparte: 
 
 Un empleado dado de baja **ya no entra en las quincenas**: desde que se confirma su egreso queda inactivo y todo lo que le corresponde (haberes hasta el último día, aguinaldo, vacaciones, indemnización) se paga en su **liquidación final**, que vive aparte (ver "Liquidación final" más abajo).
 
+Un empleado con un **egreso en curso** (aunque todavía esté en borrador, sin confirmar) cuyo último día entra en la quincena que se está generando **no se genera**: al tocar "Generar" se informa qué empleados quedaron afuera y por qué. Si ese empleado ya tenía un borrador de una corrida anterior, se elimina solo, revirtiendo lo que ya tenía descontado (cuotas de préstamo, adelantos).
+
 ## Jornalizados, Mensualizados y Quincenales
 
 Las tres figuras de empleado se liquidan distinto:
@@ -30,6 +32,13 @@ puede tocar varias veces como vista previa/estimado — **mientras la liquidaci�
 siga en Borrador**, cada vez que se genera se recalcula sola con los datos que haya cargados en
 ese momento (horas, vacaciones, licencias, faltas). En cuanto se **Confirma**, deja de
 recalcularse.
+
+## Eliminar un borrador de liquidación
+
+El ícono de la papelera, al lado de "Confirmar", elimina el borrador de un empleado revirtiendo lo
+que ya tenía descontado (cuotas de préstamo, adelantos vinculados). Funciona **incluso con la
+quincena cerrada** — solo se rechaza si la quincena ya está **pagada**. Una regeneración
+posterior vuelve a crear el borrador desde cero.
 
 ## Buscar un empleado en el listado
 

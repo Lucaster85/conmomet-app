@@ -29,14 +29,17 @@ Un **egreso** es el trámite de dar de baja a un empleado: renuncia, despido o r
 
 ### Confirmar
 
-Se confirma desde la pestaña **Egreso**, con el botón **Confirmar egreso**. El sistema no deja confirmar si:
+Se confirma desde la pestaña **Egreso**, con el botón **Confirmar egreso**. El único motivo que frena la confirmación es que **la fecha de egreso todavía no llegó**: confirmá a partir de esa fecha, hasta entonces el empleado sigue activo y cobra normal.
 
-- **La fecha de egreso todavía no llegó.** Confirmá a partir de esa fecha; hasta entonces el empleado sigue activo y cobra normal.
-- **Hay una liquidación en borrador** de una quincena que llega hasta la fecha de egreso. Eliminala antes: los haberes hasta el último día se pagan en la liquidación final y, si no, se pagarían dos veces.
+Si hay una **liquidación en borrador** de la quincena en curso (una que llega hasta la fecha de egreso), el diálogo de confirmación la muestra con su quincena y, si corresponde, avisa que tiene ajustes manuales o cuotas de préstamo imputadas. Al confirmar, ese borrador se **elimina** (revirtiendo lo que ya tenía descontado) y los haberes hasta el último día se pagan en la **liquidación final**, para que no se paguen dos veces. También se puede eliminar a mano, sin confirmar el egreso, con el botón de **Liquidaciones** (ver *Quincenas*) — incluso si la quincena ya está cerrada; solo no se puede si ya está pagada.
+
+Si un egreso queda **en borrador con la fecha de egreso ya pasada**, aparece la tarjeta **"Egresos a confirmar"** en el tablero — para que no quede un mes entero en suspenso sin que nadie lo note.
 
 ### Anular
 
 **Anular egreso** pide un **motivo** (queda registrado). Si el egreso estaba confirmado, el empleado **vuelve a estar activo** y se borra la fecha de egreso. Sirve para una renuncia retractada o un egreso cargado por error. Los documentos quedan en el legajo. No se puede anular un egreso ya liquidado y pagado.
+
+> Anular **no restituye** el borrador de liquidación que se eliminó al confirmar: si la quincena sigue abierta se recupera regenerándola, y si está cerrada el período queda sin liquidación para ese empleado.
 
 Después de anular se puede cargar un egreso nuevo.
 
