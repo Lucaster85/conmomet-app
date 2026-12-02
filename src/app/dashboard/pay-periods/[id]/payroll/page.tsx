@@ -9,7 +9,7 @@ import {
 import AppDialog from '@/components/common/AppDialog';
 import FeedbackModal from '../../../../../components/FeedbackModal';
 import GearSpinner from '../../../../../components/GearSpinner';
-import { RefreshOutlined as RefreshIcon, EditOutlined as EditIcon, CheckCircleOutlined as ConfirmIcon, CalculateOutlined as CalcIcon, ArrowBackOutlined as BackIcon, PaymentOutlined as PaymentIcon, VisibilityOutlined as ViewIcon, PrintOutlined as PrintIcon, DrawOutlined as SignatureIcon } from '@mui/icons-material';
+import { RefreshOutlined as RefreshIcon, EditOutlined as EditIcon, CheckCircleOutlined as ConfirmIcon, CalculateOutlined as CalcIcon, ArrowBackOutlined as BackIcon, PaymentOutlined as PaymentIcon, VisibilityOutlined as ViewIcon, PrintOutlined as PrintIcon, DrawOutlined as SignatureIcon, DeleteOutlined as DeleteDraftIcon } from '@mui/icons-material';
 import Divider from '@mui/material/Divider';
 import { TableChartOutlined as ExcelIcon } from '@mui/icons-material';
 import { PayrollEntry, PayrollService, PayPeriod, PayrollLine, PayrollAdjustment, LoanInstallment, LookupService } from '../../../../../utils/api';
@@ -87,6 +87,9 @@ export default function PayrollPage() {
   const [signEntry, setSignEntry] = useState<any>(null);
   const [signatureFile, setSignatureFile] = useState<File | null>(null);
   const [savingSignature, setSavingSignature] = useState(false);
+
+  const [deleteEntry, setDeleteEntry] = useState<PayrollEntry | null>(null);
+  const [deletingDraft, setDeletingDraft] = useState(false);
 
   // Filtro en memoria a propósito: GET /payroll/:id ya trae la quincena completa (acotada por la
   // cantidad de empleados, no crece con el uso) y no pagina. Cada palabra tiene que aparecer en
@@ -187,12 +190,31 @@ export default function PayrollPage() {
   const handleGenerate = async () => {
     try {
       setLoading(true);
-      await PayrollService.generate(payPeriodId);
-      setSuccess('Liquidación generada/actualizada');
+      const { skipped } = await PayrollService.generate(payPeriodId);
+      setSuccess(
+        skipped.length > 0
+          ? `Liquidación generada/actualizada. No se generó la liquidación de ${skipped.length} empleado(s) con egreso en curso: ${skipped.map((s) => s.employee_name).join(', ')}.`
+          : 'Liquidación generada/actualizada'
+      );
       loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al generar');
       setLoading(false);
+    }
+  };
+
+  const handleDeleteDraft = async () => {
+    if (!deleteEntry) return;
+    try {
+      setDeletingDraft(true);
+      await PayrollService.delete(deleteEntry.id);
+      setSuccess('Borrador de liquidación eliminado');
+      setDeleteEntry(null);
+      loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al eliminar el borrador');
+    } finally {
+      setDeletingDraft(false);
     }
   };
 
@@ -734,6 +756,13 @@ export default function PayrollPage() {
                             <ConfirmIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
+                        {period?.status !== 'paid' && (
+                          <Tooltip title="Eliminar borrador">
+                            <IconButton size="small" color="error" onClick={() => setDeleteEntry(e as unknown as PayrollEntry)}>
+                              <DeleteDraftIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        )}
                       </>
                     )}
                     {e.status === 'confirmed' && (
@@ -966,6 +995,9 @@ export default function PayrollPage() {
                             );
                           })()}
                           <Tooltip title="Confirmar liquidación"><IconButton size="small" color="success" onClick={() => handleConfirm(e.id as number)}><ConfirmIcon fontSize="small" /></IconButton></Tooltip>
+                          {period?.status !== 'paid' && (
+                            <Tooltip title="Eliminar borrador"><IconButton size="small" color="error" onClick={() => setDeleteEntry(e as unknown as PayrollEntry)}><DeleteDraftIcon fontSize="small" /></IconButton></Tooltip>
+                          )}
                         </>
                       )}
                       {e.status === 'confirmed' && (
@@ -1390,6 +1422,28 @@ export default function PayrollPage() {
           <Button onClick={() => { setSignEntry(null); setSignatureFile(null); }} disabled={savingSignature}>Cancelar</Button>
           <Button variant="contained" onClick={handleAttachSignature} disabled={!signatureFile || savingSignature}>
             Guardar firma
+          </Button>
+        </DialogActions>
+      </AppDialog>
+
+      <AppDialog open={!!deleteEntry} onClose={() => setDeleteEntry(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Eliminar borrador de liquidación</DialogTitle>
+        <DialogContent>
+          {deleteEntry && (
+            <Typography variant="body2" color="text.secondary" mb={1.5}>
+              {deleteEntry.employee?.lastname}, {deleteEntry.employee?.name} — Neto {formatCurrency(deleteEntry.net_amount)}
+            </Typography>
+          )}
+          <Typography>
+            Se elimina el borrador y se revierte lo que ya imputaba: las cuotas de préstamo descontadas vuelven a
+            {' '}<strong>scheduled</strong> (restituyendo el capital) y los adelantos vinculados a esta quincena quedan sin
+            asignar. Esto no se puede deshacer; una regeneración posterior crea un borrador nuevo.
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteEntry(null)} disabled={deletingDraft}>Volver</Button>
+          <Button color="error" variant="contained" onClick={handleDeleteDraft} disabled={deletingDraft}>
+            Eliminar borrador
           </Button>
         </DialogActions>
       </AppDialog>
