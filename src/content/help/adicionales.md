@@ -13,6 +13,10 @@ Con el botón **"Nuevo adicional"** del listado:
 - **Adicional de** (opcional): el proyecto padre. Viene **vacío**; si lo elegís, el cliente y la planta se
   toman del padre. Solo se ofrecen proyectos del cliente elegido.
 - **Planta**, **Descripción**, **Fecha de inicio** (hoy por defecto) y **Moneda** del presupuesto.
+- **Asignar a** (opcional): una o varias personas responsables del adicional (por ejemplo, quien va a
+  armar su presupuesto o cargar los materiales), con un **comentario** opcional. Es lo mismo que el botón
+  **"Asignar"** (ver **Asignar responsables** más abajo), hecho en el alta. Solo aparece si tenés el permiso
+  de modificar adicionales.
 
 Otro camino: desde la pestaña **Adicionales** de un proyecto, el botón **"Nuevo Adicional"** abre el
 mismo alta con ese proyecto **ya puesto como padre** (es un atajo).
@@ -67,6 +71,35 @@ margen 0.
 
 Desde esa misma sección se puede **crear un material o un proveedor** nuevo al vuelo (con "Agregar…").
 
+## Asignar responsables
+
+Un adicional se puede **asignar** a una o varias personas para que se ocupen de él (armar el presupuesto,
+cargar materiales, lo que haga falta). Se hace al crearlo o después, con el botón **"Asignar"** (o
+**"Reasignar"** si ya tiene responsables): está en la columna **Acciones** del listado (ícono de persona con
+tarjeta) y en el encabezado de la ficha.
+
+- **Quién puede asignar**: quien tiene el permiso de **modificar adicionales**.
+- **A quién**: a cualquiera que también pueda modificar adicionales. Así, el responsable se lo puede
+  **pasar a otra persona** reasignándolo.
+- **Comentario**: opcional, hasta 1000 caracteres. Va en el aviso y queda en el historial.
+- **Al confirmar**, la lista nueva **reemplaza** a la anterior (no se suma). A cada responsable le llega una
+  notificación (campanita y celular) y le aparece la tarjeta **"Adicionales asignados a vos"** en la
+  pantalla de inicio. A quien asigna no le llega aviso aunque se elija a sí mismo.
+- **No se puede** asignar un adicional **Completado** (ahí los responsables son gerencia, para cerrar el
+  presupuesto: para cambiarlos se usa **"Notificar finalización"**) ni uno **Cancelado**. Para volver a
+  asignar uno completado, primero hay que reabrirlo cambiando su estado en **Datos generales**.
+
+Los responsables actuales se ven en la columna **Responsables** del listado (en el celular, una línea en
+cada tarjeta) y en el encabezado de la ficha. El listado tiene el filtro **"Asignados a mí"**, que muestra
+solo los adicionales en curso de los que sos responsable.
+
+## Historial de asignaciones
+
+La ficha del adicional tiene una sección **Asignaciones** con el ida y vuelta completo, del más nuevo al más
+viejo: cada **asignación** y **reasignación** (quién, a quién y con qué comentario), la **finalización
+avisada a gerencia**, y los eventos de sus presupuestos (**enviado**, **aprobado**, **rechazado** con su
+motivo). No se edita ni se borra: es un registro.
+
 ## Seguimiento del adicional
 
 En la ficha del adicional hay una sección **Seguimiento** para ir dejando notas de seguimiento con fecha ("se compró
@@ -83,6 +116,9 @@ Al confirmar:
 
 - Elegís **a quién avisar**. Solo se ofrece **gerencia** (quienes pueden enviar presupuestos), podés
   elegir **varias personas** y tiene que haber **al menos una**.
+- Podés sumar un **comentario** (opcional), por ejemplo "faltan cargar 2 caños". Va en el aviso.
+- Gerencia pasa a ser la **responsable** del adicional (reemplaza a quienes lo tenían asignado) y la
+  finalización queda en el **historial de asignaciones**, con el comentario y a quién se avisó.
 - El adicional pasa a **Completado** y se le pone como fecha de fin la de **hoy** (si no tenía una). Desde
   ese momento **ya no se pueden cargar horas**, y la mano de obra del presupuesto deja de cambiar.
 - A cada persona elegida le llega una notificación (campanita y celular) y le aparece la tarjeta
@@ -149,7 +185,8 @@ El acceso al módulo se asigna con los permisos **additionals_***. Alcanza con e
 adicionales y cargar materiales, sin necesidad de acceso a Presupuestos ni a Proyectos (esos accesos
 solo habilitan los enlaces a esas pantallas). Sin el permiso de costos no se ve el costo real ni los totales de materiales.
 
-El botón **"Notificar finalización"** requiere el permiso de **modificar adicionales**
-(**additionals_update**). La lista de personas a las que se puede avisar no pide ningún permiso extra.
+Los botones **"Notificar finalización"** y **"Asignar"** (y la asignación en el alta) requieren el permiso de
+**modificar adicionales** (**additionals_update**). Las listas de personas para elegir no piden ningún permiso
+extra. El historial de asignaciones lo ve cualquiera que pueda ver el adicional.
 
-<!-- ref: conmomet-app/src/app/dashboard/additionals/page.tsx, conmomet-app/src/app/dashboard/additionals/[id]/page.tsx, conmomet-app/src/utils/projectCode.ts, conmomet-app/src/components/additionals/NotifyFinishDialog.tsx, conmomet-app/src/components/common/AdditionalPendingBudgetAlert.tsx, api_conmomet/controllers/additionalController.js, api_conmomet/services/additionalBudgetService.js, api_conmomet/services/budgetMaterialService.js, api_conmomet/services/projectFactory.js, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js -->
+<!-- ref: conmomet-app/src/app/dashboard/additionals/page.tsx, conmomet-app/src/app/dashboard/additionals/[id]/page.tsx, conmomet-app/src/utils/projectCode.ts, conmomet-app/src/components/additionals/NotifyFinishDialog.tsx, conmomet-app/src/components/additionals/AssignAdditionalDialog.tsx, conmomet-app/src/components/common/AssignmentTimeline.tsx, conmomet-app/src/components/common/AdditionalPendingBudgetAlert.tsx, conmomet-app/src/components/common/AdditionalAssignedAlert.tsx, api_conmomet/services/additionalAssignmentService.js, api_conmomet/controllers/additionalController.js, api_conmomet/services/additionalBudgetService.js, api_conmomet/services/budgetMaterialService.js, api_conmomet/services/projectFactory.js, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js -->
