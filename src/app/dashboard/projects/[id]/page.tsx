@@ -6,7 +6,7 @@ import {
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Button,
   Grid, Divider, Stack, TextField, Autocomplete, Tooltip, Alert, Snackbar,
   DialogTitle, DialogContent, DialogActions, RadioGroup, Radio,
-  FormControlLabel, FormControl, FormLabel, IconButton,
+  FormControlLabel, FormControl, FormLabel, IconButton, Link,
 } from '@mui/material';
 import AppDialog from '@/components/common/AppDialog';
 import {
@@ -112,6 +112,7 @@ export default function ProjectDetailPage() {
   const hasAdditionalsRead = permissions.includes('admin_granted') || permissions.includes('additionals_read');
   const hasLogRead = permissions.includes('admin_granted') || permissions.includes('project_logs_read');
   const hasAdditionalsWrite = permissions.includes('admin_granted') || permissions.includes('additionals_write');
+  const hasQuoteRequestsRead = permissions.includes('admin_granted') || permissions.includes('quote_requests_read');
 
   const [project, setProject] = useState<Project | null>(null);
   const [entries, setEntries] = useState<TimeEntry[]>([]);
@@ -395,6 +396,20 @@ export default function ProjectDetailPage() {
           </Grid>
           <Divider sx={{ my: 3 }} />
           <Stack spacing={1}>
+            {/* N° de cotización del cliente (FLOWS.md §87): de la PC del presupuesto del proyecto. No se gatea por
+                budgets_read; el link a la PC sí pide quote_requests_read. */}
+            {project.quote_request && (
+              <Typography variant="body2">
+                <strong>N° Cotización Cliente:</strong> {project.quote_request.client_quote_number || '—'}
+                {' · '}
+                {hasQuoteRequestsRead ? (
+                  <Link component="button" variant="body2" sx={{ verticalAlign: 'baseline' }}
+                    onClick={() => router.push(`/dashboard/quote-requests?view=${project.quote_request!.id}`)}>
+                    {project.quote_request.number}
+                  </Link>
+                ) : project.quote_request.number}
+              </Typography>
+            )}
             <Typography variant="body2"><strong>Descripción:</strong> {project.description || '—'}</Typography>
             <Typography variant="body2"><strong>Fecha de inicio:</strong> {project.start_date || '—'}</Typography>
             <Typography variant="body2"><strong>Fecha de fin:</strong> {project.end_date || '—'}</Typography>

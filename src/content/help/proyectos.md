@@ -94,8 +94,28 @@ proyecto, esa opción no aparece.
 
 ## Buscar y filtrar
 
-Arriba del listado hay una barra de búsqueda (por código o nombre del proyecto) y tres filtros:
-**Cliente**, **Planta** (se acota según el cliente elegido) y **Estado**. Como ya se dijo más
-arriba, los adicionales no aparecen acá aunque tengan un proyecto padre.
+Arriba del listado hay una barra de búsqueda y tres filtros: **Cliente**, **Planta** (se acota según
+el cliente elegido) y **Estado**. Como ya se dijo más arriba, los adicionales no aparecen acá aunque
+tengan un proyecto padre.
+
+La barra busca por:
+
+- **código** o **nombre** del proyecto;
+- **N° de cotización del cliente**: el número con el que el cliente identificó su pedido, cargado en
+  el **Pedido de Cotización** (PC) del presupuesto del proyecto;
+- **N° Pres. Cliente**: el número con el que el cliente identifica nuestro presupuesto (el que
+  traen sus órdenes de compra). Se busca, pero no tiene columna en el listado.
+
+## N° de cotización del cliente
+
+El listado tiene una columna **«N° Cot. Cliente»** (en el celular, una línea más en cada tarjeta) y
+la ficha del proyecto, en la pestaña **Resumen**, muestra **N° Cotización Cliente** junto con el
+código de la PC. El número sale del **Pedido de Cotización** del presupuesto del proyecto: si el
+proyecto no nació de un presupuesto con PC, se ve «—» en el listado y la línea no aparece en la ficha.
+Si el proyecto tuvo más de un presupuesto, se toma el más reciente que no esté rechazado.
+
+Lo ve cualquiera que tenga acceso a Proyectos (no es un precio, es el número con el que se habla con
+el cliente en obra). El código de la PC es un **link** al pedido de cotización solo para quien puede
+ver **Pedidos de Cotización**; para el resto es texto.
 
 <!-- ref: conmomet-app/src/app/dashboard/additionals/page.tsx, conmomet-app/src/app/dashboard/projects/page.tsx, conmomet-app/src/app/dashboard/projects/[id]/page.tsx, conmomet-app/src/components/common/ListFilters.tsx, api_conmomet/controllers/projectController.js, api_conmomet/services/projectFactory.js, conmomet-app/src/components/budgets/TotalWithTax.tsx, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js -->

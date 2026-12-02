@@ -8,7 +8,7 @@ import {
 import AppDialog from '@/components/common/AppDialog';
 import {
   AddOutlined as AddIcon, ArrowBackOutlined as BackIcon, DeleteOutlined as DeleteIcon, SaveOutlined as SaveIcon,
-  OpenInNewOutlined as OpenIcon, OutlinedFlag as FinishIcon, RequestQuoteOutlined as BudgetIcon, ScheduleOutlined as HoursIcon, InfoOutlined as InfoIcon,
+  OpenInNewOutlined as OpenIcon, OutlinedFlag as FinishIcon, AssignmentIndOutlined as AssignIcon, RequestQuoteOutlined as BudgetIcon, ScheduleOutlined as HoursIcon, InfoOutlined as InfoIcon,
 } from '@mui/icons-material';
 import FeedbackModal from '../../../../components/FeedbackModal';
 import GearSpinner from '../../../../components/GearSpinner';
@@ -18,10 +18,12 @@ import ProjectLogPanel from '../../../../components/projects/ProjectLogPanel';
 import ManualHoursPanel from '../../../../components/projects/ManualHoursPanel';
 import HourProgress from '../../../../components/projects/HourProgress';
 import NotifyFinishDialog from '../../../../components/additionals/NotifyFinishDialog';
+import AssignAdditionalDialog from '../../../../components/additionals/AssignAdditionalDialog';
+import AssignmentTimeline from '@/components/common/AssignmentTimeline';
 import MaterialSelect from '../../../../components/materials/MaterialSelect';
 import ProviderPriceAutocomplete from '../../../../components/materials/ProviderPriceAutocomplete';
 import {
-  Additional, AdditionalMaterialItem, AdditionalParentOption, AdditionalPlantOption, AdditionalService, BudgetCurrency, Material,
+  Additional, AdditionalHistoryEntry, AdditionalMaterialItem, AdditionalParentOption, AdditionalPlantOption, AdditionalService, BudgetCurrency, Material,
   MaterialProvider, MaterialUnit, Project,
 } from '../../../../utils/api';
 import { useAuth } from '../../../../utils/auth';
@@ -29,7 +31,13 @@ import { ConflictError } from '../../../../utils/apiErrors';
 import { findPrice } from '../../../../utils/materialPrices';
 import { formatMoney } from '../../../../utils/billing';
 import { BUDGET_STATUS_CHIP, PROJECT_STATUS_LABELS } from '../../../../utils/additionalStatus';
-import { assigneesLabel, canNotifyFinish } from '../../../../utils/additionalFinish';
+import { assigneesLabel, canAssign, canNotifyFinish, isFinishNotified } from '../../../../utils/additionalFinish';
+
+// Bitácora del adicional (FLOWS.md §88): asignaciones + eventos de sus presupuestos.
+const HISTORY_EVENT_LABELS: Record<AdditionalHistoryEntry['event'], string> = {
+  assigned: 'Asignado', reassigned: 'Reasignado', finished: 'Finalizado, avisado a gerencia',
+  budget_sent: 'Presupuesto enviado', budget_approved: 'Presupuesto aprobado', budget_rejected: 'Presupuesto rechazado',
+};
 
 interface GeneralForm {
   name: string;
@@ -103,6 +111,23 @@ export default function AdditionalDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [creatingBudget, setCreatingBudget] = useState(false);
   const [finishOpen, setFinishOpen] = useState(false);
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [history, setHistory] = useState<AdditionalHistoryEntry[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+
+  const loadHistory = useCallback(async () => {
+    try {
+      setHistoryLoading(true);
+      setHistory(await AdditionalService.getHistory(id));
+    } catch {
+      // La bitácora es informativa: si falla, la ficha sigue usable y la sección muestra vacío.
+      setHistory([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => { loadHistory(); }, [loadHistory]);
 
   const applyAdditional = useCallback((data: Additional) => {
     setAdditional(data);
@@ -424,16 +449,25 @@ export default function AdditionalDetailPage() {
             <Typography variant="body2" color="text.secondary">
               {additional.client?.razonSocial}{additional.plant ? ` · ${additional.plant.name}` : ''}
             </Typography>
-            {additional.finish_notified_at && additional.budgetAssignees && additional.budgetAssignees.length > 0 && (
+            {isFinishNotified(additional) && (additional.budgetAssignees || []).length > 0 ? (
               <Typography variant="body2" color="text.secondary" mt={0.5}>
-                Finalización notificada el {new Date(additional.finish_notified_at).toLocaleDateString('es-AR')} a {assigneesLabel(additional)}
+                Finalización notificada el {new Date(additional.finish_notified_at!).toLocaleDateString('es-AR')} a {assigneesLabel(additional)}
+              </Typography>
+            ) : (additional.budgetAssignees || []).length > 0 && (
+              <Typography variant="body2" color="text.secondary" mt={0.5}>
+                Responsables: <strong>{assigneesLabel(additional)}</strong>
               </Typography>
             )}
           </Box>
           <Box display="flex" gap={1} flexWrap="wrap" alignItems="center">
+            {canUpdate && canAssign(additional) && (
+              <Button size="small" variant="outlined" startIcon={<AssignIcon />} onClick={() => setAssignOpen(true)}>
+                {additional.budgetAssignees?.length ? 'Reasignar' : 'Asignar'}
+              </Button>
+            )}
             {canUpdate && canNotifyFinish(additional) && (
               <Button size="small" variant="outlined" startIcon={<FinishIcon />} onClick={() => setFinishOpen(true)}>
-                {additional.budgetAssignees?.length ? 'Cambiar responsables' : 'Notificar finalización'}
+                {isFinishNotified(additional) ? 'Cambiar responsables' : 'Notificar finalización'}
               </Button>
             )}
             <Chip size="small" label={PROJECT_STATUS_LABELS[additional.status]} color={additional.status === 'active' ? 'success' : 'default'} />
@@ -459,6 +493,21 @@ export default function AdditionalDetailPage() {
           setAdditional(updated);
           setGeneral(toGeneralForm(updated));
           setSuccess('Finalización notificada a gerencia');
+          loadHistory();
+        }}
+        onError={setError}
+      />
+
+      <AssignAdditionalDialog
+        open={assignOpen}
+        additional={additional}
+        onClose={() => setAssignOpen(false)}
+        onAssigned={(updated) => {
+          // Igual que al notificar: no se pisa lo que se venía editando en materiales.
+          setAdditional(updated);
+          setGeneral(toGeneralForm(updated));
+          setSuccess(`Adicional asignado a ${assigneesLabel(updated)}`);
+          loadHistory();
         }}
         onError={setError}
       />
@@ -630,6 +679,15 @@ export default function AdditionalDetailPage() {
           projectStatus={additional.status}
           onChanged={refreshHours}
         />
+      </Paper>
+
+      {/* Asignaciones (FLOWS.md §88): el ida y vuelta de responsables, la finalización y los eventos del presupuesto. */}
+      <Paper sx={{ p: 2, mb: 2 }}>
+        <Typography variant="h6" fontWeight={700} mb={0.5}>Asignaciones</Typography>
+        <Typography variant="body2" color="text.secondary" mb={2}>
+          A quién se le asignó el adicional, con qué comentario, y qué pasó con su presupuesto.
+        </Typography>
+        <AssignmentTimeline entries={history} labels={HISTORY_EVENT_LABELS} loading={historyLoading} emptyMessage="Todavía no se asignó a nadie." />
       </Paper>
 
       {/* Seguimiento: notas de seguimiento con fecha y fotos (solo agregar). Es la del proyecto del adicional. */}

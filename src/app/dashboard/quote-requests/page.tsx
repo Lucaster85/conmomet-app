@@ -8,6 +8,7 @@ import {
 } from '@mui/material';
 import { useFileViewer } from '@/components/common/FileViewer';
 import AppDialog from '@/components/common/AppDialog';
+import AssignmentTimeline from '@/components/common/AssignmentTimeline';
 import FeedbackModal from '../../../components/FeedbackModal';
 import GearSpinner from '../../../components/GearSpinner';
 import DateField from '../../../components/DateField';
@@ -689,53 +690,7 @@ function QuoteRequestsPageContent() {
             {editing && (
               <>
                 <Typography variant="subtitle2" fontWeight={700} sx={{ mt: 1 }}>Línea de tiempo</Typography>
-                {historyLoading ? (
-                  <Typography variant="body2" color="text.secondary">Cargando…</Typography>
-                ) : historyEntries.length === 0 ? (
-                  <Typography variant="body2" color="text.secondary">Sin eventos registrados todavía.</Typography>
-                ) : (
-                  <>
-                    {/* Mobile Cards */}
-                    <Box sx={{ display: { xs: 'block', md: 'none' } }}>
-                      <Stack spacing={1}>
-                        {historyEntries.map((h) => (
-                          <Card key={h.id} sx={{ p: 1.5 }}>
-                            <Typography variant="body2" fontWeight={600}>{HISTORY_EVENT_LABELS[h.event] || h.event}</Typography>
-                            <Typography variant="caption" color="text.secondary" display="block">
-                              {new Date(h.at).toLocaleString('es-AR')}
-                              {h.actor ? ` · ${h.actor.lastname}, ${h.actor.name}` : ''}
-                              {h.recipients.length > 0 ? ` → ${h.recipients.map((r) => `${r.lastname}, ${r.name}`).join('; ')}` : ''}
-                            </Typography>
-                            {h.comment && <Typography variant="body2" sx={{ mt: 0.5 }}>{h.comment}</Typography>}
-                          </Card>
-                        ))}
-                      </Stack>
-                    </Box>
-                    {/* Desktop Table */}
-                    <Box sx={{ display: { xs: 'none', md: 'block' } }}>
-                      <TableContainer>
-                        <Table size="small">
-                          <TableHead>
-                            <TableRow><TableCell>Fecha</TableCell><TableCell>Evento</TableCell><TableCell>De → Para</TableCell><TableCell>Comentario</TableCell></TableRow>
-                          </TableHead>
-                          <TableBody>
-                            {historyEntries.map((h) => (
-                              <TableRow key={h.id}>
-                                <TableCell>{new Date(h.at).toLocaleString('es-AR')}</TableCell>
-                                <TableCell>{HISTORY_EVENT_LABELS[h.event] || h.event}</TableCell>
-                                <TableCell>
-                                  {h.actor ? `${h.actor.lastname}, ${h.actor.name}` : '—'}
-                                  {h.recipients.length > 0 ? ` → ${h.recipients.map((r) => `${r.lastname}, ${r.name}`).join('; ')}` : ''}
-                                </TableCell>
-                                <TableCell>{h.comment || '—'}</TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </TableContainer>
-                    </Box>
-                  </>
-                )}
+                <AssignmentTimeline entries={historyEntries} labels={HISTORY_EVENT_LABELS} loading={historyLoading} />
               </>
             )}
           </Stack>

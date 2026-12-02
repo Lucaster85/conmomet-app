@@ -19,6 +19,7 @@ import {
   EditNoteOutlined as NoteIcon,
   ForumOutlined as InquiryIcon,
   PersonSearchOutlined as CandidateIcon,
+  AssignmentIndOutlined as AssignIcon,
 } from '@mui/icons-material';
 import { NotificationService, AppNotification, NotificationType } from '../../utils/api';
 import { useAuth } from '../../utils/auth';
@@ -42,6 +43,7 @@ const TYPE_ICON: Record<NotificationType, React.ReactNode> = {
   tool_in_repair_assigned: <RepairIcon fontSize="small" color="warning" />,
   oca_budget_pending: <QuoteIcon fontSize="small" color="info" />,
   additional_finished: <QuoteIcon fontSize="small" color="info" />,
+  additional_assigned: <AssignIcon fontSize="small" color="info" />,
   // Vencido en rojo, por vencer en amarillo: el color es la única diferencia visual rápida entre
   // "ya es tarde" y "te queda tiempo".
   document_expiring: <DocumentIcon fontSize="small" color="warning" />,

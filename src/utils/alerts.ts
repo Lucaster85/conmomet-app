@@ -12,6 +12,7 @@ export type AlertType =
   | 'termination_pending_confirm'
   | 'termination_agreement'
   | 'additional_pending_budget'
+  | 'additional_assigned'
   | 'budget_awaiting_response'
   | 'contact_inquiry'
   | 'candidate_application'
@@ -34,6 +35,7 @@ export const ALERT_ORDER: AlertType[] = [
   'termination_pending_confirm',
   'termination_agreement',
   'additional_pending_budget',
+  'additional_assigned',
   'budget_awaiting_response',
   'contact_inquiry',
   'candidate_application',
@@ -56,6 +58,7 @@ export const ALERT_SHORT_LABEL: Record<AlertType, string> = {
   termination_pending_confirm: 'Egresos a confirmar',
   termination_agreement: 'Cuotas de egreso vencidas',
   additional_pending_budget: 'Adicionales a presupuestar',
+  additional_assigned: 'Adicionales asignados',
   budget_awaiting_response: 'Presupuestos sin respuesta',
   contact_inquiry: 'Consultas web',
   candidate_application: 'Postulaciones nuevas',
