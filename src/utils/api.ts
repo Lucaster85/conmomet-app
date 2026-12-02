@@ -3142,6 +3142,27 @@ export interface PayrollEntry {
   rate_fallback_warnings?: { concept_id: number; label: string }[];
 }
 
+// Empleado con egreso vigente que `generate` no liquidó en este período (PLAN_BAJA_QUINCENA_V2.md §1.3).
+export interface PayrollGenerateSkipped {
+  employee_id: number;
+  employee_name: string;
+  termination_date: string;
+  termination_status: 'draft' | 'confirmed' | 'settled';
+  removed_draft: boolean;
+  reason: string;
+}
+
+// Resumen de lo revertido al eliminar un borrador de liquidación (confirm de egreso o DELETE /payroll/:id).
+export interface PayrollEntryDiscardSummary {
+  period_label: string;
+  period_status: 'open' | 'closed' | 'paid';
+  gross_amount: number | string;
+  net_amount: number | string;
+  reverted_installments: number;
+  unlinked_advances: number;
+  had_adjustments: boolean;
+}
+
 export class PayrollService {
   // El status de PayPeriod es global — puede seguir "open" aunque la liquidación puntual de un
   // empleado ya esté confirmada/pagada. Esto devuelve, liviano, el status real por período de
@@ -3166,11 +3187,22 @@ export class PayrollService {
     return await response.json();
   }
 
-  static async generate(periodId: number): Promise<{ entries: PayrollEntry[] }> {
+  static async generate(periodId: number): Promise<{ entries: PayrollEntry[]; skipped: PayrollGenerateSkipped[] }> {
     const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/payroll/${periodId}/generate`, { method: 'POST' });
     if (!response.ok) throw new Error('Error al generar liquidación');
     const data = await response.json();
-    return { entries: data.data || [] };
+    return { entries: data.data || [], skipped: data.skipped || [] };
+  }
+
+  // Elimina un borrador de liquidación, revirtiendo cuotas de préstamo y adelantos ya imputados.
+  // Funciona con la quincena cerrada; solo se rechaza con la pagada (PLAN_BAJA_QUINCENA_V2.md §1.4).
+  static async delete(entryId: number): Promise<PayrollEntryDiscardSummary> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/payroll/${entryId}`, { method: 'DELETE' });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Error al eliminar la liquidación');
+    }
+    return (await response.json()).data;
   }
 
   static async update(id: number, payload: { extra_payments?: number; extra_payments_notes?: string; deductions?: number; deductions_notes?: string }): Promise<PayrollEntry> {
@@ -3998,10 +4030,28 @@ export interface EmployeeTermination {
   art80_deadline?: string;
   warnings?: TerminationWarning[];
   confirm_blockers?: string[];
+  draft_entries_to_discard?: TerminationDraftEntryToDiscard[];
   final_payroll?: TerminationFinalPayroll | null;
   agreement?: TerminationAgreement | null;
   pending_debt?: TerminationPendingDebt | null;
   debt_resolution?: TerminationDebtResolution | null;
+}
+
+// Borradores de liquidación que confirmar el egreso elimina (revirtiendo cuotas y adelantos) —
+// nombre a propósito distinto de `confirm_blockers`: ya no bloquean, se absorben.
+export interface TerminationDraftEntryToDiscard {
+  entry_id: number;
+  pay_period_id: number;
+  period_label: string;
+  start_date: string;
+  end_date: string;
+  period_status: 'open' | 'closed' | 'paid';
+  // null sin employee_salaries_read.
+  gross_amount: number | string | null;
+  net_amount: number | string | null;
+  has_adjustments: boolean;
+  loan_installments: number;
+  advances_linked: number;
 }
 
 export interface TerminationFormData {
@@ -4157,6 +4207,15 @@ export interface TerminationAgreementAlertItem {
   days_overdue: number;
 }
 
+// Egreso en borrador cuya fecha de egreso ya pasó, sin confirmar (aviso del tablero).
+export interface TerminationPendingConfirmAlertItem {
+  id: number;
+  type: TerminationType;
+  termination_date: string;
+  days_overdue: number;
+  employee: { id: number; name: string; lastname: string };
+}
+
 export const TERMINATION_TYPE_LABELS: Record<TerminationType, string> = {
   resignation: 'Renuncia',
   dismissal_with_cause: 'Despido con causa',
@@ -4271,8 +4330,18 @@ export class EmployeeTerminationService {
     return terminationRequest(`${API_BASE_URL}/employee-terminations/${id}`, { method: 'PUT', body: JSON.stringify(data) }, 'Error al actualizar el egreso');
   }
 
-  static confirm(id: number): Promise<EmployeeTermination> {
-    return terminationRequest(`${API_BASE_URL}/employee-terminations/${id}/confirm`, { method: 'PUT' }, 'Error al confirmar el egreso');
+  static confirm(id: number, data?: { discard_draft_entries?: boolean }): Promise<EmployeeTermination> {
+    return terminationRequest(
+      `${API_BASE_URL}/employee-terminations/${id}/confirm`,
+      { method: 'PUT', body: data ? JSON.stringify(data) : undefined },
+      'Error al confirmar el egreso'
+    );
+  }
+
+  static async getPendingConfirmAlerts(): Promise<TerminationPendingConfirmAlertItem[]> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/employee-terminations/pending-confirm-alerts`);
+    if (!response.ok) throw new Error('Error al obtener avisos de egresos pendientes de confirmar');
+    return (await response.json()).data || [];
   }
 
   static cancel(id: number, reason: string): Promise<EmployeeTermination> {

@@ -21,6 +21,7 @@ import OcaBudgetAlert from '../../components/common/OcaBudgetAlert';
 import SalaryAdvanceDeletionAlert from '../../components/common/SalaryAdvanceDeletionAlert';
 import LoanChangeAlert from '../../components/common/LoanChangeAlert';
 import TerminationAgreementAlert from '../../components/common/TerminationAgreementAlert';
+import TerminationPendingConfirmAlert from '../../components/common/TerminationPendingConfirmAlert';
 import AdditionalPendingBudgetAlert from '../../components/common/AdditionalPendingBudgetAlert';
 import BudgetAwaitingResponseAlert from '../../components/common/BudgetAwaitingResponseAlert';
 import PurchaseOrderMissingAlert from '../../components/common/PurchaseOrderMissingAlert';
@@ -135,6 +136,7 @@ export default function DashboardPage() {
         <RepairToolsAlert />
         <SalaryAdvanceDeletionAlert />
         <LoanChangeAlert />
+        <TerminationPendingConfirmAlert />
         <TerminationAgreementAlert />
       </Box>
 

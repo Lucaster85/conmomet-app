@@ -123,6 +123,7 @@ export default function EmployeeTerminationPanel({
   const docs: TerminationDocument[] = detail?.documents || [];
   const warnings = detail?.warnings || [];
   const blockers = detail?.confirm_blockers || [];
+  const draftEntries = detail?.draft_entries_to_discard || [];
   const isDraft = t.status === 'draft';
   const canCancel = canConfirm && (t.status === 'draft' || t.status === 'confirmed');
 
@@ -179,6 +180,12 @@ export default function EmployeeTerminationPanel({
       </Card>
 
       {isDraft && blockers.map((b) => <Alert key={b} severity="info">{b}</Alert>)}
+      {isDraft && draftEntries.map((d) => (
+        <Alert key={d.entry_id} severity="warning">
+          Tiene una liquidación en borrador en la quincena {d.period_label}. Al confirmar la baja se elimina y sus
+          haberes hasta el {fmt(t.termination_date)} se pagan en la liquidación final.
+        </Alert>
+      ))}
       {warnings.map((w) => <Alert key={w.code} severity="warning">{w.message}</Alert>)}
       {t.status === 'confirmed' && (
         <Alert severity="info">
@@ -327,13 +334,46 @@ export default function EmployeeTerminationPanel({
             {employee.lastname}, {employee.name} pasa a <strong>inactivo</strong> con último día {fmt(t.termination_date)}. Desde ahí no se le
             pueden cargar horas posteriores, adelantos ni préstamos, y deja de entrar en las quincenas.
           </Typography>
+          {draftEntries.length > 0 && (
+            <>
+              <Divider sx={{ my: 2 }} />
+              <Typography variant="subtitle2" gutterBottom>Se eliminan estos borradores de liquidación:</Typography>
+              <Stack spacing={1} mb={1.5}>
+                {draftEntries.map((d) => (
+                  <Box key={d.entry_id}>
+                    <Typography variant="body2">
+                      Quincena {d.period_label}
+                      {canSeeAmounts && d.gross_amount != null ? ` — bruto $${Number(d.gross_amount).toLocaleString('es-AR')}` : ''}
+                    </Typography>
+                    {(d.has_adjustments || d.loan_installments > 0) && (
+                      <Typography variant="caption" color="text.secondary">
+                        {[
+                          d.has_adjustments ? 'tiene ajustes manuales' : null,
+                          d.loan_installments > 0 ? `${d.loan_installments} cuota(s) de préstamo imputada(s)` : null,
+                        ].filter(Boolean).join(' y ')} — se revierten.
+                      </Typography>
+                    )}
+                  </Box>
+                ))}
+              </Stack>
+              <Typography variant="body2">
+                Los haberes hasta el {fmt(t.termination_date)} se pagan en la liquidación final.
+              </Typography>
+            </>
+          )}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmOpen(false)} disabled={busy}>Volver</Button>
           <Button
             variant="contained"
             disabled={busy}
-            onClick={() => run(() => EmployeeTerminationService.confirm(t.id), 'Egreso confirmado.', () => setConfirmOpen(false))}
+            onClick={() =>
+              run(
+                () => EmployeeTerminationService.confirm(t.id, draftEntries.length > 0 ? { discard_draft_entries: true } : undefined),
+                'Egreso confirmado.',
+                () => setConfirmOpen(false)
+              )
+            }
           >
             Confirmar
           </Button>
@@ -348,6 +388,12 @@ export default function EmployeeTerminationPanel({
               ? 'El empleado vuelve a estar activo y se borra la fecha de egreso. Los documentos quedan en el legajo.'
               : 'El borrador queda anulado. Los documentos quedan en el legajo.'}
           </Typography>
+          {t.status === 'confirmed' && (
+            <Typography variant="body2" color="text.secondary" mb={2}>
+              Anular no restituye el borrador de liquidación que se eliminó al confirmar: si la quincena sigue abierta
+              se recupera regenerándola, y si está cerrada el período queda sin liquidación para este empleado.
+            </Typography>
+          )}
           <TextField
             label="Motivo de la anulación"
             value={cancelReason}
