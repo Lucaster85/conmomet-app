@@ -23,6 +23,7 @@ import LoanChangeAlert from '../../components/common/LoanChangeAlert';
 import TerminationAgreementAlert from '../../components/common/TerminationAgreementAlert';
 import TerminationPendingConfirmAlert from '../../components/common/TerminationPendingConfirmAlert';
 import AdditionalPendingBudgetAlert from '../../components/common/AdditionalPendingBudgetAlert';
+import AdditionalAssignedAlert from '../../components/common/AdditionalAssignedAlert';
 import BudgetAwaitingResponseAlert from '../../components/common/BudgetAwaitingResponseAlert';
 import PurchaseOrderMissingAlert from '../../components/common/PurchaseOrderMissingAlert';
 import SuretyBondAlert from '../../components/common/SuretyBondAlert';
@@ -126,6 +127,7 @@ export default function DashboardPage() {
         <QuoteRequestAlert />
         <DocumentExpirationAlert onError={setError} onSuccess={setSuccess} />
         <OcaBudgetAlert />
+        <AdditionalAssignedAlert />
         <AdditionalPendingBudgetAlert />
         <BudgetAwaitingResponseAlert />
         <PurchaseOrderMissingAlert />

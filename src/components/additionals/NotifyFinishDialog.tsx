@@ -5,14 +5,17 @@ import {
 } from '@mui/material';
 import AppDialog from '@/components/common/AppDialog';
 import { Additional, AdditionalService, LookupBudgetManager, LookupService } from '../../utils/api';
+import { ASSIGNMENT_COMMENT_MAX } from './AssignAdditionalDialog';
+import { isFinishNotified } from '../../utils/additionalFinish';
 
 // "Notificar finalización" de un adicional (ver FLOWS.md §50): lo pasa a Completado y le avisa a
 // gerencia que tiene que cerrar el presupuesto. Se ofrece SOLO gerencia (budgets_send) porque es
 // quien puede cargar los márgenes y enviar. La lista sale de /lookup/budget-managers, no de
 // GET /users: así alcanza con additionals_update, sin users_read (regla de conmomet-app/CLAUDE.md).
+// El comentario opcional queda en la bitácora de asignaciones del adicional (§88) y va en el aviso.
 interface NotifyFinishDialogProps {
   open: boolean;
-  additional: Pick<Additional, 'id' | 'code' | 'name' | 'status' | 'budgetAssignees'> | null;
+  additional: Pick<Additional, 'id' | 'code' | 'name' | 'status' | 'budgetAssignees' | 'finish_notified_at'> | null;
   onClose: () => void;
   onFinished: (updated: Additional) => void;
   onError: (message: string) => void;
@@ -21,13 +24,16 @@ interface NotifyFinishDialogProps {
 export default function NotifyFinishDialog({ open, additional, onClose, onFinished, onError }: NotifyFinishDialogProps) {
   const [managers, setManagers] = useState<LookupBudgetManager[]>([]);
   const [assigneeIds, setAssigneeIds] = useState<number[]>([]);
+  const [comment, setComment] = useState('');
   const [loadingManagers, setLoadingManagers] = useState(false);
   const [processing, setProcessing] = useState(false);
 
   useEffect(() => {
     if (!open || !additional) return;
-    // Si ya hay responsables se precargan (cambiar el set); si no, la lista arranca vacía.
-    setAssigneeIds((additional.budgetAssignees || []).map((u) => u.id));
+    // Si la finalización ya se notificó, sus responsables (gerencia) se precargan para cambiar el set. Si
+    // no, la lista arranca vacía: los responsables de ahora son a quienes se les asignó el adicional (§88).
+    setAssigneeIds(isFinishNotified(additional) ? (additional.budgetAssignees || []).map((u) => u.id) : []);
+    setComment('');
     setLoadingManagers(true);
     LookupService.getBudgetManagers()
       .then((list) => {
@@ -48,7 +54,7 @@ export default function NotifyFinishDialog({ open, additional, onClose, onFinish
     if (!additional || assigneeIds.length === 0 || processing) return;
     setProcessing(true);
     try {
-      const updated = await AdditionalService.finish(additional.id, assigneeIds);
+      const updated = await AdditionalService.finish(additional.id, assigneeIds, comment.trim() || undefined);
       onFinished(updated);
       onClose();
     } catch (err) {
@@ -83,6 +89,17 @@ export default function NotifyFinishDialog({ open, additional, onClose, onFinish
             onChange={(_e, value) => setAssigneeIds(value.map((u) => u.id))}
             renderInput={(params) => <TextField {...params} label="Avisar a (gerencia) *" placeholder="Elegir responsables" />}
             isOptionEqualToValue={(a, b) => a.id === b.id}
+          />
+          <TextField
+            label="Comentario (opcional)"
+            placeholder="Ej: faltan cargar 2 caños que se usaron"
+            multiline
+            minRows={2}
+            fullWidth
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            inputProps={{ maxLength: ASSIGNMENT_COMMENT_MAX }}
+            helperText={`${comment.length}/${ASSIGNMENT_COMMENT_MAX}`}
           />
         </Stack>
       </DialogContent>

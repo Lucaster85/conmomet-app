@@ -363,6 +363,12 @@ export interface LookupBudgetManager {
   lastname: string;
 }
 
+export interface LookupAdditionalAssignee {
+  id: number;
+  name: string;
+  lastname: string;
+}
+
 export interface LookupCategory {
   id: number;
   name: string;
@@ -461,6 +467,14 @@ export class LookupService {
   static async getBudgetManagers(): Promise<LookupBudgetManager[]> {
     const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/lookup/budget-managers`);
     if (!response.ok) throw new Error('Error al obtener usuarios de gerencia');
+    const data = await response.json();
+    return data.data || [];
+  }
+
+  // Quien puede ser responsable de un adicional (additionals_update o admin_granted, FLOWS.md §88).
+  static async getAdditionalAssignees(): Promise<LookupAdditionalAssignee[]> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/lookup/additional-assignees`);
+    if (!response.ok) throw new Error('Error al obtener los posibles responsables');
     const data = await response.json();
     return data.data || [];
   }
@@ -3462,6 +3476,8 @@ export type NotificationType =
   | 'oca_budget_pending'
   // Un adicional se finalizó y gerencia tiene que cerrar su presupuesto (FLOWS.md §50).
   | 'additional_finished'
+  // Te asignaron (o reasignaron) un adicional, con comentario opcional (FLOWS.md §88).
+  | 'additional_assigned'
   // Eventos de reloj: los genera el barrido de vencimientos (FLOWS.md §38).
   | 'document_expiring'
   | 'document_expired'
@@ -7440,9 +7456,32 @@ export interface Additional extends Project {
   consumed_hours_own: number;
   // La parte manual de consumed_hours_own (horas manuales, FLOWS.md §56). hour_buckets viene de Project.
   consumed_hours_manual_own?: number;
-  // Gerencia a la que se le pidió cerrar el presupuesto al notificar la finalización (FLOWS.md §50).
+  // Responsables actuales del adicional (FLOWS.md §88): quien se lo asignaron, o gerencia a la que se
+  // le pidió cerrar el presupuesto al notificar la finalización (§50).
   budgetAssignees?: { id: number; name: string; lastname: string }[];
   finish_notified_at?: string | null;
+  // Solo en el listado: último evento assigned/reassigned (revisión de la tarjeta del tablero).
+  last_assignment?: AdditionalLastAssignment | null;
+}
+
+export interface AdditionalLastAssignment {
+  id: number;
+  at: string;
+  event: 'assigned' | 'reassigned';
+  comment: string | null;
+  from: { id: number; name: string; lastname: string } | null;
+}
+
+// Bitácora del adicional (GET /additionals/:id/history, FLOWS.md §88): mismo formato que la de la PC.
+export interface AdditionalHistoryEntry {
+  id: string;
+  source: 'additional' | 'budget';
+  event: 'assigned' | 'reassigned' | 'finished' | 'budget_sent' | 'budget_approved' | 'budget_rejected';
+  at: string;
+  actor: { id: number; name: string; lastname: string } | null;
+  recipients: { id: number; name: string; lastname: string }[];
+  comment?: string | null;
+  budget: { id: number; number: string } | null;
 }
 
 export interface CreateAdditionalData {
@@ -7453,6 +7492,9 @@ export interface CreateAdditionalData {
   description?: string;
   start_date?: string;
   currency?: BudgetCurrency;
+  // Asignación opcional en el alta (FLOWS.md §88).
+  assignee_ids?: number[];
+  assignment_comment?: string;
 }
 
 export interface UpdateAdditionalData {
@@ -7488,13 +7530,14 @@ export class AdditionalService {
     return data.data;
   }
 
-  static async getAll(params?: { client_id?: number; status?: string; has_parent?: boolean; q?: string; pending_budget_for_me?: boolean; include_closed?: boolean }): Promise<Additional[]> {
+  static async getAll(params?: { client_id?: number; status?: string; has_parent?: boolean; q?: string; pending_budget_for_me?: boolean; assigned_to_me?: boolean; include_closed?: boolean }): Promise<Additional[]> {
     const qs = new URLSearchParams();
     if (params?.client_id) qs.append('client_id', String(params.client_id));
     if (params?.status) qs.append('status', params.status);
     if (params?.has_parent !== undefined) qs.append('has_parent', String(params.has_parent));
     if (params?.q) qs.append('q', params.q);
     if (params?.pending_budget_for_me) qs.append('pending_budget_for_me', 'true');
+    if (params?.assigned_to_me) qs.append('assigned_to_me', 'true');
     if (params?.include_closed) qs.append('include_closed', 'true');
     const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/additionals${qs.toString() ? `?${qs}` : ''}`);
     return (await this.parse<Additional[]>(response, 'Error al obtener adicionales')) || [];
@@ -7517,9 +7560,20 @@ export class AdditionalService {
 
   // "Notificar finalización": pasa el adicional a Completado y avisa a gerencia (assignee_ids, al
   // menos uno con budgets_send). Reemplaza el set de responsables si ya había (FLOWS.md §50).
-  static async finish(id: number, assignee_ids: number[]): Promise<Additional> {
-    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/additionals/${id}/finish`, { method: 'PUT', body: JSON.stringify({ assignee_ids }) });
+  static async finish(id: number, assignee_ids: number[], comment?: string): Promise<Additional> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/additionals/${id}/finish`, { method: 'PUT', body: JSON.stringify({ assignee_ids, comment }) });
     return this.parse<Additional>(response, 'Error al notificar la finalización');
+  }
+
+  // Asignar / reasignar responsables (reemplaza el set, FLOWS.md §88). No en completado ni cancelado.
+  static async assign(id: number, assignee_ids: number[], comment?: string): Promise<Additional> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/additionals/${id}/assign`, { method: 'PUT', body: JSON.stringify({ assignee_ids, comment }) });
+    return this.parse<Additional>(response, 'Error al asignar el adicional');
+  }
+
+  static async getHistory(id: number): Promise<AdditionalHistoryEntry[]> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/additionals/${id}/history`);
+    return (await this.parse<AdditionalHistoryEntry[]>(response, 'Error al obtener el historial del adicional')) || [];
   }
 
   // Materiales del presupuesto vigente (solo en borrador; 409 si ya se envió). `revision` es

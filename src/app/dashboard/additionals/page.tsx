@@ -3,24 +3,26 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Box, Typography, Button, Paper, Card, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  DialogTitle, DialogContent, DialogActions, TextField, Stack, Chip, Grid, IconButton, Tooltip,
+  DialogTitle, DialogContent, DialogActions, TextField, Stack, Chip, Grid, IconButton, Tooltip, Autocomplete, Divider,
 } from '@mui/material';
 import AppDialog from '@/components/common/AppDialog';
 import ListFilters, { FilterSelect, FilterSwitch } from '@/components/common/ListFilters';
 import {
   AddOutlined as AddIcon, RefreshOutlined as RefreshIcon, PostAddOutlined as TitleIcon,
-  VisibilityOutlined as ViewIcon, OutlinedFlag as FinishIcon,
+  VisibilityOutlined as ViewIcon, OutlinedFlag as FinishIcon, AssignmentIndOutlined as AssignIcon,
 } from '@mui/icons-material';
 import FeedbackModal from '../../../components/FeedbackModal';
 import GearSpinner from '../../../components/GearSpinner';
 import ProjectCodeLabel from '../../../components/projects/ProjectCodeLabel';
 import NotifyFinishDialog from '../../../components/additionals/NotifyFinishDialog';
+import AssignAdditionalDialog, { ASSIGNMENT_COMMENT_MAX } from '../../../components/additionals/AssignAdditionalDialog';
 import {
   Additional, AdditionalService, AdditionalParentOption, AdditionalClientOption, AdditionalPlantOption, BudgetCurrency, ProjectService,
+  LookupAdditionalAssignee, LookupService,
 } from '../../../utils/api';
 import { useAuth } from '../../../utils/auth';
 import { BUDGET_STATUS_CHIP, PROJECT_STATUS_LABELS, todayLocal } from '../../../utils/additionalStatus';
-import { assigneesLabel, canNotifyFinish } from '../../../utils/additionalFinish';
+import { assigneesLabel, canAssign, canNotifyFinish, isFinishNotified } from '../../../utils/additionalFinish';
 
 interface CreateForm {
   name: string;
@@ -30,9 +32,15 @@ interface CreateForm {
   description: string;
   start_date: string;
   currency: BudgetCurrency;
+  // Asignación opcional al crear (FLOWS.md §88).
+  assignee_ids: number[];
+  assignment_comment: string;
 }
 
-const emptyForm = (): CreateForm => ({ name: '', client_id: '', plant_id: '', parent_id: '', description: '', start_date: todayLocal(), currency: 'ARS' });
+const emptyForm = (): CreateForm => ({
+  name: '', client_id: '', plant_id: '', parent_id: '', description: '', start_date: todayLocal(), currency: 'ARS',
+  assignee_ids: [], assignment_comment: '',
+});
 
 function AdditionalsContent() {
   const router = useRouter();
@@ -56,9 +64,10 @@ function AdditionalsContent() {
   const [filterStatus, setFilterStatus] = useState('');
   const [filterParent, setFilterParent] = useState<'' | 'true' | 'false'>('');
   const [includeClosed, setIncludeClosed] = useState(false);
-  const hasActiveFilters = !!(search || filterClientId || filterStatus || filterParent || includeClosed);
+  const [assignedToMe, setAssignedToMe] = useState(false);
+  const hasActiveFilters = !!(search || filterClientId || filterStatus || filterParent || includeClosed || assignedToMe);
   const clearFilters = () => {
-    setSearch(''); setFilterClientId(''); setFilterStatus(''); setFilterParent(''); setIncludeClosed(false);
+    setSearch(''); setFilterClientId(''); setFilterStatus(''); setFilterParent(''); setIncludeClosed(false); setAssignedToMe(false);
   };
 
   // Alta
@@ -67,9 +76,13 @@ function AdditionalsContent() {
   const [parentOptions, setParentOptions] = useState<AdditionalParentOption[]>([]);
   const [processing, setProcessing] = useState(false);
   const autoOpened = useRef(false);
+  // Posibles responsables para el alta: se cargan al abrir el diálogo, solo con additionals_update.
+  const [assigneeOptions, setAssigneeOptions] = useState<LookupAdditionalAssignee[]>([]);
 
   // Notificar finalización (FLOWS.md §50)
   const [finishTarget, setFinishTarget] = useState<Additional | null>(null);
+  // Asignar / reasignar (FLOWS.md §88)
+  const [assignTarget, setAssignTarget] = useState<Additional | null>(null);
   const [success, setSuccess] = useState('');
 
   const loadItems = useCallback(async () => {
@@ -82,6 +95,7 @@ function AdditionalsContent() {
         status: filterStatus || undefined,
         has_parent: filterParent ? filterParent === 'true' : undefined,
         include_closed: includeClosed,
+        assigned_to_me: assignedToMe,
       });
       setItems(data);
     } catch (err) {
@@ -89,7 +103,7 @@ function AdditionalsContent() {
     } finally {
       setLoading(false);
     }
-  }, [search, filterClientId, filterStatus, filterParent, includeClosed]);
+  }, [search, filterClientId, filterStatus, filterParent, includeClosed, assignedToMe]);
 
   useEffect(() => {
     Promise.all([AdditionalService.getCatalogClients(), AdditionalService.getCatalogPlants()])
@@ -112,9 +126,15 @@ function AdditionalsContent() {
     }
   };
 
+  const loadAssigneeOptions = () => {
+    if (!hasUpdate || assigneeOptions.length > 0) return;
+    LookupService.getAdditionalAssignees().then(setAssigneeOptions).catch(() => setAssigneeOptions([]));
+  };
+
   const handleOpenCreate = () => {
     setForm(emptyForm());
     setParentOptions([]);
+    loadAssigneeOptions();
     setOpenDialog(true);
   };
 
@@ -128,6 +148,7 @@ function AdditionalsContent() {
       .then(async (parent) => {
         setForm({ ...emptyForm(), parent_id: String(parent.id), client_id: String(parent.client_id), plant_id: parent.plant_id ? String(parent.plant_id) : '' });
         await loadParentOptions(String(parent.client_id));
+        loadAssigneeOptions();
         setOpenDialog(true);
         router.replace('/dashboard/additionals');
       })
@@ -165,6 +186,10 @@ function AdditionalsContent() {
         description: form.description || undefined,
         start_date: form.start_date || undefined,
         currency: form.currency,
+        ...(form.assignee_ids.length > 0 ? {
+          assignee_ids: form.assignee_ids,
+          assignment_comment: form.assignment_comment.trim() || undefined,
+        } : {}),
       });
       setOpenDialog(false);
       router.push(`/dashboard/additionals/${created.id}`);
@@ -184,6 +209,7 @@ function AdditionalsContent() {
 
   // Acciones por fila. Los botones frenan el click para no disparar la navegación de la fila/card.
   const rowActions = (item: Additional) => {
+    const notified = isFinishNotified(item);
     const assignees = assigneesLabel(item);
     return (
       <Box display="flex" gap={0.5} justifyContent={{ xs: 'flex-start', md: 'flex-end' }}>
@@ -192,9 +218,16 @@ function AdditionalsContent() {
             <ViewIcon fontSize="small" />
           </IconButton>
         </Tooltip>
+        {hasUpdate && canAssign(item) && (
+          <Tooltip title={assignees ? `Asignado a ${assignees} — reasignar` : 'Asignar'}>
+            <IconButton size="small" color={assignees ? 'success' : 'primary'} onClick={(e) => { e.stopPropagation(); setAssignTarget(item); }}>
+              <AssignIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
         {hasUpdate && canNotifyFinish(item) && (
-          <Tooltip title={assignees ? `Finalización notificada a ${assignees} — cambiar responsables` : 'Notificar finalización'}>
-            <IconButton size="small" color={assignees ? 'success' : 'primary'} onClick={(e) => { e.stopPropagation(); setFinishTarget(item); }}>
+          <Tooltip title={notified ? `Finalización notificada a ${assignees} — cambiar responsables` : 'Notificar finalización'}>
+            <IconButton size="small" color={notified ? 'success' : 'primary'} onClick={(e) => { e.stopPropagation(); setFinishTarget(item); }}>
               <FinishIcon fontSize="small" />
             </IconButton>
           </Tooltip>
@@ -250,6 +283,7 @@ function AdditionalsContent() {
           emptyLabel="Todos"
           options={[{ value: 'true', label: 'Con padre' }, { value: 'false', label: 'Sin padre' }]}
         />
+        <FilterSwitch label="Asignados a mí" checked={assignedToMe} onChange={setAssignedToMe} />
         <FilterSwitch label="Ver terminados" checked={includeClosed} onChange={setIncludeClosed} />
       </ListFilters>
 
@@ -277,6 +311,9 @@ function AdditionalsContent() {
                     <Typography variant="body2" color="text.secondary" mt={1}>
                       {formatHours(item.consumed_hours_own)} consumidas · Inicio: {formatDate(item.start_date)}
                     </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      Responsables: {assigneesLabel(item) || '—'}
+                    </Typography>
                     <Box mt={1}>{rowActions(item)}</Box>
                   </Card>
                 ))}
@@ -295,6 +332,7 @@ function AdditionalsContent() {
                     <TableCell><strong>Cliente / Planta</strong></TableCell>
                     <TableCell><strong>Estado</strong></TableCell>
                     <TableCell><strong>Presupuesto</strong></TableCell>
+                    <TableCell><strong>Responsables</strong></TableCell>
                     <TableCell align="right"><strong>Horas</strong></TableCell>
                     <TableCell><strong>Inicio</strong></TableCell>
                     <TableCell align="right"><strong>Acciones</strong></TableCell>
@@ -303,7 +341,7 @@ function AdditionalsContent() {
                 <TableBody>
                   {items.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={8} align="center" sx={{ py: 4 }}>
+                      <TableCell colSpan={9} align="center" sx={{ py: 4 }}>
                         <Typography variant="body2" color="text.secondary">No hay adicionales que coincidan</Typography>
                       </TableCell>
                     </TableRow>
@@ -317,6 +355,11 @@ function AdditionalsContent() {
                       </TableCell>
                       <TableCell><Chip size="small" label={PROJECT_STATUS_LABELS[item.status]} color={item.status === 'active' ? 'success' : 'default'} /></TableCell>
                       <TableCell>{budgetChip(item)}</TableCell>
+                      <TableCell>
+                        <Typography variant="body2" color={item.budgetAssignees?.length ? 'text.primary' : 'text.secondary'}>
+                          {assigneesLabel(item) || '—'}
+                        </Typography>
+                      </TableCell>
                       <TableCell align="right">{formatHours(item.consumed_hours_own)}</TableCell>
                       <TableCell>{formatDate(item.start_date)}</TableCell>
                       <TableCell align="right">{rowActions(item)}</TableCell>
@@ -335,6 +378,17 @@ function AdditionalsContent() {
         onClose={() => setFinishTarget(null)}
         onFinished={(updated) => {
           setSuccess(`Finalización de ${updated.code} notificada a gerencia`);
+          loadItems();
+        }}
+        onError={setError}
+      />
+
+      <AssignAdditionalDialog
+        open={!!assignTarget}
+        additional={assignTarget}
+        onClose={() => setAssignTarget(null)}
+        onAssigned={(updated) => {
+          setSuccess(`${updated.code} asignado a ${assigneesLabel(updated)}`);
           loadItems();
         }}
         onError={setError}
@@ -378,6 +432,34 @@ function AdditionalsContent() {
                 </TextField>
               </Grid>
             </Grid>
+            {/* Asignación opcional (FLOWS.md §88): solo quien puede editar adicionales puede asignar. */}
+            {hasUpdate && (
+              <>
+                <Divider />
+                <Autocomplete
+                  multiple
+                  options={assigneeOptions}
+                  getOptionLabel={(u) => `${u.name} ${u.lastname}`}
+                  value={assigneeOptions.filter((u) => form.assignee_ids.includes(u.id))}
+                  onChange={(_e, value) => setForm({ ...form, assignee_ids: value.map((u) => u.id) })}
+                  renderInput={(params) => (
+                    <TextField {...params} label="Asignar a (opcional)" placeholder="Elegir responsables"
+                      helperText="Reciben un aviso y lo ven en su tablero. Se puede asignar o cambiar después." />
+                  )}
+                  isOptionEqualToValue={(a, b) => a.id === b.id}
+                />
+                {form.assignee_ids.length > 0 && (
+                  <TextField
+                    label="Comentario de la asignación (opcional)"
+                    multiline minRows={2} fullWidth
+                    value={form.assignment_comment}
+                    onChange={(e) => setForm({ ...form, assignment_comment: e.target.value })}
+                    inputProps={{ maxLength: ASSIGNMENT_COMMENT_MAX }}
+                    helperText={`${form.assignment_comment.length}/${ASSIGNMENT_COMMENT_MAX}`}
+                  />
+                )}
+              </>
+            )}
           </Stack>
         </DialogContent>
         <DialogActions>

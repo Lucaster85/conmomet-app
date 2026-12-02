@@ -16,6 +16,13 @@ Entre esos avisos está **Egresos pendientes de confirmar**: lista los egresos q
 
 También está **Cuotas de indemnización vencidas**: lista las cuotas de un acuerdo de pago de un egreso que ya pasaron su fecha de vencimiento sin pagarse, con el empleado, el monto y los días de atraso, y un botón **Ver egreso**. Solo lo ven quienes pueden ver egresos y sueldos. Desaparece solo cuando se paga la cuota.
 
+Otro aviso es **Adicionales asignados a vos**: lista los adicionales **en curso** (borrador, activo o
+pausado) de los que sos **responsable**, porque alguien te los asignó (botón **"Asignar"**, ver el tema
+**Adicionales**). Cada item muestra el código, el nombre, el cliente, quién te lo asignó y cuándo, y el
+**comentario** de la asignación si lo hubo; al tocarlo te lleva a la ficha del adicional. Desaparece cuando el
+adicional se reasigna a otra persona, se finaliza o se cancela. Si te lo vuelven a asignar (por ejemplo con un
+comentario nuevo), **reaparece** aunque ya lo hubieras marcado como visto.
+
 Otro aviso es **Adicionales para presupuestar**: lista los adicionales cuya finalización alguien te
 notificó (botón **"Notificar finalización"**, ver el tema **Adicionales**) y cuyo presupuesto sigue en
 borrador. Cada item muestra el código, el nombre, el cliente y hace cuántos días se finalizó, y te lleva a la
@@ -177,4 +184,4 @@ Marcar un aviso del inicio como visto **no** marca leída ninguna notificación 
 revés. Son dos preguntas distintas, y está bien que una misma novedad aparezca en los dos lugares:
 en la campanita como "esto pasó el martes", en el inicio como "esto todavía te falta hacer".
 
-<!-- ref: conmomet-app/src/components/common/FceAlerts.tsx, conmomet-app/src/components/common/PurchaseOrderMissingAlert.tsx, conmomet-app/src/components/common/SuretyBondAlert.tsx, conmomet-app/src/components/common/EntrevistasProximasAlert.tsx, conmomet-app/src/components/common/PostulacionesNuevasAlert.tsx, conmomet-app/src/components/common/ContactInquiryAlert.tsx, conmomet-app/src/components/common/TerminationAgreementAlert.tsx, conmomet-app/src/components/common/TerminationPendingConfirmAlert.tsx, conmomet-app/src/components/common/AdditionalPendingBudgetAlert.tsx, conmomet-app/src/components/common/BudgetAwaitingResponseAlert.tsx, conmomet-app/src/components/common/AlertViewsProvider.tsx, conmomet-app/src/components/common/DashboardAlertCard.tsx, conmomet-app/src/components/common/DashboardAlertSummaryBar.tsx, conmomet-app/src/app/dashboard/page.tsx, api_conmomet/controllers/userAlertViewController.js, api_conmomet/models/userAlertView.js -->
+<!-- ref: conmomet-app/src/components/common/AdditionalAssignedAlert.tsx, conmomet-app/src/components/common/FceAlerts.tsx, conmomet-app/src/components/common/PurchaseOrderMissingAlert.tsx, conmomet-app/src/components/common/SuretyBondAlert.tsx, conmomet-app/src/components/common/EntrevistasProximasAlert.tsx, conmomet-app/src/components/common/PostulacionesNuevasAlert.tsx, conmomet-app/src/components/common/ContactInquiryAlert.tsx, conmomet-app/src/components/common/TerminationAgreementAlert.tsx, conmomet-app/src/components/common/TerminationPendingConfirmAlert.tsx, conmomet-app/src/components/common/AdditionalPendingBudgetAlert.tsx, conmomet-app/src/components/common/BudgetAwaitingResponseAlert.tsx, conmomet-app/src/components/common/AlertViewsProvider.tsx, conmomet-app/src/components/common/DashboardAlertCard.tsx, conmomet-app/src/components/common/DashboardAlertSummaryBar.tsx, conmomet-app/src/app/dashboard/page.tsx, api_conmomet/controllers/userAlertViewController.js, api_conmomet/models/userAlertView.js -->
