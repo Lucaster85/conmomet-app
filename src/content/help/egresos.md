@@ -33,7 +33,7 @@ Se confirma desde la pestaña **Egreso**, con el botón **Confirmar egreso**. El
 
 Si hay una **liquidación en borrador** de la quincena en curso (una que llega hasta la fecha de egreso), el diálogo de confirmación la muestra con su quincena y, si corresponde, avisa que tiene ajustes manuales o cuotas de préstamo imputadas. Al confirmar, ese borrador se **elimina** (revirtiendo lo que ya tenía descontado) y los haberes hasta el último día se pagan en la **liquidación final**, para que no se paguen dos veces. También se puede eliminar a mano, sin confirmar el egreso, con el botón de **Liquidaciones** (ver *Quincenas*) — incluso si la quincena ya está cerrada; solo no se puede si ya está pagada.
 
-Si un egreso queda **en borrador con la fecha de egreso ya pasada**, aparece la tarjeta **"Egresos a confirmar"** en el tablero — para que no quede un mes entero en suspenso sin que nadie lo note.
+Si un egreso queda **en borrador con la fecha de egreso ya pasada**, aparece la tarjeta **"Egresos pendientes de confirmar"** en el tablero (el contador de arriba la resume como "Egresos a confirmar") — para que no quede un mes entero en suspenso sin que nadie lo note.
 
 ### Anular
 
