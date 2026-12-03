@@ -9,7 +9,7 @@ import {
 import AppDialog from '@/components/common/AppDialog';
 import FeedbackModal from '../../../../../components/FeedbackModal';
 import GearSpinner from '../../../../../components/GearSpinner';
-import { RefreshOutlined as RefreshIcon, EditOutlined as EditIcon, CheckCircleOutlined as ConfirmIcon, CalculateOutlined as CalcIcon, ArrowBackOutlined as BackIcon, PaymentOutlined as PaymentIcon, VisibilityOutlined as ViewIcon, PrintOutlined as PrintIcon, DrawOutlined as SignatureIcon, DeleteOutlined as DeleteDraftIcon } from '@mui/icons-material';
+import { RefreshOutlined as RefreshIcon, EditOutlined as EditIcon, CheckCircleOutlined as ConfirmIcon, CalculateOutlined as CalcIcon, ArrowBackOutlined as BackIcon, PaymentOutlined as PaymentIcon, VisibilityOutlined as ViewIcon, PrintOutlined as PrintIcon, PlaylistAddOutlined as BulkDepositIcon, DrawOutlined as SignatureIcon, DeleteOutlined as DeleteDraftIcon } from '@mui/icons-material';
 import Divider from '@mui/material/Divider';
 import { TableChartOutlined as ExcelIcon } from '@mui/icons-material';
 import { PayrollEntry, PayrollService, PayPeriod, PayrollLine, PayrollAdjustment, LoanInstallment, LookupService } from '../../../../../utils/api';
@@ -20,7 +20,9 @@ import { isFixedSalaryPayType, payTypeLabel } from '../../../../../utils/payType
 import { useParams, useRouter } from 'next/navigation';
 import PayrollAdjustmentsModal from './PayrollAdjustmentsModal';
 import RateChangesModal from './RateChangesModal';
+import BulkDepositsModal from './BulkDepositsModal';
 import ListFilters from '@/components/common/ListFilters';
+import { filterByEmployee } from './employeeSearch';
 import SacEntries from './SacEntries';
 import FinalEntries, { FinalLinesBlock, isFinalEntry } from './FinalEntries';
 import StoredImage from '../../../../../components/common/StoredImage';
@@ -35,9 +37,6 @@ const formatPeriodLabel = (p: PayPeriod) => {
   const month = MONTHS[(p.month ?? 1) - 1];
   return `${half} de ${month} ${p.year}`;
 };
-
-// Sin mayúsculas ni tildes, para que "perez" encuentre a "Pérez".
-const normalizeSearch = (v: string) => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 
 // Suma los ajustes de un tipo ('bonus' | 'deduction' | 'deposit') — evita repetir filter().reduce().
 const sumByType = (adjustments: PayrollAdjustment[] | undefined, type: PayrollAdjustment['type']) =>
@@ -94,19 +93,12 @@ export default function PayrollPage() {
   const [savingSignature, setSavingSignature] = useState(false);
 
   const [deleteEntry, setDeleteEntry] = useState<PayrollEntry | null>(null);
+  const [openBulkDeposits, setOpenBulkDeposits] = useState(false);
   const [deletingDraft, setDeletingDraft] = useState(false);
 
   // Filtro en memoria a propósito: GET /payroll/:id ya trae la quincena completa (acotada por la
-  // cantidad de empleados, no crece con el uso) y no pagina. Cada palabra tiene que aparecer en
-  // "apellido nombre", así "juan perez" encuentra a "Pérez, Juan".
-  const filteredEntries = useMemo(() => {
-    const terms = normalizeSearch(search).split(/\s+/).filter(Boolean);
-    if (terms.length === 0) return entries;
-    return entries.filter((e) => {
-      const haystack = normalizeSearch(`${e.employee?.lastname ?? ''} ${e.employee?.name ?? ''}`);
-      return terms.every((t) => haystack.includes(t));
-    });
-  }, [entries, search]);
+  // cantidad de empleados, no crece con el uso) y no pagina.
+  const filteredEntries = useMemo(() => filterByEmployee(entries, search), [entries, search]);
 
   useEffect(() => {
     const handleAfterPrint = () => {
@@ -191,6 +183,10 @@ export default function PayrollPage() {
   const isSac = isSacPeriod(period);
   // La liquidación final se genera desde el egreso y se confirma/paga por empleado (PLAN_EGRESOS.md §6.1).
   const isFinal = isFinalPeriod(period);
+  // Carga masiva de depósitos (FLOWS.md §89, Etapa 3): solo quincenas comunes y solo borradores,
+  // igual que el botón de Ajustes por fila. Sale de `entries` (todos), no del filtrado.
+  const draftEntries = useMemo(() => entries.filter((e) => e.status === 'draft'), [entries]);
+  const canBulkDeposit = !!period && !isSacPeriod(period) && !isFinal && draftEntries.length > 0;
   // El aguinaldo se puede generar desde el día 16 (inicio de la 2Q de junio/diciembre); el backend
   // lo valida también, acá solo se deshabilita el botón con su explicación.
   const todayIso = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -464,7 +460,7 @@ export default function PayrollPage() {
   if (loading) return <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px"><GearSpinner /></Box>;
 
   return (
-    <Box className={!openDetail && !openEdit && !openRateChanges && !isPrintingAll ? "print-area" : ""}>
+    <Box className={!openDetail && !openEdit && !openRateChanges && !openBulkDeposits && !isPrintingAll ? "print-area" : ""}>
       {refreshing && (
         <LinearProgress
           className="no-print"
@@ -622,6 +618,11 @@ export default function PayrollPage() {
       ) : isMobile ? (
         /* Mobile View (Cards) */
         <Stack spacing={2} className="no-print">
+          {canBulkDeposit && (
+            <Button variant="outlined" size="small" startIcon={<BulkDepositIcon />} onClick={() => setOpenBulkDeposits(true)} sx={{ alignSelf: 'flex-start' }}>
+              Carga masiva de depósitos
+            </Button>
+          )}
           {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
           {filteredEntries.map((e: any) => (
             <Card 
@@ -821,7 +822,18 @@ export default function PayrollPage() {
                 <TableCell align="right"><strong>Adelantos</strong></TableCell>
                 <TableCell align="right"><strong>Otros Haberes</strong></TableCell>
                 <TableCell align="right"><strong>Retenciones</strong></TableCell>
-                <TableCell align="right"><strong>Depósito</strong></TableCell>
+                <TableCell align="right">
+                  <Box display="inline-flex" alignItems="center" gap={0.25}>
+                    {canBulkDeposit && (
+                      <Tooltip title="Carga masiva de depósitos">
+                        <IconButton size="small" className="no-print" onClick={() => setOpenBulkDeposits(true)} aria-label="Carga masiva de depósitos" sx={{ p: 0.25 }}>
+                          <BulkDepositIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                    <strong>Depósito</strong>
+                  </Box>
+                </TableCell>
                 <TableCell align="right"><strong>Sueldo Neto</strong></TableCell>
                 <TableCell align="center"><strong>Estado</strong></TableCell>
                 <TableCell align="center" className="no-print"><strong>Acciones</strong></TableCell>
@@ -1478,6 +1490,18 @@ export default function PayrollPage() {
         employeeId={editingEntry?.employee?.id as number}
         employeeName={editingEntry?.employee ? `${editingEntry.employee.lastname}, ${editingEntry.employee.name}` : ''}
       />
+      {period && (
+        <BulkDepositsModal
+          open={openBulkDeposits}
+          onClose={() => setOpenBulkDeposits(false)}
+          onSaved={(msg) => { setSuccess(msg); loadData(); }}
+          payPeriodId={payPeriodId}
+          periodLabel={formatPeriodLabel(period)}
+          entries={draftEntries}
+          formatCurrency={formatCurrency}
+          isMobile={isMobile}
+        />
+      )}
       <RateChangesModal
         open={openRateChanges}
         onClose={() => { setOpenRateChanges(false); loadData(); }}
