@@ -6481,6 +6481,28 @@ export class PayrollAdjustmentService {
     });
     if (!response.ok) throw new Error('Error al eliminar ajuste');
   }
+
+  /**
+   * Carga masiva de "Recibo / Depósito" (FLOWS.md §89, Etapa 3): agrega un depósito nuevo por
+   * liquidación (no edita los existentes). Todo o nada: si una liquidación ya no está en borrador
+   * o no es de la quincena, el backend responde 400 y no crea ninguno.
+   */
+  static async bulkDeposits(data: {
+    pay_period_id: number;
+    label: string;
+    items: { payroll_entry_id: number; amount: number }[];
+  }): Promise<{ created: number; total: number }> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/payroll-adjustments/bulk-deposits`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new Error(body?.message || 'Error al cargar los depósitos');
+    }
+    return response.json();
+  }
 }
 
 // --- RATE CHANGES (RETROACTIVES) ---

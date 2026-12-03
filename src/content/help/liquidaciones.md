@@ -61,6 +61,31 @@ columna **Depósito**, y en el detalle y el recibo aparece como línea aparte
 ("Recibo / Depósito (descripción)"), separada de las retenciones. El empleado también lo ve en su
 portal.
 
+### Cargar los depósitos de todos de una vez
+
+En vez de entrar a los Ajustes de cada empleado, en una quincena común con liquidaciones en
+borrador el encabezado de la columna **Depósito** tiene un ícono de lista (**"Carga masiva de
+depósitos"**). En el celular, donde no hay encabezados, es el botón **"Carga masiva de depósitos"**
+arriba de las tarjetas. No aparece en Aguinaldo ni en Liquidación final.
+
+- Lista **solo a los empleados con la liquidación en borrador** (los confirmados o pagados no se
+  pueden tocar), ordenados por apellido, con un buscador.
+- Arriba va la **Descripción** de todos los depósitos de esa carga (por defecto "Depósito").
+- Para cada empleado se ve lo **ya cargado** como depósito en esta quincena (pasá el mouse para ver
+  el detalle) y un campo **Importe**. Los que quedan vacíos no se tocan.
+- **Siempre suma**: el importe nuevo se agrega como un depósito más, **no reemplaza** al que ya
+  tenía (por eso esas filas aparecen resaltadas). Si cargaste uno de más, borralo desde los
+  **Ajustes** de ese empleado.
+- Abajo dice cuántos depósitos se van a agregar y por cuánto. Al guardar se cargan **todos o
+  ninguno**: si mientras tanto alguien confirmó una de las liquidaciones, no se carga nada y te
+  avisa cuál; recargá y volvé a intentar.
+- Si apretás Escape o Cancelar con importes cargados, pide confirmación antes de cerrar.
+
+Después de guardar, el listado se actualiza sin moverte de lugar y la columna Depósito y el Sueldo
+Neto ya muestran lo nuevo. Si volvés a abrir la carga masiva, los importes arrancan vacíos.
+
+### Exportar la planilla
+
 El botón **Exportar Planilla** baja un Excel con una fila por empleado (APELLIDO, Nombre) y estas
 columnas:
 
@@ -291,4 +316,4 @@ Si se aplica un aumento de Convenio Colectivo con fecha retroactiva, el sistema 
 automáticamente líneas de **"Retroactivo"** en la liquidación del período correspondiente, con
 la diferencia calculada sobre lo ya liquidado en los períodos anteriores afectados.
 
-<!-- ref: api_conmomet/controllers/loanController.js#markAsPaid, api_conmomet/controllers/salaryAdvanceController.js#markAsPaid, api_conmomet/controllers/salaryAdvanceController.js#delete, api_conmomet/controllers/salaryAdvanceController.js#findDuplicateAdvance, api_conmomet/controllers/salaryAdvanceDeletionAlertController.js, api_conmomet/controllers/payrollController.js#attachSignature, api_conmomet/controllers/payrollAdjustmentController.js, api_conmomet/controllers/payrollController.js#generateSac, api_conmomet/services/sacService.js, api_conmomet/helpers/sacCalculations.js, api_conmomet/services/finalPayrollService.js, conmomet-app/src/app/dashboard/pay-periods/[id]/payroll/FinalEntries.tsx, api_conmomet/controllers/categoryController.js#applyBonus, conmomet-app/src/app/dashboard/pay-periods/[id]/payroll/SacEntries.tsx, conmomet-app/src/app/dashboard/pay-periods/[id]/payroll/PayrollAdjustmentsModal.tsx, conmomet-app/src/components/SignaturePad.tsx, conmomet-app/src/components/common/SalaryAdvanceDeletionAlert.tsx, conmomet-app/src/app/dashboard/loans/page.tsx, conmomet-app/src/app/dashboard/salary-advances/page.tsx, conmomet-app/src/app/dashboard/pay-periods/[id]/payroll/page.tsx, conmomet-app/src/app/dashboard/pay-periods/[id]/payroll/displayLines.ts, api_conmomet/controllers/payPeriodController.js#close, api_conmomet/services/exchangeRateService.js, conmomet-app/src/app/dashboard/pay-periods/page.tsx -->
+<!-- ref: conmomet-app/src/app/dashboard/pay-periods/[id]/payroll/BulkDepositsModal.tsx, api_conmomet/controllers/payrollAdjustmentController.js#bulkDeposits (POST /payroll-adjustments/bulk-deposits), FLOWS.md §89, api_conmomet/controllers/loanController.js#markAsPaid, api_conmomet/controllers/salaryAdvanceController.js#markAsPaid, api_conmomet/controllers/salaryAdvanceController.js#delete, api_conmomet/controllers/salaryAdvanceController.js#findDuplicateAdvance, api_conmomet/controllers/salaryAdvanceDeletionAlertController.js, api_conmomet/controllers/payrollController.js#attachSignature, api_conmomet/controllers/payrollAdjustmentController.js, api_conmomet/controllers/payrollController.js#generateSac, api_conmomet/services/sacService.js, api_conmomet/helpers/sacCalculations.js, api_conmomet/services/finalPayrollService.js, conmomet-app/src/app/dashboard/pay-periods/[id]/payroll/FinalEntries.tsx, api_conmomet/controllers/categoryController.js#applyBonus, conmomet-app/src/app/dashboard/pay-periods/[id]/payroll/SacEntries.tsx, conmomet-app/src/app/dashboard/pay-periods/[id]/payroll/PayrollAdjustmentsModal.tsx, conmomet-app/src/components/SignaturePad.tsx, conmomet-app/src/components/common/SalaryAdvanceDeletionAlert.tsx, conmomet-app/src/app/dashboard/loans/page.tsx, conmomet-app/src/app/dashboard/salary-advances/page.tsx, conmomet-app/src/app/dashboard/pay-periods/[id]/payroll/page.tsx, conmomet-app/src/app/dashboard/pay-periods/[id]/payroll/displayLines.ts, api_conmomet/controllers/payPeriodController.js#close, api_conmomet/services/exchangeRateService.js, conmomet-app/src/app/dashboard/pay-periods/page.tsx -->
