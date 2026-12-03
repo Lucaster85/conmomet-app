@@ -16,6 +16,7 @@ import AppDialog from '@/components/common/AppDialog';
 import { CloseOutlined as CloseIcon, CloudUploadOutlined as CloudUploadIcon, ImageOutlined as ImageIcon } from '@mui/icons-material';
 import { MediaService, Media, CreateMediaData, UpdateMediaData } from '@/utils/api';
 import GearSpinner from '@/components/GearSpinner';
+import { shrinkImage } from '@/utils/imageResize';
 
 interface ArticleFormProps {
   open: boolean;
@@ -76,16 +77,18 @@ export default function ArticleForm({ open, onClose, onSuccess, editItem }: Arti
     setError(null);
 
     try {
+      // Se achica antes de subir (1600 px): va al bucket público del sitio y se sirve tal cual
+      const upload = file ? await shrinkImage(file) : null;
       if (isEditing && editItem) {
         const payload: UpdateMediaData = {
           title: title || undefined,
           description: description || undefined,
         };
-        if (file) payload.file = file;
+        if (upload) payload.file = upload;
         await MediaService.update(editItem.id, payload);
       } else {
         const payload: CreateMediaData = {
-          file: file!,
+          file: upload!,
           type: 'slider',
           title: title || undefined,
           description: description || undefined,
@@ -173,7 +176,7 @@ export default function ArticleForm({ open, onClose, onSuccess, editItem }: Arti
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
             hidden
             onChange={handleFileChange}
           />

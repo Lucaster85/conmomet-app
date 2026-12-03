@@ -16,7 +16,7 @@ interface SliderMedia {
   title?: string;
   description?: string;
   url: string;
-  // URL firmada que manda la API (el bucket es privado): se muestra `view_url ?? url`.
+  // URL para mostrar que resuelve la API (pública fija o firmada si es una imagen vieja): `view_url ?? url`.
   view_url?: string | null;
   order?: number;
 }
