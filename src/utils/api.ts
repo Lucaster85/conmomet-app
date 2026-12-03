@@ -8290,6 +8290,8 @@ export interface SiteServiceRow {
   text: string;
   bullets: string[];
   icon: string;
+  /** Imagen de fondo de la tarjeta, ya lista para mostrar (FLOWS.md §90 Etapa 5). Se cambia con uploadServiceImage. */
+  image: string | null;
   display_order: number;
   is_active: boolean;
 }
@@ -8366,6 +8368,32 @@ export class SiteContentService {
 
   static async reorder(resource: SiteResource, orderedIds: number[]): Promise<void> {
     await this.request(`/${resource}/reorder`, 'PUT', { orderedIds }, 'Error al guardar el orden');
+  }
+
+  /** Multipart con el token, mismo patrón que MediaService.upload (authenticatedFetch manda JSON). */
+  private static async upload<T>(path: string, file: File, fallbackError: string): Promise<T> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const token = TokenManager.getToken();
+    const response = await fetch(`${API_BASE_URL}/system-settings/site${path}`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || fallbackError);
+    }
+    return (await response.json()).data as T;
+  }
+
+  // Imagen de fondo de un servicio: actúa en el momento, independiente del Guardar del diálogo.
+  static uploadServiceImage(id: number, file: File): Promise<SiteServiceRow> {
+    return this.upload(`/services/${id}/image`, file, 'Error al subir la imagen');
+  }
+
+  static removeServiceImage(id: number): Promise<SiteServiceRow> {
+    return this.request(`/services/${id}/image`, 'DELETE', undefined, 'Error al quitar la imagen');
   }
 
   static async getDefaults(): Promise<SiteDefaults> {

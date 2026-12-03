@@ -1,9 +1,11 @@
 'use client';
-import React, { useState } from 'react';
-import { Button, DialogActions, DialogContent, DialogTitle, FormControlLabel, Stack, Switch, TextField } from '@mui/material';
+import React, { useRef, useState } from 'react';
+import { Box, Button, DialogActions, DialogContent, DialogTitle, FormControlLabel, Stack, Switch, TextField, Typography } from '@mui/material';
+import { CloudUploadOutlined as UploadIcon, DeleteOutlined as DeleteIcon } from '@mui/icons-material';
 import AppDialog from '@/components/common/AppDialog';
 import IconSelect from '../IconSelect';
 import { SiteContentService, type SiteDefaults, type SiteServiceRow } from '@/utils/api';
+import { shrinkImage } from '@/utils/imageResize';
 import SiteListSection, { type DefaultEntry } from './SiteListSection';
 import { useSiteResource } from './useSiteResource';
 import type { SiteTabProps } from './types';
@@ -28,6 +30,8 @@ export default function ServicesTab({ data, defaults, reload, onSuccess, onError
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(emptyDraft());
   const [saving, setSaving] = useState(false);
+  const [imageBusy, setImageBusy] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const actions = useSiteResource<SiteServiceRow>({ resource: 'services', reload, onSuccess, onError });
 
   const originals = defaultServices(defaults);
@@ -45,10 +49,15 @@ export default function ServicesTab({ data, defaults, reload, onSuccess, onError
     setSaving(true);
     try {
       const body = { title: draft.title, text: draft.text, bullets: draft.bulletsText.split('\n'), icon: draft.icon, is_active: draft.is_active };
-      if (editing) await SiteContentService.update('services', editing.id, body);
-      else await SiteContentService.create('services', body);
-      onSuccess(editing ? 'Servicio actualizado.' : 'Servicio creado.');
-      setOpen(false);
+      if (editing) {
+        await SiteContentService.update('services', editing.id, body);
+        onSuccess('Servicio actualizado.');
+        setOpen(false);
+      } else {
+        // Un servicio nuevo queda abierto en modo edición: recién ahora tiene id para cargarle la imagen de fondo.
+        setEditing(await SiteContentService.create<SiteServiceRow>('services', body));
+        onSuccess('Servicio creado. Si querés, ya podés cargarle una imagen de fondo.');
+      }
       await reload();
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Error al guardar');
@@ -57,17 +66,42 @@ export default function ServicesTab({ data, defaults, reload, onSuccess, onError
     }
   };
 
+  // La imagen actúa en el momento, independiente del botón Guardar del diálogo.
+  const handleImage = async (action: () => Promise<SiteServiceRow>, done: string) => {
+    setImageBusy(true);
+    try {
+      const updated = await action();
+      setEditing(updated);
+      onSuccess(done);
+      await reload();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'Error con la imagen');
+    } finally {
+      setImageBusy(false);
+    }
+  };
+
+  const onPickImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !editing) return;
+    const id = editing.id;
+    // Se achica a 1600 px: va al bucket público del sitio y se sirve tal cual
+    handleImage(async () => SiteContentService.uploadServiceImage(id, await shrinkImage(file)), 'Imagen de fondo guardada.');
+  };
+
   return (
     <>
       <SiteListSection<SiteServiceRow>
         title="Servicios"
-        description="Las tarjetas de la sección «Servicios» del sitio. Cada una lleva un título, un ícono y un texto o una lista de puntos."
+        description="Las tarjetas de la sección «Servicios» del sitio. Cada una lleva un título, un ícono, un texto o una lista de puntos y, si querés, una imagen de fondo."
         newLabel="Nuevo servicio"
         emptyText="No hay servicios cargados"
         items={data.services}
         touched={data.touched.services}
         defaults={defaultEntries}
         icon={(s) => s.icon}
+        thumbnail={(s) => s.image}
         primary={(s) => s.title}
         secondary={(s) => s.text || s.bullets.join(' · ') || undefined}
         onCreate={openCreate}
@@ -87,6 +121,46 @@ export default function ServicesTab({ data, defaults, reload, onSuccess, onError
             <TextField label="Puntos" value={draft.bulletsText} onChange={(e) => setDraft({ ...draft, bulletsText: e.target.value })} multiline minRows={3} fullWidth helperText="Opcional. Uno por línea; se muestran como lista." />
             <IconSelect value={draft.icon} onChange={(icon) => setDraft({ ...draft, icon })} />
             <FormControlLabel control={<Switch checked={draft.is_active} onChange={(e) => setDraft({ ...draft, is_active: e.target.checked })} />} label="Visible en el sitio" />
+
+            <Box>
+              <Typography variant="subtitle2" fontWeight={600} mb={0.5}>Imagen de fondo</Typography>
+              {!editing ? (
+                <Typography variant="body2" color="text.secondary">Guardá el servicio para poder cargarle una imagen.</Typography>
+              ) : (
+                <Stack spacing={1.5}>
+                  <Typography variant="body2" color="text.secondary">
+                    Opcional. En la web se ve aclarada y en gris a propósito, para que el texto se lea. Conviene una foto
+                    horizontal y sin texto propio (JPG, PNG o WebP). Se guarda en el momento, sin tocar «Guardar».
+                  </Typography>
+                  {editing.image && (
+                    // Vista previa con el mismo tratamiento que en la web
+                    <Box sx={{ position: 'relative', height: 120, borderRadius: 2, overflow: 'hidden', border: 1, borderColor: 'divider' }}>
+                      <Box component="img" src={editing.image} alt="" sx={{ width: '100%', height: '100%', objectFit: 'cover', filter: 'grayscale(1)' }} />
+                      <Box sx={{ position: 'absolute', inset: 0, bgcolor: 'rgba(255,255,255,0.85)', display: 'flex', alignItems: 'center', px: 2 }}>
+                        <Typography fontWeight={700} color="#0b2545">{draft.title || editing.title}</Typography>
+                      </Box>
+                    </Box>
+                  )}
+                  <Box display="flex" gap={1} flexWrap="wrap">
+                    <Button size="small" variant="outlined" startIcon={<UploadIcon />} disabled={imageBusy} onClick={() => fileInput.current?.click()}>
+                      {imageBusy ? 'Guardando…' : editing.image ? 'Cambiar' : 'Subir'}
+                    </Button>
+                    {editing.image && (
+                      <Button
+                        size="small"
+                        color="error"
+                        startIcon={<DeleteIcon />}
+                        disabled={imageBusy}
+                        onClick={() => handleImage(() => SiteContentService.removeServiceImage(editing.id), 'Se quitó la imagen de fondo.')}
+                      >
+                        Quitar
+                      </Button>
+                    )}
+                  </Box>
+                  <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={onPickImage} />
+                </Stack>
+              )}
+            </Box>
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>

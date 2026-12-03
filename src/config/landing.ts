@@ -73,6 +73,8 @@ export interface ServiceItem {
   title: string;
   text: string;
   bullets: string[];
+  /** Imagen de fondo (solo desde la base, FLOWS.md §90 Etapa 5); null = tarjeta lisa. */
+  image: string | null;
 }
 export interface ServicesContent {
   eyebrow: string;
@@ -241,7 +243,13 @@ export function parseServices(raw: unknown): ServiceItem[] {
     const title = text(item.title);
     if (!title) return warn(`${at}: sin título, se descarta.`);
     if (!Object.prototype.hasOwnProperty.call(PUBLIC_ICONS, icon)) return warn(`${at}: ícono «${icon}» desconocido, se descarta.`);
-    items.push({ icon: icon as PublicIconKey, title, text: text(item.text), bullets: textList(item.bullets) });
+    items.push({
+      icon: icon as PublicIconKey,
+      title,
+      text: text(item.text),
+      bullets: textList(item.bullets),
+      image: isImageUrl(item.image) ? item.image : null,
+    });
   });
   return items;
 }

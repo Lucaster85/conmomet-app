@@ -34,6 +34,8 @@ interface SiteListSectionProps<T extends SiteListRow> {
   touched: boolean;
   defaults: DefaultEntry[];
   icon: (item: T) => string | undefined;
+  /** Miniatura de la fila (ej. la imagen de fondo de un servicio o el logo de un cliente); sin valor no se dibuja. */
+  thumbnail?: (item: T) => string | null | undefined;
   primary: (item: T) => string;
   secondary?: (item: T) => string | undefined;
   onCreate: () => void;
@@ -44,6 +46,18 @@ interface SiteListSectionProps<T extends SiteListRow> {
   onImportDefaults: () => Promise<void>;
   /** Acción extra al lado de "Nuevo" (ej. traer de Datos de mi empresa). Recibe si la lista está bloqueada. */
   extraActions?: (locked: boolean) => React.ReactNode;
+}
+
+function Thumbnail({ src }: { src?: string | null }) {
+  if (!src) return null;
+  return (
+    <Box
+      component="img"
+      src={src}
+      alt=""
+      sx={{ width: 56, height: 40, objectFit: 'cover', borderRadius: 1, bgcolor: 'grey.100', flexShrink: 0 }}
+    />
+  );
 }
 
 function EntryIcon({ name }: { name?: string }) {
@@ -119,6 +133,7 @@ export default function SiteListSection<T extends SiteListRow>(props: SiteListSe
               <Card key={item.id} sx={{ p: 2, borderRadius: 2, borderLeft: item.is_active ? '4px solid #10B981' : '4px solid #94A3B8' }}>
                 <Box display="flex" justifyContent="space-between" alignItems="flex-start" gap={1}>
                   <Box display="flex" gap={1.5} alignItems="flex-start" minWidth={0}>
+                    <Thumbnail src={props.thumbnail?.(item)} />
                     <Box color="primary.main" pt={0.25}><EntryIcon name={icon(item)} /></Box>
                     <Box minWidth={0}>
                       <Typography fontWeight={600} sx={{ wordBreak: 'break-word' }}>{primary(item)}</Typography>
@@ -160,6 +175,7 @@ export default function SiteListSection<T extends SiteListRow>(props: SiteListSe
                   <TableCell>{index + 1}</TableCell>
                   <TableCell>
                     <Box display="flex" gap={1.5} alignItems="center">
+                      <Thumbnail src={props.thumbnail?.(item)} />
                       <Box color="primary.main" display="flex"><EntryIcon name={icon(item)} /></Box>
                       <Box>
                         <Typography fontWeight={600}>{primary(item)}</Typography>

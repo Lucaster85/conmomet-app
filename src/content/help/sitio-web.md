@@ -26,18 +26,31 @@ texto chico de arriba, el título, el subtítulo, los botones, los párrafos de 
 - **«Mostrar esta sección en el sitio»**: si lo apagás, la sección desaparece de la página y también del menú de arriba.
 - En el subtítulo de Inicio, lo que escribas entre dos asteriscos sale en **negrita** (`**así**`). En la **frase destacada** de «Nosotros» se resalta además en el color de la marca.
 
-### Servicios y Clientes
+### Servicios
 
-Las tarjetas de las secciones «Servicios» y «Clientes».
+Las tarjetas de la sección «Servicios».
 
-- **Nuevo servicio / Nuevo cliente** para agregar. Cada servicio lleva un **título**, un **ícono** (se elige de una
-  grilla: es exactamente el que se ve en la web) y, si querés, un texto y/o una lista de puntos (uno por línea).
-- Cada cliente lleva su nombre y una **sigla** (hasta 8 letras) que se muestra en un círculo. Si ya hay un logo
-  cargado en la carpeta de la marca, se anota acá el **nombre del archivo**; si no, queda la sigla.
+- **Nuevo servicio** para agregar. Cada servicio lleva un **título**, un **ícono** (se elige de una grilla: es exactamente
+  el que se ve en la web) y, si querés, un texto y/o una lista de puntos (uno por línea).
+- **Imagen de fondo (opcional).** En el diálogo de edición, el bloque *Imagen de fondo* tiene **Subir**, **Cambiar** y
+  **Quitar**. Se guarda en el momento, sin tocar «Guardar». En la web la foto se ve **aclarada y en gris a propósito**,
+  para que el texto se siga leyendo; al pasar el mouse recupera un poco de color. Conviene una foto **horizontal y sin
+  texto propio** (JPG, PNG o WebP). En un servicio nuevo, primero guardalo: el diálogo queda abierto y ya podés subirla.
+  Se pueden mezclar tarjetas con y sin imagen.
+- Mientras la lista muestre los servicios originales, primero hay que tocar **«Cargar para editar»** (ver más abajo):
+  la imagen solo se puede cargar a un servicio de la lista.
 - **Ordenar**: se arrastran las filas y se guarda el orden.
 - **El interruptor** de cada fila lo oculta del sitio **sin borrarlo**. Conviene usarlo en vez de eliminar si es algo
   temporal.
-- **Eliminar** lo saca del sitio definitivamente.
+- **Eliminar** lo saca del sitio definitivamente (y borra su imagen de fondo).
+
+### Clientes
+
+La sección «Clientes» del sitio.
+
+- **Nuevo cliente** para agregar. Cada cliente lleva su nombre y una **sigla** (hasta 8 letras) que se muestra en un
+  círculo. Si ya hay un logo cargado en la carpeta de la marca, se anota acá el **nombre del archivo**; si no, queda la sigla.
+- **Ordenar**, **el interruptor** y **Eliminar** funcionan igual que en Servicios.
 
 ### Contacto y enlaces
 
