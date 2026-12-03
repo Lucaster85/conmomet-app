@@ -18,6 +18,8 @@ import {
   DialogContentText,
   DialogActions,
   Grid,
+  Switch,
+  FormControlLabel,
 } from '@mui/material';
 import AppDialog from '@/components/common/AppDialog';
 import {
@@ -31,10 +33,13 @@ import { MediaService, Media } from '@/utils/api';
 import GearSpinner from '@/components/GearSpinner';
 import ArticleForm from './ArticleForm';
 import ArticleSortModal from './ArticleSortModal';
+import { MEDIA_TAB_TEXTS, type SiteMediaType } from './mediaTabTexts';
 
-// Pestaña «Artículos» de Sitio web público: las obras que se ven en la sección «Nuestro trabajo» de la web.
-// Antes era la pantalla /dashboard/articles (FLOWS.md §86 la integró al Sitio web público).
-export default function ArticlesTab() {
+// Pestañas «Artículos» (`slider`: las obras de «Nuestro trabajo») y «Portada» (`banner`: el carrusel del inicio)
+// de Sitio web público. Artículos antes era la pantalla /dashboard/articles (FLOWS.md §86 la integró acá); Portada
+// es el mismo componente con otros textos (§90 Etapa 4). El interruptor «Visible» oculta sin borrar.
+export default function ArticlesTab({ mediaType = 'slider' }: { mediaType?: SiteMediaType }) {
+  const texts = MEDIA_TAB_TEXTS[mediaType];
   const [articles, setArticles] = useState<Media[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -47,19 +52,20 @@ export default function ArticlesTab() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Media | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
 
   const fetchArticles = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await MediaService.getByType('slider');
+      const data = await MediaService.getByType(mediaType);
       setArticles(data);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Error al cargar los artículos');
+      setError(err instanceof Error ? err.message : 'Error al cargar las imágenes');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [mediaType]);
 
   useEffect(() => {
     fetchArticles();
@@ -78,6 +84,18 @@ export default function ArticlesTab() {
   const handleOpenDelete = (item: Media) => {
     setDeleteTarget(item);
     setDeleteDialogOpen(true);
+  };
+
+  const handleToggleActive = async (item: Media) => {
+    setTogglingId(item.id);
+    try {
+      await MediaService.update(item.id, { is_active: !item.is_active });
+      setArticles((prev) => prev.map((a) => (a.id === item.id ? { ...a, is_active: !item.is_active } : a)));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Error al cambiar la visibilidad');
+    } finally {
+      setTogglingId(null);
+    }
   };
 
   const handleConfirmDelete = async () => {
@@ -109,9 +127,9 @@ export default function ArticlesTab() {
         gap={2}
       >
         <Box>
-          <Typography variant="h6" fontWeight={600}>Artículos</Typography>
+          <Typography variant="h6" fontWeight={600}>{texts.tabTitle}</Typography>
           <Typography variant="body2" color="text.secondary" mt={0.5}>
-            Las imágenes de la sección «Nuestro trabajo» de la web, con su título y descripción.
+            {texts.intro}
           </Typography>
         </Box>
         <Stack direction="row" gap={1}>
@@ -136,7 +154,7 @@ export default function ArticlesTab() {
               boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
             }}
           >
-            Nuevo artículo
+            {texts.newLabel}
           </Button>
         </Stack>
       </Stack>
@@ -165,10 +183,10 @@ export default function ArticlesTab() {
         >
           <ImageIcon sx={{ fontSize: 56, color: '#CBD5E1', mb: 2 }} />
           <Typography variant="h6" color="#64748B" fontWeight={600}>
-            No hay artículos todavía
+            {texts.emptyTitle}
           </Typography>
           <Typography variant="body2" color="#94A3B8" mt={1} mb={3}>
-            Creá el primero haciendo clic en &quot;Nuevo artículo&quot;
+            Agregá la primera con «{texts.newLabel}»
           </Typography>
           <Button
             variant="outlined"
@@ -176,7 +194,7 @@ export default function ArticlesTab() {
             onClick={handleOpenCreate}
             sx={{ borderRadius: '10px', textTransform: 'none' }}
           >
-            Nuevo artículo
+            {texts.newLabel}
           </Button>
         </Box>
       ) : (
@@ -199,12 +217,13 @@ export default function ArticlesTab() {
                 <CardMedia
                   component="img"
                   image={article.view_url ?? article.url}
-                  alt={article.title || 'Artículo'}
+                  alt={article.title || texts.noun}
                   sx={{
                     height: 160,
                     objectFit: 'cover',
                     borderRadius: '16px 16px 0 0',
                     bgcolor: '#F1F5F9',
+                    opacity: article.is_active ? 1 : 0.45,
                   }}
                 />
                 <CardContent sx={{ flex: 1, pb: 1 }}>
@@ -222,6 +241,7 @@ export default function ArticlesTab() {
                         }}
                       />
                     )}
+                    {!article.is_active && <Chip label="Oculta en la web" size="small" sx={{ fontSize: '0.7rem', height: 20 }} />}
                   </Stack>
                   <Typography
                     variant="subtitle2"
@@ -240,6 +260,18 @@ export default function ArticlesTab() {
                   )}
                 </CardContent>
                 <CardActions sx={{ px: 2, pb: 2, pt: 0, justifyContent: 'flex-end', gap: 0.5 }}>
+                  <FormControlLabel
+                    sx={{ mr: 'auto', ml: 0 }}
+                    control={
+                      <Switch
+                        size="small"
+                        checked={article.is_active}
+                        disabled={togglingId === article.id}
+                        onChange={() => handleToggleActive(article)}
+                      />
+                    }
+                    label={<Typography variant="caption">Visible</Typography>}
+                  />
                   <Tooltip title="Editar">
                     <IconButton
                       size="small"
@@ -281,6 +313,7 @@ export default function ArticlesTab() {
         onClose={() => setFormOpen(false)}
         onSuccess={fetchArticles}
         editItem={editItem}
+        mediaType={mediaType}
       />
 
       {/* Sort modal */}
@@ -289,6 +322,7 @@ export default function ArticlesTab() {
         onClose={() => setSortOpen(false)}
         items={articles}
         onSuccess={fetchArticles}
+        title={texts.sortTitle}
       />
 
       {/* Delete confirmation */}
@@ -303,7 +337,7 @@ export default function ArticlesTab() {
         <DialogContent>
           <DialogContentText color="#64748B">
             ¿Estás seguro de que querés eliminar{' '}
-            <strong>{deleteTarget?.title || 'este artículo'}</strong>? Esta acción no se puede deshacer y eliminará la imagen del almacenamiento.
+            <strong>{deleteTarget?.title || texts.noun}</strong>? Esta acción no se puede deshacer y eliminará la imagen del almacenamiento.
           </DialogContentText>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2, gap: 1 }}>

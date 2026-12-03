@@ -30,7 +30,7 @@ const FIELD_LABELS: Record<string, { label: string; helper?: string; multiline?:
   subtitle: { label: 'Subtítulo / bajada', multiline: true, helper: 'Lo que escribas entre dos asteriscos (**así**) sale en negrita.' },
   primaryCta: { label: 'Botón principal' },
   secondaryCta: { label: 'Botón secundario' },
-  imageAlt: { label: 'Descripción de la foto', helper: 'La lee el lector de pantalla; no se ve en la web.' },
+  imageAlt: { label: 'Descripción de la foto', helper: 'La de la foto original, que se ve mientras la pestaña Portada no tenga imágenes. La lee el lector de pantalla; no se ve en la web.' },
   banner: { label: 'Frase destacada', multiline: true, helper: 'Lo que escribas entre dos asteriscos (**así**) se resalta en el color de la marca.' },
   empty: { label: 'Mensaje cuando no hay obras cargadas', multiline: true },
 };

@@ -45,6 +45,11 @@ const THEME_VARS = {
   muted: '--pub-muted',
 } as const;
 
+/** Imagen del carrusel de la portada (FLOWS.md §90 Etapa 4): viene de la base, ya con la URL resuelta por la API. */
+export interface HeroImage {
+  url: string;
+  alt: string;
+}
 export interface HeroContent {
   eyebrow: string;
   /** Admite `**negrita**`. */
@@ -54,6 +59,8 @@ export interface HeroContent {
   /** Archivo dentro de public/brands/<marca>/landing/, o null si la marca no tiene foto. */
   image: string | null;
   imageAlt: string;
+  /** Carrusel cargado desde el ABM (pestaña Portada). Si tiene alguna, reemplaza a `image`. Nunca sale del archivo. */
+  images: HeroImage[];
 }
 export interface AboutContent {
   eyebrow: string;
@@ -66,21 +73,35 @@ export interface ServiceItem {
   title: string;
   text: string;
   bullets: string[];
+  /** Imagen de fondo (solo desde la base, FLOWS.md §90 Etapa 5); null = tarjeta lisa. */
+  image: string | null;
 }
 export interface ServicesContent {
   eyebrow: string;
   title: string;
   items: ServiceItem[];
 }
+/** Una obra de "Nuestro trabajo" (Artículos, Media `slider`), como la manda GET /public/site. */
+export interface WorkItem {
+  title: string;
+  description: string;
+  /** URL lista para mostrar (bucket público o firmada). */
+  image: string;
+}
 export interface WorksContent {
   eyebrow: string;
   title: string;
   /** Mensaje cuando todavía no hay obras cargadas en Artículos. */
   empty: string;
+  /** Obras desde la base (FLOWS.md §90 Etapa 7): vienen con la página, renderizadas en el servidor. Nunca del archivo. */
+  items: WorkItem[];
 }
+/** Cliente de la web: sale del listado real de Clientes (FLOWS.md §90 Etapa 6), nunca del manifiesto. */
 export interface ClientItem {
   name: string;
-  shortName: string;
+  /** Las arma el backend sin las formas societarias ("Bunge Argentina S.A." → "BA"). */
+  initials: string;
+  /** URL del logo (bucket del sitio), o null para mostrar las iniciales. */
   logo: string | null;
 }
 export interface ClientsContent {
@@ -207,6 +228,23 @@ export function parseLinks(raw: unknown, where: string): LandingLink[] {
   return links;
 }
 
+/** URL de una imagen que manda la API (bucket público o firmada): solo `https://`. */
+export function isImageUrl(v: unknown): v is string {
+  if (typeof v !== 'string') return false;
+  try {
+    return new URL(v).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function parseHeroImages(raw: unknown): HeroImage[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) =>
+    isObj(item) && isImageUrl(item.url) ? [{ url: item.url, alt: typeof item.alt === 'string' ? item.alt.trim() : '' }] : [],
+  );
+}
+
 export function parseServices(raw: unknown): ServiceItem[] {
   if (!Array.isArray(raw)) return [];
   const items: ServiceItem[] = [];
@@ -217,26 +255,37 @@ export function parseServices(raw: unknown): ServiceItem[] {
     const title = text(item.title);
     if (!title) return warn(`${at}: sin título, se descarta.`);
     if (!Object.prototype.hasOwnProperty.call(PUBLIC_ICONS, icon)) return warn(`${at}: ícono «${icon}» desconocido, se descarta.`);
-    items.push({ icon: icon as PublicIconKey, title, text: text(item.text), bullets: textList(item.bullets) });
+    items.push({
+      icon: icon as PublicIconKey,
+      title,
+      text: text(item.text),
+      bullets: textList(item.bullets),
+      image: isImageUrl(item.image) ? item.image : null,
+    });
   });
   return items;
 }
 
+/** Obras que manda GET /public/site (`{ title, description, image }`); sin imagen `https://` se descarta. */
+export function parseWorks(raw: unknown): WorkItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) =>
+    isObj(item) && isImageUrl(item.image)
+      ? [{ title: text(item.title), description: text(item.description), image: item.image }]
+      : [],
+  );
+}
+
+/** Clientes que manda GET /public/site (`{ name, initials, logo }`). El manifiesto ya no trae clientes. */
 export function parseClients(raw: unknown): ClientItem[] {
   if (!Array.isArray(raw)) return [];
-  const items: ClientItem[] = [];
-  raw.forEach((item, i) => {
-    const at = `clients.items[${i}]`;
-    if (!isObj(item)) return warn(`${at}: no es un objeto, se descarta.`);
+  return raw.flatMap((item) => {
+    if (!isObj(item)) return [];
     const name = text(item.name);
-    if (!name) return warn(`${at}: sin nombre, se descarta.`);
-    items.push({
-      name,
-      shortName: (text(item.shortName) || name.slice(0, 3)).toUpperCase().slice(0, 8),
-      logo: imageFile(item.logo, `${at}.logo`),
-    });
+    if (!name) return [];
+    const initials = text(item.initials) || name.slice(0, 2).toUpperCase();
+    return [{ name, initials: initials.slice(0, 4), logo: isImageUrl(item.logo) ? item.logo : null }];
   });
-  return items;
 }
 
 function parseBlock(raw: unknown, i: number): LandingBlock | null {
@@ -278,6 +327,7 @@ function parseBlock(raw: unknown, i: number): LandingBlock | null {
           secondaryCta: text(content.secondaryCta),
           image: imageFile(content.image, `${at}.content.image`),
           imageAlt: text(content.imageAlt),
+          images: [],
         },
       };
     }
@@ -290,12 +340,13 @@ function parseBlock(raw: unknown, i: number): LandingBlock | null {
     case 'services':
       return { type: 'services', navLabel, content: { eyebrow, title, items: parseServices(content.items) } };
     case 'works':
-      return { type: 'works', navLabel, content: { eyebrow, title, empty: text(content.empty) } };
+      return { type: 'works', navLabel, content: { eyebrow, title, empty: text(content.empty), items: [] } };
     case 'clients':
       return {
         type: 'clients',
         navLabel,
-        content: { eyebrow, title, subtitle: text(content.subtitle), items: parseClients(content.items) },
+        // Los clientes salen del listado real (GET /public/site); `items` del archivo ya no se lee.
+        content: { eyebrow, title, subtitle: text(content.subtitle), items: [] },
       };
     case 'contact':
       return { type: 'contact', navLabel, content: { eyebrow, title, subtitle: text(content.subtitle) } };

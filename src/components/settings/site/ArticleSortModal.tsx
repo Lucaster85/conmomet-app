@@ -99,7 +99,7 @@ function SortableItem({ item, index }: { item: Media; index: number }) {
       <Box
         component="img"
         src={item.view_url ?? item.url}
-        alt={item.title || 'Artículo'}
+        alt={item.title || 'Imagen'}
         sx={{
           width: 48,
           height: 36,
@@ -130,6 +130,8 @@ interface ArticleSortModalProps {
   onClose: () => void;
   items: Media[];
   onSuccess: () => void;
+  /** Título de la ventana («Ordenar artículos», «Ordenar imágenes de la portada»). */
+  title?: string;
 }
 
 export default function ArticleSortModal({
@@ -137,6 +139,7 @@ export default function ArticleSortModal({
   onClose,
   items: initialItems,
   onSuccess,
+  title = 'Ordenar artículos',
 }: ArticleSortModalProps) {
   const [items, setItems] = useState<Media[]>([]);
   const [saving, setSaving] = useState(false);
@@ -203,7 +206,7 @@ export default function ArticleSortModal({
         <Stack direction="row" alignItems="center" justifyContent="space-between">
           <Box>
             <Typography variant="h6" fontWeight={700} letterSpacing="-0.02em" color="#1E293B">
-              Ordenar artículos
+              {title}
             </Typography>
             <Typography variant="caption" color="#64748B">
               Arrastrá para cambiar el orden de aparición
@@ -224,7 +227,7 @@ export default function ArticleSortModal({
 
         {items.length === 0 ? (
           <Typography variant="body2" color="#64748B" textAlign="center" py={4}>
-            No hay artículos para ordenar.
+            No hay nada para ordenar.
           </Typography>
         ) : (
           <DndContext

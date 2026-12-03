@@ -6,16 +6,18 @@ import { ArrowRightIcon } from '../icons';
 import Reveal from '../Reveal';
 import SiloBlueprint from '../SiloBlueprint';
 import GridBlueprint from './GridBlueprint';
+import HeroCarousel from './HeroCarousel';
 import RichText from './RichText';
 import type { BlockProps } from './types';
 
 // Hero de la landing: un plano que se autodibuja atrás (variante `blueprint-silo` o `blueprint-grid`)
-// y, adelante, la foto de la marca si tiene — "del plano a la obra". Server component: el único
-// cliente es Reveal.
+// y, adelante, el carrusel de la portada (cargado en el ABM) o, si no hay, la foto de la marca — "del plano a la
+// obra". Server component: los clientes son Reveal y HeroCarousel.
 export default function HeroBlock({ block, manifest }: BlockProps<'hero'>) {
   const { legalName } = getEnvironmentConfig();
   const { content, variant } = block;
   const has = (type: keyof typeof BLOCK_ANCHORS) => manifest.blocks.some((b) => b.type === type);
+  const hasMedia = content.images.length > 0 || !!content.image;
 
   return (
     <section
@@ -25,16 +27,15 @@ export default function HeroBlock({ block, manifest }: BlockProps<'hero'>) {
       {variant === 'blueprint-grid' ? (
         <GridBlueprint className="absolute inset-0 -z-10 h-full w-full" />
       ) : (
-        // En mobile `slice` rellena y recorta a la silueta; en desktop el plano entero, a la derecha
-        <SiloBlueprint
-          className="absolute inset-0 -z-10 h-full w-full lg:left-[18%] lg:w-[82%]"
-          preserveAspectRatio="xMidYMid slice"
-        />
+        // La lámina cubre todo el header; `xMaxYMid slice` rellena y, en mobile, recorta al silo principal
+        <SiloBlueprint className="absolute inset-0 -z-10 h-full w-full" preserveAspectRatio="xMaxYMid slice" />
       )}
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-pub-bg/20 via-pub-bg/60 to-pub-bg" />
+      {/* Desde tablet: el texto queda sobre un fondo casi liso y el plano se ve entero a la derecha */}
+      <div className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-pub-bg/85 from-15% via-pub-bg/50 via-35% to-transparent to-60% md:block" />
 
       <div
-        className={`mx-auto grid w-full max-w-6xl items-center gap-12 ${content.image ? 'lg:grid-cols-[1.15fr_0.85fr]' : ''}`}
+        className={`mx-auto grid w-full max-w-6xl items-center gap-12 ${hasMedia ? 'lg:grid-cols-[1.15fr_0.85fr]' : ''}`}
       >
         <div>
           {content.eyebrow && (
@@ -71,8 +72,11 @@ export default function HeroBlock({ block, manifest }: BlockProps<'hero'>) {
           </Reveal>
         </div>
 
-        {/* Solo desktop: card de vidrio que flota, con la foto de la marca */}
-        {content.image && (
+        {/* Carrusel de la portada: también en el celular, debajo del texto */}
+        {content.images.length > 0 && <HeroCarousel images={content.images} />}
+
+        {/* Sin carrusel cargado: la foto de la marca, solo desktop, en la card de vidrio que flota */}
+        {content.images.length === 0 && content.image && (
           <div className="float-slow hidden lg:block">
             <div className="rounded-3xl border border-pub-line bg-white/60 p-3 shadow-[0_30px_80px_-30px_rgba(11,37,69,0.35)] backdrop-blur">
               <div className="relative aspect-[4/5] overflow-hidden rounded-2xl">

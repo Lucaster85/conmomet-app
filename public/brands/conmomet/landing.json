@@ -117,11 +117,7 @@
       "content": {
         "eyebrow": "Clientes",
         "title": "Confían en nosotros",
-        "subtitle": "Empresas líderes del sector confían en {{app}} para sus proyectos.",
-        "items": [
-          { "name": "Bunge", "shortName": "BUN", "logo": null },
-          { "name": "Renova", "shortName": "RNV", "logo": null }
-        ]
+        "subtitle": "Empresas líderes del sector confían en {{app}} para sus proyectos."
       }
     },
     {

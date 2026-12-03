@@ -717,6 +717,21 @@ export interface UpdateMediaData {
   is_active?: boolean;
 }
 
+// Avisa que cambió el contenido del sitio público para que se regenere al instante (FLOWS.md §90 Etapa 7). Va al
+// propio Next (/site-revalidate), que verifica el permiso contra la API. Agrupa guardados seguidos («Cargar para
+// editar» da de alta varios) y nunca tira: si falla, el sitio se regenera igual a los 5 minutos.
+let siteRevalidateTimer: ReturnType<typeof setTimeout> | null = null;
+export function requestSiteRevalidation(): void {
+  if (typeof window === 'undefined') return;
+  if (siteRevalidateTimer) clearTimeout(siteRevalidateTimer);
+  siteRevalidateTimer = setTimeout(() => {
+    siteRevalidateTimer = null;
+    const token = TokenManager.getToken();
+    if (!token) return;
+    fetch('/site-revalidate', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+  }, 400);
+}
+
 export class MediaService {
   static async getAll(): Promise<Media[]> {
     const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/media`);
@@ -757,6 +772,7 @@ export class MediaService {
       const error = await response.json();
       throw new Error(error.error || 'Error al subir el archivo');
     }
+    requestSiteRevalidation();
     const data = await response.json();
     return data.data || data;
   }
@@ -779,6 +795,7 @@ export class MediaService {
       const error = await response.json();
       throw new Error(error.error || 'Error al actualizar el archivo');
     }
+    requestSiteRevalidation();
     const data = await response.json();
     return data.data || data;
   }
@@ -791,6 +808,7 @@ export class MediaService {
       const error = await response.json();
       throw new Error(error.error || 'Error al eliminar el archivo');
     }
+    requestSiteRevalidation();
   }
 
   static async reorder(orderedIds: number[]): Promise<void> {
@@ -802,6 +820,7 @@ export class MediaService {
       const error = await response.json();
       throw new Error(error.error || 'Error al reordenar');
     }
+    requestSiteRevalidation();
   }
 }
 
@@ -8277,7 +8296,7 @@ export class ConsentTextService {
 // en el landing.json de la marca; esto es lo que el cliente pisa desde Configuración General.
 export type SiteLinkKind = 'whatsapp' | 'phone' | 'email' | 'address' | 'url' | 'internal';
 export type SiteLinkGroup = 'contact' | 'quick';
-export type SiteResource = 'services' | 'clients' | 'links';
+export type SiteResource = 'services' | 'links';
 
 export interface SiteBlockRow {
   block_type: string;
@@ -8290,16 +8309,27 @@ export interface SiteServiceRow {
   text: string;
   bullets: string[];
   icon: string;
+  /** Imagen de fondo de la tarjeta, ya lista para mostrar (FLOWS.md §90 Etapa 5). Se cambia con uploadServiceImage. */
+  image: string | null;
   display_order: number;
   is_active: boolean;
 }
-export interface SiteClientRow {
+/**
+ * Un cliente REAL del módulo Clientes con su ficha web (FLOWS.md §90 Etapa 6). `id` es el del cliente. Solo los
+ * campos que usa la pestaña Clientes del sitio, como un tipo de /lookup: no es el `Client` completo.
+ */
+export interface SiteWebClient {
   id: number;
-  name: string;
-  short_name: string;
-  logo_file: string | null;
-  display_order: number;
+  razonSocial: string;
+  /** Activo en el módulo Clientes (solo informativo: no decide si sale en la web). */
   is_active: boolean;
+  /** Nombre para la web; vacío = la razón social. */
+  display_name: string;
+  /** URL lista para mostrar, o null (la web muestra las iniciales). */
+  logo: string | null;
+  is_visible: boolean;
+  display_order: number | null;
+  initials: string;
 }
 export interface SiteLinkRow {
   id: number;
@@ -8314,13 +8344,11 @@ export interface SiteLinkRow {
 export interface SiteAdminData {
   blocks: SiteBlockRow[];
   services: SiteServiceRow[];
-  clients: SiteClientRow[];
   links: SiteLinkRow[];
-  touched: { services: boolean; clients: boolean; contact_links: boolean; quick_links: boolean };
+  touched: { services: boolean; contact_links: boolean; quick_links: boolean };
 }
 
 export type CreateSiteServiceData = Pick<SiteServiceRow, 'title' | 'icon'> & Partial<Pick<SiteServiceRow, 'text' | 'bullets' | 'is_active'>>;
-export type CreateSiteClientData = Pick<SiteClientRow, 'name'> & Partial<Pick<SiteClientRow, 'short_name' | 'logo_file' | 'is_active'>>;
 export type CreateSiteLinkData = Pick<SiteLinkRow, 'group' | 'kind' | 'label' | 'value' | 'icon'> & Partial<Pick<SiteLinkRow, 'is_active'>>;
 
 // Lo que dice el manifiesto de la marca hoy (GET /site-defaults del propio frontend), para poder cargarlo en la
@@ -8340,6 +8368,7 @@ export class SiteContentService {
       const error = await response.json().catch(() => ({}));
       throw new Error(error.error || fallbackError);
     }
+    if (method !== 'GET') requestSiteRevalidation();
     return (await response.json()).data as T;
   }
 
@@ -8366,6 +8395,59 @@ export class SiteContentService {
 
   static async reorder(resource: SiteResource, orderedIds: number[]): Promise<void> {
     await this.request(`/${resource}/reorder`, 'PUT', { orderedIds }, 'Error al guardar el orden');
+  }
+
+  /** Multipart con el token, mismo patrón que MediaService.upload (authenticatedFetch manda JSON). */
+  private static async upload<T>(path: string, file: File, fallbackError: string): Promise<T> {
+    const formData = new FormData();
+    formData.append('file', file);
+    const token = TokenManager.getToken();
+    const response = await fetch(`${API_BASE_URL}/system-settings/site${path}`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || fallbackError);
+    }
+    requestSiteRevalidation();
+    return (await response.json()).data as T;
+  }
+
+  // Imagen de fondo de un servicio: actúa en el momento, independiente del Guardar del diálogo.
+  static uploadServiceImage(id: number, file: File): Promise<SiteServiceRow> {
+    return this.upload(`/services/${id}/image`, file, 'Error al subir la imagen');
+  }
+
+  static removeServiceImage(id: number): Promise<SiteServiceRow> {
+    return this.request(`/services/${id}/image`, 'DELETE', undefined, 'Error al quitar la imagen');
+  }
+
+  // Clientes de la web: el listado real con su ficha. No se crean ni se borran clientes desde el sitio.
+  static getClients(filters: { search?: string; onlyVisible?: boolean } = {}): Promise<SiteWebClient[]> {
+    const params = new URLSearchParams();
+    if (filters.search?.trim()) params.set('search', filters.search.trim());
+    if (filters.onlyVisible) params.set('only_visible', 'true');
+    const query = params.toString();
+    return this.request(`/clients${query ? `?${query}` : ''}`, 'GET', undefined, 'Error al obtener los clientes');
+  }
+
+  static updateClient(clientId: number, body: { display_name?: string; is_visible?: boolean }): Promise<SiteWebClient> {
+    return this.request(`/clients/${clientId}`, 'PUT', body, 'Error al guardar el cliente');
+  }
+
+  static uploadClientLogo(clientId: number, file: File): Promise<SiteWebClient> {
+    return this.upload(`/clients/${clientId}/logo`, file, 'Error al subir el logo');
+  }
+
+  static removeClientLogo(clientId: number): Promise<SiteWebClient> {
+    return this.request(`/clients/${clientId}/logo`, 'DELETE', undefined, 'Error al quitar el logo');
+  }
+
+  /** Solo los visibles, con ids de cliente. */
+  static async reorderClients(orderedIds: number[]): Promise<void> {
+    await this.request('/clients/reorder', 'PUT', { orderedIds }, 'Error al guardar el orden');
   }
 
   static async getDefaults(): Promise<SiteDefaults> {
