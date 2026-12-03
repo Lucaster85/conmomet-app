@@ -1,10 +1,10 @@
 'use client';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Box, Typography, Button, Paper, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, IconButton, DialogTitle, DialogContent,
   DialogActions, Stack, Chip, Tooltip, Badge,
-  Card, CardContent, Grid, useTheme, useMediaQuery, Alert,
+  Card, CardContent, Grid, useTheme, useMediaQuery, Alert, LinearProgress,
 } from '@mui/material';
 import AppDialog from '@/components/common/AppDialog';
 import FeedbackModal from '../../../../../components/FeedbackModal';
@@ -69,7 +69,12 @@ export default function PayrollPage() {
   const [entries, setEntries] = useState<PayrollEntry[]>([]);
   const [search, setSearch] = useState('');
   const [period, setPeriod] = useState<PayPeriod | null>(null);
+  // `loading` es solo la primera carga de la quincena (spinner de página completa). Las recargas
+  // posteriores (Ajustes, confirmar, pagar, firmar, generar...) usan `refreshing`: la tabla no se
+  // desmonta, así el navegador no pierde la posición del scroll (FLOWS.md §89, Etapa 1).
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const loadedPeriodRef = useRef<number | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   
@@ -129,8 +134,11 @@ export default function PayrollPage() {
   };
 
   const loadData = async () => {
+    // Recarga silenciosa si ya se cargó esta misma quincena; si cambió (o falló la primera carga),
+    // spinner de página completa.
+    const silent = loadedPeriodRef.current === payPeriodId;
     try {
-      setLoading(true);
+      if (silent) setRefreshing(true); else setLoading(true);
       const apiBase =
         (typeof window !== 'undefined' && (window as { __ENV__?: { API_BASE_URL?: string } }).__ENV__?.API_BASE_URL) ||
         process.env.NEXT_PUBLIC_API_BASE_URL ||
@@ -148,12 +156,14 @@ export default function PayrollPage() {
       });
       setEntries(data);
       setPeriod(json.period || null);
+      loadedPeriodRef.current = payPeriodId;
       return data;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al cargar');
       return [];
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -189,7 +199,7 @@ export default function PayrollPage() {
 
   const handleGenerate = async () => {
     try {
-      setLoading(true);
+      setRefreshing(true);
       const { skipped } = await PayrollService.generate(payPeriodId);
       setSuccess(
         skipped.length > 0
@@ -199,7 +209,7 @@ export default function PayrollPage() {
       loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al generar');
-      setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -455,19 +465,25 @@ export default function PayrollPage() {
 
   return (
     <Box className={!openDetail && !openEdit && !openRateChanges && !isPrintingAll ? "print-area" : ""}>
+      {refreshing && (
+        <LinearProgress
+          className="no-print"
+          sx={{ position: 'fixed', top: 0, left: 0, right: 0, height: 3, zIndex: (t) => t.zIndex.modal + 1 }}
+        />
+      )}
       <Box className="no-print" display="flex" justifyContent="space-between" alignItems="center" mb={2} flexWrap="wrap" gap={1}>
         <Box display="flex" alignItems="center" gap={1}>
           <IconButton onClick={() => router.push('/dashboard/pay-periods')}><BackIcon /></IconButton>
           <Typography variant="h4" fontWeight="bold">{isSac ? 'Aguinaldo (SAC)' : isFinal ? 'Liquidaciones finales' : 'Liquidación'}</Typography>
         </Box>
         <Box display="flex" gap={1}>
-          <Button variant="outlined" startIcon={<RefreshIcon />} onClick={loadData} size="small">Actualizar</Button>
+          <Button variant="outlined" startIcon={<RefreshIcon />} onClick={loadData} size="small" disabled={refreshing}>Actualizar</Button>
           {period?.status === 'open' && !isFinal && (
             <>
               {!isSac && <Button variant="outlined" color="primary" onClick={() => setOpenRateChanges(true)} size="small">Gestión de Aumentos</Button>}
               <Tooltip title={sacNotYet ? sacNotYetHint : ''}>
                 <span>
-                  <Button variant="contained" color="secondary" startIcon={<CalcIcon />} onClick={handleGenerate} size="small" disabled={sacNotYet}>
+                  <Button variant="contained" color="secondary" startIcon={<CalcIcon />} onClick={handleGenerate} size="small" disabled={sacNotYet || refreshing}>
                     {isSac ? 'Generar Aguinaldo' : 'Generar Liquidación'}
                   </Button>
                 </span>
@@ -551,7 +567,13 @@ export default function PayrollPage() {
         </Box>
       )}
 
-      <Box className={isPrintingAll ? "no-print" : ""}>
+      {/* Mientras recarga, las acciones por fila quedan bloqueadas (evita doble click) pero la tabla
+          sigue montada para no perder el scroll. */}
+      <Box
+        className={isPrintingAll ? "no-print" : ""}
+        aria-busy={refreshing}
+        sx={refreshing ? { pointerEvents: 'none', opacity: 0.7, transition: 'opacity 0.2s' } : { transition: 'opacity 0.2s' }}
+      >
         {entries.length === 0 ? (
           <Paper sx={{ p: 4, textAlign: 'center' }}>
           <Typography color="text.secondary" mb={2}>
@@ -564,7 +586,7 @@ export default function PayrollPage() {
           {period?.status === 'open' && !isFinal && (
             <Tooltip title={sacNotYet ? sacNotYetHint : ''}>
               <span>
-                <Button variant="contained" color="secondary" startIcon={<CalcIcon />} onClick={handleGenerate} disabled={sacNotYet}>Generar Ahora</Button>
+                <Button variant="contained" color="secondary" startIcon={<CalcIcon />} onClick={handleGenerate} disabled={sacNotYet || refreshing}>Generar Ahora</Button>
               </span>
             </Tooltip>
           )}
