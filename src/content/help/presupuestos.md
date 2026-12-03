@@ -72,6 +72,30 @@ Con el botón **"Nuevo Presupuesto"**:
   "adicional de…" siguen funcionando: el formulario muestra esa relación en solo lectura y conservan el
   botón "Generar Proyecto" de siempre.
 
+### Guardar y seguir
+
+Al pie del formulario, además de **Crear** / **Guardar** (que guardan y cierran), está **"Guardar y
+seguir"**: guarda lo cargado hasta ahora **sin cerrar el formulario**. Sirve para ir guardando de a poco
+cuando el presupuesto tiene muchos ítems, así un corte de luz o un cierre por error no se lleva todo.
+
+- En un presupuesto **nuevo**, la primera vez que apretás "Guardar y seguir" se crea (aparece en el
+  listado) y el formulario pasa a **"Editar Presupuesto"**, igual que si lo hubieras abierto con el lápiz.
+- Se aplican las mismas reglas que al guardar normal: por ejemplo, todo material tiene que tener costo
+  cargado en el catálogo. Si a la mitad de la carga hay uno sin costo, resolvelo (o sacá esa línea) para
+  poder guardar.
+
+### Cerrar sin guardar
+
+El click fuera del formulario nunca lo cierra. **Escape** y **Cancelar** sí, pero si hay cambios sin
+guardar primero aparece **"Hay cambios sin guardar. Si cerrás ahora se pierden. ¿Cerrar sin guardar?"**:
+
+- **Volver** (o Escape de nuevo) te deja en el presupuesto con todo lo cargado.
+- **Aceptar** cierra y descarta los cambios.
+
+Si no tocaste nada, cierra directo sin preguntar. Lo mismo al cerrar la pestaña o recargar la página
+(F5) con cambios sin guardar: el navegador pregunta antes de salir. El botón **Enviar** del formulario
+tampoco guarda solo: si hay cambios sin guardar te pide que los guardes antes de enviar.
+
 ### Presupuesto de un adicional
 
 Un presupuesto que pertenece a un adicional (se crea junto con él) muestra arriba un ícono
@@ -410,4 +434,4 @@ Alguien sin permiso de precios igual puede armar el presupuesto — crear y edit
 obra (rubro y cantidad) y los materiales con su margen, duplicarlo y generar el proyecto — pero no ve
 ni define los valores de mano de obra, ni envía ni imprime.
 
-<!-- ref: conmomet-app/src/utils/api.ts, FLOWS.md §79, conmomet-app/src/components/common/BudgetAwaitingResponseAlert.tsx, conmomet-app/src/app/dashboard/additionals/[id]/page.tsx, conmomet-app/src/app/dashboard/budgets/page.tsx, conmomet-app/src/components/common/ListFilters.tsx, conmomet-app/src/utils/materialsExcel.ts, conmomet-app/src/components/common/CreatableSelect.tsx, api_conmomet/controllers/budgetController.js, api_conmomet/services/projectFactory.js, api_conmomet/controllers/quoteRequestController.js, api_conmomet/services/quoteRequestLogService.js, conmomet-app/src/components/budgets/TotalWithTax.tsx, conmomet-app/src/components/clients/ClientContactSelect.tsx, conmomet-app/src/components/quote-requests/QuoteRequestDueChip.tsx, conmomet-app/src/utils/billing.ts, api_conmomet/services/budgetMaterialService.js, api_conmomet/controllers/additionalController.js, conmomet-app/src/utils/apiErrors.ts, api_conmomet/services/auditLogService.js, api_conmomet/helpers/budgetAuditDiff.js, api_conmomet/helpers/budgetAuditDescribe.js, api_conmomet/helpers/budgetTotals.js, conmomet-app/src/components/budgets/BudgetHistoryPanel.tsx, conmomet-app/src/components/budgets/MaterialCostStatusLine.tsx, conmomet-app/src/utils/materialPrices.ts, conmomet-app/src/utils/dates.ts, FLOWS.md §35, FLOWS.md §19c, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js -->
+<!-- ref: conmomet-app/src/utils/api.ts, conmomet-app/src/components/common/useDiscardGuard.tsx, FLOWS.md §89, FLOWS.md §79, conmomet-app/src/components/common/BudgetAwaitingResponseAlert.tsx, conmomet-app/src/app/dashboard/additionals/[id]/page.tsx, conmomet-app/src/app/dashboard/budgets/page.tsx, conmomet-app/src/components/common/ListFilters.tsx, conmomet-app/src/utils/materialsExcel.ts, conmomet-app/src/components/common/CreatableSelect.tsx, api_conmomet/controllers/budgetController.js, api_conmomet/services/projectFactory.js, api_conmomet/controllers/quoteRequestController.js, api_conmomet/services/quoteRequestLogService.js, conmomet-app/src/components/budgets/TotalWithTax.tsx, conmomet-app/src/components/clients/ClientContactSelect.tsx, conmomet-app/src/components/quote-requests/QuoteRequestDueChip.tsx, conmomet-app/src/utils/billing.ts, api_conmomet/services/budgetMaterialService.js, api_conmomet/controllers/additionalController.js, conmomet-app/src/utils/apiErrors.ts, api_conmomet/services/auditLogService.js, api_conmomet/helpers/budgetAuditDiff.js, api_conmomet/helpers/budgetAuditDescribe.js, api_conmomet/helpers/budgetTotals.js, conmomet-app/src/components/budgets/BudgetHistoryPanel.tsx, conmomet-app/src/components/budgets/MaterialCostStatusLine.tsx, conmomet-app/src/utils/materialPrices.ts, conmomet-app/src/utils/dates.ts, FLOWS.md §35, FLOWS.md §19c, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js -->

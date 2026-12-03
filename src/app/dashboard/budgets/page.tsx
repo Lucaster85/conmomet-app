@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
   Box, Typography, Button, Paper, Card, Table, TableBody, TableCell, TableContainer,
@@ -10,6 +10,7 @@ import {
 } from '@mui/material';
 import { useFileViewer } from '@/components/common/FileViewer';
 import AppDialog from '@/components/common/AppDialog';
+import { useDiscardGuard } from '@/components/common/useDiscardGuard';
 import FeedbackModal from '../../../components/FeedbackModal';
 import GearSpinner from '../../../components/GearSpinner';
 import ListFilters, { FilterSelect, FilterSwitch } from '../../../components/common/ListFilters';
@@ -240,6 +241,11 @@ function BudgetsPageContent() {
   const [lockedBy, setLockedBy] = useState<{ user_id: number; name: string; lastname: string } | null>(null);
   const [conflictDialog, setConflictDialog] = useState<{ open: boolean; message: string }>({ open: false, message: '' });
   const dialogRevisionRef = useRef(0);
+  // "Foto" del form al abrir el diálogo (o al recargarlo/guardar y seguir): si el form actual
+  // difiere, hay cambios sin guardar y cerrar pide confirmación (FLOWS.md §89, Etapa 2). Es state
+  // y no ref para que `dirty` se recalcule cuando se toma la foto.
+  const [formSnapshot, setFormSnapshot] = useState<string | null>(null);
+  const [unsavedSendWarning, setUnsavedSendWarning] = useState(false);
 
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; budget: Budget | null }>({ open: false, budget: null });
   const [statusDialog, setStatusDialog] = useState<{ open: boolean; budget: Budget | null; target: string }>({ open: false, budget: null, target: '' });
@@ -502,8 +508,10 @@ function BudgetsPageContent() {
   const handleReloadBudget = async () => {
     if (!editingBudget) return;
     const [fresh] = await Promise.all([BudgetService.getById(editingBudget.id), refreshMaterials()]);
+    const freshForm = fillFormFromBudget(fresh);
     setEditingBudget(fresh);
-    setForm(fillFormFromBudget(fresh));
+    setForm(freshForm);
+    setFormSnapshot(JSON.stringify(freshForm));
     dialogRevisionRef.current = fresh.revision;
     await loadLinkedProjectHourBuckets(fresh.project_id);
     setConflictDialog({ open: false, message: '' });
@@ -531,6 +539,25 @@ function BudgetsPageContent() {
       BudgetService.editSession(budgetId, { release: true }).catch(() => {});
     };
   }, [openDialog, editingBudgetId, lockedBy]);
+
+  // Todas las formas de abrir el diálogo (nuevo, editar, desde un PC o un proyecto) cargan el form
+  // antes o junto con `openDialog = true`, así que la foto se toma acá una sola vez por apertura.
+  useEffect(() => {
+    setFormSnapshot(openDialog ? JSON.stringify(form) : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openDialog]);
+
+  // En solo lectura (otro usuario tiene el candado) no hay nada que perder.
+  const readOnlyDialog = !!(editingBudget && lockedBy);
+  const formDirty = useMemo(
+    () => openDialog && !readOnlyDialog && formSnapshot !== null && JSON.stringify(form) !== formSnapshot,
+    [openDialog, readOnlyDialog, form, formSnapshot],
+  );
+  const closeBudgetDialog = useCallback(() => setOpenDialog(false), []);
+  const { requestClose: requestCloseBudgetDialog, discardDialog: budgetDiscardDialog } = useDiscardGuard({
+    dirty: formDirty,
+    onClose: closeBudgetDialog,
+  });
 
   // Value del <select> de relación: '' | `existing:<id>` ("adicional de" ya no existe acá).
   const projectLinkValue = form.existing_project_id ? `existing:${form.existing_project_id}` : '';
@@ -1103,7 +1130,8 @@ function BudgetsPageContent() {
     return (totalMargin(currency) / sales) * 100;
   };
 
-  const handleSubmit = async () => {
+  // `keepOpen` = "Guardar y seguir": guarda sin cerrar el diálogo (FLOWS.md §89, Etapa 2).
+  const handleSubmit = async ({ keepOpen = false }: { keepOpen?: boolean } = {}) => {
     if (!form.title.trim() || !form.client_id) {
       setError('El título y el cliente son obligatorios');
       return;
@@ -1141,18 +1169,42 @@ function BudgetsPageContent() {
         // Control de concurrencia (ver FLOWS.md §35) — solo aplica a update, create no lo manda.
         revision: editingBudget ? form.revision : undefined,
       };
+      let savedId: number;
       if (editingBudget) {
         await BudgetService.update(editingBudget.id, payload);
-        setSuccess('Presupuesto actualizado');
+        savedId = editingBudget.id;
+        setSuccess(keepOpen ? 'Presupuesto guardado' : 'Presupuesto actualizado');
       } else {
-        await BudgetService.create(payload);
+        const created = await BudgetService.create(payload);
+        savedId = created.id;
         setSuccess('Presupuesto creado');
       }
-      setOpenDialog(false);
-      loadBudgets();
-      // Guardar puede haber movido el catálogo (costo editado en una línea): refrescarlo para que
-      // el label de antigüedad de la próxima edición no compare contra el pañol viejo.
-      refreshMaterials();
+      if (keepOpen) {
+        // Se recarga desde el servidor, no se sigue con el `form` local: las líneas nuevas reciben
+        // su `id` al guardarse (identidad estable, §35) y la `revision` sube. Con el form viejo, el
+        // próximo guardado duplicaría las líneas y daría un conflicto de concurrencia falso.
+        // Recargar `materials` cumple además el mismo rol que en el cierre (catálogo movido).
+        const [fresh] = await Promise.all([BudgetService.getById(savedId), refreshMaterials()]);
+        const freshForm = fillFormFromBudget(fresh);
+        setEditingBudget(fresh);
+        setForm(freshForm);
+        setFormSnapshot(JSON.stringify(freshForm));
+        dialogRevisionRef.current = fresh.revision;
+        // Recién creado: tomar el candado y traer las horas del proyecto vinculado, igual que al
+        // abrir para editar. Si ya estaba en edición, el candado sigue siendo nuestro (guardar no
+        // lo libera) y el heartbeat lo mantiene.
+        if (!editingBudget) {
+          await loadLinkedProjectHourBuckets(fresh.project_id);
+          await acquireLock(fresh.id);
+        }
+        loadBudgets();
+      } else {
+        setOpenDialog(false);
+        loadBudgets();
+        // Guardar puede haber movido el catálogo (costo editado en una línea): refrescarlo para que
+        // el label de antigüedad de la próxima edición no compare contra el pañol viejo.
+        refreshMaterials();
+      }
     } catch (err) {
       if (err instanceof ConflictError) {
         setConflictDialog({ open: true, message: err.message });
@@ -1653,7 +1705,7 @@ function BudgetsPageContent() {
       )}
 
       {/* Create/Edit Dialog */}
-      <AppDialog open={openDialog} onClose={() => setOpenDialog(false)} maxWidth="lg" fullWidth fullScreen={isMobile}>
+      <AppDialog open={openDialog} onClose={requestCloseBudgetDialog} maxWidth="lg" fullWidth fullScreen={isMobile}>
         <DialogTitle>
           {editingBudget ? 'Editar Presupuesto' : 'Nuevo Presupuesto'}
           {editingBudget?.quoteRequest?.client_quote_number && (
@@ -1988,22 +2040,39 @@ function BudgetsPageContent() {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenDialog(false)}>Cancelar</Button>
+          <Button onClick={requestCloseBudgetDialog}>Cancelar</Button>
           {editingBudget?.status === 'draft' && hasSendPermission && !lockedBy && (
             <Button
               variant="outlined" color="info" startIcon={<SendIcon />}
-              onClick={() => { const budget = editingBudget; setOpenDialog(false); handleOpenStatusDialog(budget, 'sent'); }}
+              onClick={() => {
+                // No se guarda solo: nadie tiene que mandarle al cliente algo que no revisó.
+                if (formDirty) { setUnsavedSendWarning(true); return; }
+                const budget = editingBudget; setOpenDialog(false); handleOpenStatusDialog(budget, 'sent');
+              }}
             >
               Enviar
             </Button>
           )}
-          {!(editingBudget && lockedBy) && (
-            <Button onClick={handleSubmit} variant="contained" disabled={processing}>
+          {!readOnlyDialog && (
+            <Button onClick={() => handleSubmit({ keepOpen: true })} variant="outlined" disabled={processing}>
+              Guardar y seguir
+            </Button>
+          )}
+          {!readOnlyDialog && (
+            <Button onClick={() => handleSubmit()} variant="contained" disabled={processing}>
               {processing ? <GearSpinner size={20} /> : (editingBudget ? 'Guardar' : 'Crear')}
             </Button>
           )}
         </DialogActions>
       </AppDialog>
+      {budgetDiscardDialog}
+      <FeedbackModal
+        open={unsavedSendWarning}
+        onClose={() => setUnsavedSendWarning(false)}
+        type="warning"
+        title="Cambios sin guardar"
+        message="Guardá los cambios antes de enviar."
+      />
 
       {/* Alta rápida de Material — abierta desde el Autocomplete de Descripción */}
       <AppDialog open={materialQuickAdd.open} onClose={() => setMaterialQuickAdd({ ...materialQuickAdd, open: false })} maxWidth="xs" fullWidth>

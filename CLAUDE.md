@@ -176,3 +176,9 @@ usa `src/components/common/AppDialog.tsx`: mismo API que `Dialog`, pero ignora `
 Los diálogos se cierran solo desde sus botones (o con Escape). `DialogTitle`/`DialogContent`/`DialogActions`
 se siguen importando de `@mui/material`. Una regla de ESLint (`no-restricted-imports`) prohíbe importar
 `Dialog` de `@mui/material`.
+
+Un formulario **largo** (mucho para perder: presupuesto, carga masiva de depósitos) suma además
+`src/components/common/useDiscardGuard.tsx`: con cambios sin guardar, Escape/Cancelar piden confirmación
+("Volver" por defecto, Escape en la confirmación = Volver) y se registra un `beforeunload`. `dirty` se
+calcula comparando el form contra una "foto" tomada al abrir (y después de cada guardado que no cierra).
+No se toca `AppDialog`: el resto de los diálogos siguen cerrando con Escape. Ver `FLOWS.md` §89.
