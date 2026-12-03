@@ -14,6 +14,7 @@ import {
   parseHeroImages,
   parseLinks,
   parseServices,
+  parseWorks,
   type LandingBlock,
   type LandingManifest,
 } from '../../../config/landing';
@@ -27,6 +28,8 @@ export interface SiteContent {
   touched: { services: boolean; contact_links: boolean; quick_links: boolean };
   /** Carrusel de la portada (Media `banner` activos). Vacío = el hero sigue con la `image` del manifiesto. */
   hero_images: unknown[];
+  /** Obras de "Nuestro trabajo" (Media `slider` activos), `{ title, description, image }`. */
+  works: unknown[];
 }
 
 // Solo se pisan campos que el bloque ya tiene y del mismo tipo (texto por texto, lista por lista); un valor
@@ -71,6 +74,9 @@ export function resolveManifest(manifest: LandingManifest, site: SiteContent): L
 
     if (block.type === 'hero' && site.hero_images.length > 0) {
       block = { ...block, content: { ...block.content, images: parseHeroImages(site.hero_images) } };
+    }
+    if (block.type === 'works') {
+      block = { ...block, content: { ...block.content, items: parseWorks(site.works) } };
     }
     if (block.type === 'services' && site.touched.services) {
       block = { ...block, content: { ...block.content, items: parseServices(interpolateNames(site.services)) } };

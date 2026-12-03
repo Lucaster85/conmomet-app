@@ -2,24 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
+import type { WorkItem } from '../../../config/landing';
 import { ChevronLeftIcon, ChevronRightIcon } from '../icons';
 import Reveal from '../Reveal';
 import Section from '../Section';
-
-export interface Work {
-  id: number;
-  title: string;
-  description: string;
-  image: string;
-}
 
 interface WorksSliderProps {
   id: string;
   eyebrow: string;
   title: string;
-  /** Lo que se muestra en lugar del carril (spinner o el texto de "vacío"). */
+  /** Lo que se muestra en lugar del carril cuando no hay obras (el texto de "vacío"). */
   placeholder?: ReactNode;
-  works: Work[];
+  works: WorkItem[];
 }
 
 /**
@@ -123,7 +117,7 @@ export default function WorksSlider({ id, eyebrow, title, placeholder, works }: 
             {works.map((work, i) => (
               <Reveal
                 as="li"
-                key={work.id}
+                key={work.image}
                 delay={Math.min(i, 3) * 0.07}
                 className={`${widthClass} shrink-0 snap-center overflow-hidden rounded-2xl border border-pub-line bg-white transition-all duration-300 hover:-translate-y-1 hover:border-pub-brand hover:shadow-[0_24px_50px_-24px_rgba(11,37,69,0.35)] sm:snap-start`}
               >

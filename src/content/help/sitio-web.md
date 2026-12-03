@@ -11,7 +11,8 @@ falta ningún permiso nuevo.
 > y el diseño del fondo. Eso lo define quien administra el sitio y se cambia
 > con un pedido, no desde esta pantalla.
 
-Los cambios pueden tardar **hasta 5 minutos** en verse en la web.
+Los cambios se ven **al recargar la página** de la web. Si alguna vez no se ven, esperá unos minutos: el sitio se
+regenera solo cada 5 minutos por las dudas.
 
 ## Las pestañas
 
@@ -129,7 +130,8 @@ de volver a los originales.
 
 ## Preguntas frecuentes
 
-**Cambié un texto y la web sigue igual.** Esperá hasta 5 minutos y recargá la página.
+**Cambié un texto y la web sigue igual.** Recargá la página. Si todavía no se ve, esperá unos minutos y volvé a
+recargar: el sitio se regenera solo cada 5 minutos por las dudas.
 
 **Quiero mostrar un cliente en la web.** Pestaña *Clientes* → buscalo y prendé «Visible». Si querés, poné un nombre más
 corto y subí su logo.
@@ -149,4 +151,4 @@ corto y subí su logo.
 **Dice que este ambiente no tiene un sitio web público.** Ese ambiente (por ejemplo, el de demostración) está configurado para
 entrar directo al login, sin página web.
 
-<!-- ref: conmomet-app/src/app/dashboard/public-site/page.tsx, conmomet-app/src/components/settings/site/BlockTextsTab.tsx, conmomet-app/src/components/settings/site/ServicesTab.tsx, conmomet-app/src/components/settings/site/ClientsTab.tsx, conmomet-app/src/components/public/blocks/ClientsBlock.tsx, conmomet-app/src/components/settings/site/LinksTab.tsx, conmomet-app/src/components/settings/site/ArticlesTab.tsx, conmomet-app/src/components/settings/site/ArticleForm.tsx, conmomet-app/src/components/settings/site/ArticleSortModal.tsx, conmomet-app/src/components/settings/site/mediaTabTexts.ts, conmomet-app/src/components/public/blocks/HeroCarousel.tsx, conmomet-app/src/components/settings/site/SiteListSection.tsx, conmomet-app/src/components/settings/IconSelect.tsx, conmomet-app/src/app/site-defaults/route.ts, conmomet-app/src/utils/siteContent.ts, conmomet-app/src/components/public/blocks/resolve.ts, conmomet-app/src/components/public/blocks/WorksSlider.tsx, conmomet-app/src/config/landing.ts, conmomet-app/public/brands/conmomet/landing.json, api_conmomet/controllers/siteContentController.js, api_conmomet/controllers/mediaController.js, api_conmomet/models/siteBlockText.js, api_conmomet/models/siteService.js, api_conmomet/models/siteClient.js, api_conmomet/models/siteLink.js -->
+<!-- ref: conmomet-app/src/app/dashboard/public-site/page.tsx, conmomet-app/src/components/settings/site/BlockTextsTab.tsx, conmomet-app/src/components/settings/site/ServicesTab.tsx, conmomet-app/src/components/settings/site/ClientsTab.tsx, conmomet-app/src/components/public/blocks/ClientsBlock.tsx, conmomet-app/src/components/settings/site/LinksTab.tsx, conmomet-app/src/components/settings/site/ArticlesTab.tsx, conmomet-app/src/components/settings/site/ArticleForm.tsx, conmomet-app/src/components/settings/site/ArticleSortModal.tsx, conmomet-app/src/components/settings/site/mediaTabTexts.ts, conmomet-app/src/components/public/blocks/HeroCarousel.tsx, conmomet-app/src/components/settings/site/SiteListSection.tsx, conmomet-app/src/components/settings/IconSelect.tsx, conmomet-app/src/app/site-defaults/route.ts, conmomet-app/src/app/site-revalidate/route.ts, conmomet-app/src/utils/siteContent.ts, conmomet-app/src/components/public/blocks/resolve.ts, conmomet-app/src/components/public/blocks/WorksSlider.tsx, conmomet-app/src/config/landing.ts, conmomet-app/public/brands/conmomet/landing.json, api_conmomet/controllers/siteContentController.js, api_conmomet/controllers/mediaController.js, api_conmomet/models/siteBlockText.js, api_conmomet/models/siteService.js, api_conmomet/models/siteClient.js, api_conmomet/models/siteLink.js -->

@@ -124,7 +124,7 @@ function SiteContentScreen() {
       <Typography variant="body2" color="text.secondary" mb={3}>
         Cambiá los textos, servicios, clientes y datos de contacto de la web, las imágenes de la portada y las obras de
         «Nuestro trabajo». Los
-        cambios pueden tardar hasta 5 minutos en verse. La estructura y los colores del sitio no se editan desde acá.
+        cambios se ven al recargar la web. La estructura y los colores del sitio no se editan desde acá.
       </Typography>
 
       <FeedbackModal open={!!error} onClose={() => setError('')} message={error} type="error" />

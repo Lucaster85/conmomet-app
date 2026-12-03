@@ -717,6 +717,21 @@ export interface UpdateMediaData {
   is_active?: boolean;
 }
 
+// Avisa que cambió el contenido del sitio público para que se regenere al instante (FLOWS.md §90 Etapa 7). Va al
+// propio Next (/site-revalidate), que verifica el permiso contra la API. Agrupa guardados seguidos («Cargar para
+// editar» da de alta varios) y nunca tira: si falla, el sitio se regenera igual a los 5 minutos.
+let siteRevalidateTimer: ReturnType<typeof setTimeout> | null = null;
+export function requestSiteRevalidation(): void {
+  if (typeof window === 'undefined') return;
+  if (siteRevalidateTimer) clearTimeout(siteRevalidateTimer);
+  siteRevalidateTimer = setTimeout(() => {
+    siteRevalidateTimer = null;
+    const token = TokenManager.getToken();
+    if (!token) return;
+    fetch('/site-revalidate', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+  }, 400);
+}
+
 export class MediaService {
   static async getAll(): Promise<Media[]> {
     const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/media`);
@@ -757,6 +772,7 @@ export class MediaService {
       const error = await response.json();
       throw new Error(error.error || 'Error al subir el archivo');
     }
+    requestSiteRevalidation();
     const data = await response.json();
     return data.data || data;
   }
@@ -779,6 +795,7 @@ export class MediaService {
       const error = await response.json();
       throw new Error(error.error || 'Error al actualizar el archivo');
     }
+    requestSiteRevalidation();
     const data = await response.json();
     return data.data || data;
   }
@@ -791,6 +808,7 @@ export class MediaService {
       const error = await response.json();
       throw new Error(error.error || 'Error al eliminar el archivo');
     }
+    requestSiteRevalidation();
   }
 
   static async reorder(orderedIds: number[]): Promise<void> {
@@ -802,6 +820,7 @@ export class MediaService {
       const error = await response.json();
       throw new Error(error.error || 'Error al reordenar');
     }
+    requestSiteRevalidation();
   }
 }
 
@@ -8349,6 +8368,7 @@ export class SiteContentService {
       const error = await response.json().catch(() => ({}));
       throw new Error(error.error || fallbackError);
     }
+    if (method !== 'GET') requestSiteRevalidation();
     return (await response.json()).data as T;
   }
 
@@ -8391,6 +8411,7 @@ export class SiteContentService {
       const error = await response.json().catch(() => ({}));
       throw new Error(error.error || fallbackError);
     }
+    requestSiteRevalidation();
     return (await response.json()).data as T;
   }
 

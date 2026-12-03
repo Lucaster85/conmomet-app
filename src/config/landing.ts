@@ -81,11 +81,20 @@ export interface ServicesContent {
   title: string;
   items: ServiceItem[];
 }
+/** Una obra de "Nuestro trabajo" (Artículos, Media `slider`), como la manda GET /public/site. */
+export interface WorkItem {
+  title: string;
+  description: string;
+  /** URL lista para mostrar (bucket público o firmada). */
+  image: string;
+}
 export interface WorksContent {
   eyebrow: string;
   title: string;
   /** Mensaje cuando todavía no hay obras cargadas en Artículos. */
   empty: string;
+  /** Obras desde la base (FLOWS.md §90 Etapa 7): vienen con la página, renderizadas en el servidor. Nunca del archivo. */
+  items: WorkItem[];
 }
 /** Cliente de la web: sale del listado real de Clientes (FLOWS.md §90 Etapa 6), nunca del manifiesto. */
 export interface ClientItem {
@@ -257,6 +266,16 @@ export function parseServices(raw: unknown): ServiceItem[] {
   return items;
 }
 
+/** Obras que manda GET /public/site (`{ title, description, image }`); sin imagen `https://` se descarta. */
+export function parseWorks(raw: unknown): WorkItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) =>
+    isObj(item) && isImageUrl(item.image)
+      ? [{ title: text(item.title), description: text(item.description), image: item.image }]
+      : [],
+  );
+}
+
 /** Clientes que manda GET /public/site (`{ name, initials, logo }`). El manifiesto ya no trae clientes. */
 export function parseClients(raw: unknown): ClientItem[] {
   if (!Array.isArray(raw)) return [];
@@ -321,7 +340,7 @@ function parseBlock(raw: unknown, i: number): LandingBlock | null {
     case 'services':
       return { type: 'services', navLabel, content: { eyebrow, title, items: parseServices(content.items) } };
     case 'works':
-      return { type: 'works', navLabel, content: { eyebrow, title, empty: text(content.empty) } };
+      return { type: 'works', navLabel, content: { eyebrow, title, empty: text(content.empty), items: [] } };
     case 'clients':
       return {
         type: 'clients',
