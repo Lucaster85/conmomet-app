@@ -25,13 +25,12 @@ export default function HeroBlock({ block, manifest }: BlockProps<'hero'>) {
       {variant === 'blueprint-grid' ? (
         <GridBlueprint className="absolute inset-0 -z-10 h-full w-full" />
       ) : (
-        // En mobile `slice` rellena y recorta a la silueta; en desktop el plano entero, a la derecha
-        <SiloBlueprint
-          className="absolute inset-0 -z-10 h-full w-full lg:left-[18%] lg:w-[82%]"
-          preserveAspectRatio="xMidYMid slice"
-        />
+        // La lámina cubre todo el header; `xMaxYMid slice` rellena y, en mobile, recorta al silo principal
+        <SiloBlueprint className="absolute inset-0 -z-10 h-full w-full" preserveAspectRatio="xMaxYMid slice" />
       )}
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-pub-bg/20 via-pub-bg/60 to-pub-bg" />
+      {/* Desde tablet: el texto queda sobre un fondo casi liso y el plano se ve entero a la derecha */}
+      <div className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-pub-bg/85 from-15% via-pub-bg/50 via-35% to-transparent to-60% md:block" />
 
       <div
         className={`mx-auto grid w-full max-w-6xl items-center gap-12 ${content.image ? 'lg:grid-cols-[1.15fr_0.85fr]' : ''}`}
