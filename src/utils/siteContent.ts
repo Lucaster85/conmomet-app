@@ -1,7 +1,7 @@
 // Contenido editable del sitio público (FLOWS.md §86), lado servidor: trae lo que el cliente editó desde el
 // ABM y lo mezcla con el manifiesto de la marca. Es la función que usan el layout y la página públicos.
 import { cache } from 'react';
-import { resolveManifest, type SiteContent } from '../components/public/blocks/resolve';
+import { resolveManifest, withoutEmptyLists, type SiteContent } from '../components/public/blocks/resolve';
 import { readManifestFile, type LandingManifest } from '../config/landing';
 
 const REVALIDATE_SECONDS = 300;
@@ -24,7 +24,6 @@ function parseSiteContent(raw: unknown): SiteContent | null {
     links: list(raw.links),
     touched: {
       services: touched.services === true,
-      clients: touched.clients === true,
       contact_links: touched.contact_links === true,
       quick_links: touched.quick_links === true,
     },
@@ -59,5 +58,5 @@ export const readLandingManifest = cache(async (): Promise<LandingManifest | nul
   const manifest = await readManifestFile();
   if (!manifest) return null;
   const site = await fetchSiteContent();
-  return site ? resolveManifest(manifest, site) : manifest;
+  return site ? resolveManifest(manifest, site) : withoutEmptyLists(manifest);
 });

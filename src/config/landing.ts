@@ -87,9 +87,12 @@ export interface WorksContent {
   /** Mensaje cuando todavía no hay obras cargadas en Artículos. */
   empty: string;
 }
+/** Cliente de la web: sale del listado real de Clientes (FLOWS.md §90 Etapa 6), nunca del manifiesto. */
 export interface ClientItem {
   name: string;
-  shortName: string;
+  /** Las arma el backend sin las formas societarias ("Bunge Argentina S.A." → "BA"). */
+  initials: string;
+  /** URL del logo (bucket del sitio), o null para mostrar las iniciales. */
   logo: string | null;
 }
 export interface ClientsContent {
@@ -254,21 +257,16 @@ export function parseServices(raw: unknown): ServiceItem[] {
   return items;
 }
 
+/** Clientes que manda GET /public/site (`{ name, initials, logo }`). El manifiesto ya no trae clientes. */
 export function parseClients(raw: unknown): ClientItem[] {
   if (!Array.isArray(raw)) return [];
-  const items: ClientItem[] = [];
-  raw.forEach((item, i) => {
-    const at = `clients.items[${i}]`;
-    if (!isObj(item)) return warn(`${at}: no es un objeto, se descarta.`);
+  return raw.flatMap((item) => {
+    if (!isObj(item)) return [];
     const name = text(item.name);
-    if (!name) return warn(`${at}: sin nombre, se descarta.`);
-    items.push({
-      name,
-      shortName: (text(item.shortName) || name.slice(0, 3)).toUpperCase().slice(0, 8),
-      logo: imageFile(item.logo, `${at}.logo`),
-    });
+    if (!name) return [];
+    const initials = text(item.initials) || name.slice(0, 2).toUpperCase();
+    return [{ name, initials: initials.slice(0, 4), logo: isImageUrl(item.logo) ? item.logo : null }];
   });
-  return items;
 }
 
 function parseBlock(raw: unknown, i: number): LandingBlock | null {
@@ -328,7 +326,8 @@ function parseBlock(raw: unknown, i: number): LandingBlock | null {
       return {
         type: 'clients',
         navLabel,
-        content: { eyebrow, title, subtitle: text(content.subtitle), items: parseClients(content.items) },
+        // Los clientes salen del listado real (GET /public/site); `items` del archivo ya no se lee.
+        content: { eyebrow, title, subtitle: text(content.subtitle), items: [] },
       };
     case 'contact':
       return { type: 'contact', navLabel, content: { eyebrow, title, subtitle: text(content.subtitle) } };

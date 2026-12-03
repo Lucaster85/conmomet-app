@@ -8,7 +8,7 @@ General**, y **Portada** y **Artículos** quienes pueden ver Artículos. Quien t
 falta ningún permiso nuevo.
 
 > **Qué no se edita desde acá:** la estructura de la página (qué secciones tiene y en qué orden), los colores, el
-> diseño del fondo y los logos de los clientes. Eso lo define quien administra el sitio y se cambia
+> y el diseño del fondo. Eso lo define quien administra el sitio y se cambia
 > con un pedido, no desde esta pantalla.
 
 Los cambios pueden tardar **hasta 5 minutos** en verse en la web.
@@ -46,11 +46,20 @@ Las tarjetas de la sección «Servicios».
 
 ### Clientes
 
-La sección «Clientes» del sitio.
+La sección «Clientes» del sitio **sale del listado real de Clientes** del sistema (*Gestión de Clientes → Clientes*). No
+se cargan clientes a mano: acá se elige **cuáles se muestran**, con qué nombre y con qué logo.
 
-- **Nuevo cliente** para agregar. Cada cliente lleva su nombre y una **sigla** (hasta 8 letras) que se muestra en un
-  círculo. Si ya hay un logo cargado en la carpeta de la marca, se anota acá el **nombre del archivo**; si no, queda la sigla.
-- **Ordenar**, **el interruptor** y **Eliminar** funcionan igual que en Servicios.
+- **Todos arrancan ocultos**, también los clientes nuevos que se den de alta después. Prendé **«Visible»** en los que
+  quieras mostrar. **Sin ninguno visible, la sección no aparece** en la web ni en el menú de arriba.
+- **Nombre para la web** (ícono de lápiz): cómo se lo llama en la web, por ejemplo «Bunge» en vez de «Bunge Argentina
+  S.A.». Si lo dejás vacío, se usa la razón social.
+- **Logo** (ícono de subir): ideal **PNG con fondo transparente y horizontal**; también JPG o WebP, hasta 2 MB. El ícono
+  de tacho lo quita. **Sin logo, la web muestra las iniciales** en un círculo: las arma el sistema con las dos primeras
+  palabras del nombre, sin «S.A.», «S.R.L.», etc. («Bunge Argentina S.A.» → «BA»).
+- **Ordenar visibles** define el orden en la web; solo se ordenan los que se ven.
+- El buscador encuentra por razón social o por nombre para la web, y **«Solo visibles»** deja solo los que se muestran.
+- Un cliente **inactivo** en el módulo Clientes tiene un aviso «Inactivo», pero **igual se puede mostrar**: un cliente
+  viejo puede seguir siendo una buena referencia. Lo decide el interruptor.
 
 ### Contacto y enlaces
 
@@ -107,7 +116,8 @@ Artículos de siempre, ahora como una pestaña más de esta pantalla.
 
 ## La primera vez: «Cargar para editar»
 
-Mientras no hayas cargado nada en una lista, **el sitio muestra los valores originales** y aparece un aviso azul con
+Vale para **Servicios** y **Contacto y enlaces** (Clientes sale del listado real y no lo necesita). Mientras no hayas
+cargado nada en una lista, **el sitio muestra los valores originales** y aparece un aviso azul con
 la lista de lo que se está mostrando. Tocá **«Cargar para editar»** para copiarlos a la pantalla y poder editarlos,
 reordenarlos o ocultarlos.
 
@@ -120,6 +130,11 @@ de volver a los originales.
 ## Preguntas frecuentes
 
 **Cambié un texto y la web sigue igual.** Esperá hasta 5 minutos y recargá la página.
+
+**Quiero mostrar un cliente en la web.** Pestaña *Clientes* → buscalo y prendé «Visible». Si querés, poné un nombre más
+corto y subí su logo.
+
+**Desapareció la sección «Clientes» de la web.** No hay ningún cliente visible: prendé al menos uno en la pestaña *Clientes*.
 
 **Quiero cambiar el teléfono.** *Contacto y enlaces* → editá el dato: se actualiza en la sección «Contacto» y en el pie.
 
@@ -134,4 +149,4 @@ de volver a los originales.
 **Dice que este ambiente no tiene un sitio web público.** Ese ambiente (por ejemplo, el de demostración) está configurado para
 entrar directo al login, sin página web.
 
-<!-- ref: conmomet-app/src/app/dashboard/public-site/page.tsx, conmomet-app/src/components/settings/site/BlockTextsTab.tsx, conmomet-app/src/components/settings/site/ServicesTab.tsx, conmomet-app/src/components/settings/site/ClientsTab.tsx, conmomet-app/src/components/settings/site/LinksTab.tsx, conmomet-app/src/components/settings/site/ArticlesTab.tsx, conmomet-app/src/components/settings/site/ArticleForm.tsx, conmomet-app/src/components/settings/site/ArticleSortModal.tsx, conmomet-app/src/components/settings/site/mediaTabTexts.ts, conmomet-app/src/components/public/blocks/HeroCarousel.tsx, conmomet-app/src/components/settings/site/SiteListSection.tsx, conmomet-app/src/components/settings/IconSelect.tsx, conmomet-app/src/app/site-defaults/route.ts, conmomet-app/src/utils/siteContent.ts, conmomet-app/src/components/public/blocks/resolve.ts, conmomet-app/src/components/public/blocks/WorksSlider.tsx, conmomet-app/src/config/landing.ts, conmomet-app/public/brands/conmomet/landing.json, api_conmomet/controllers/siteContentController.js, api_conmomet/controllers/mediaController.js, api_conmomet/models/siteBlockText.js, api_conmomet/models/siteService.js, api_conmomet/models/siteClient.js, api_conmomet/models/siteLink.js -->
+<!-- ref: conmomet-app/src/app/dashboard/public-site/page.tsx, conmomet-app/src/components/settings/site/BlockTextsTab.tsx, conmomet-app/src/components/settings/site/ServicesTab.tsx, conmomet-app/src/components/settings/site/ClientsTab.tsx, conmomet-app/src/components/public/blocks/ClientsBlock.tsx, conmomet-app/src/components/settings/site/LinksTab.tsx, conmomet-app/src/components/settings/site/ArticlesTab.tsx, conmomet-app/src/components/settings/site/ArticleForm.tsx, conmomet-app/src/components/settings/site/ArticleSortModal.tsx, conmomet-app/src/components/settings/site/mediaTabTexts.ts, conmomet-app/src/components/public/blocks/HeroCarousel.tsx, conmomet-app/src/components/settings/site/SiteListSection.tsx, conmomet-app/src/components/settings/IconSelect.tsx, conmomet-app/src/app/site-defaults/route.ts, conmomet-app/src/utils/siteContent.ts, conmomet-app/src/components/public/blocks/resolve.ts, conmomet-app/src/components/public/blocks/WorksSlider.tsx, conmomet-app/src/config/landing.ts, conmomet-app/public/brands/conmomet/landing.json, api_conmomet/controllers/siteContentController.js, api_conmomet/controllers/mediaController.js, api_conmomet/models/siteBlockText.js, api_conmomet/models/siteService.js, api_conmomet/models/siteClient.js, api_conmomet/models/siteLink.js -->
