@@ -42,6 +42,12 @@ Para usarlo, quien lo usa necesita permiso de modificar clientes, y el servicio 
 autorizado para el certificado en ARCA (el mismo trámite que se hizo para facturar, ver el tema **Datos de mi empresa y
 conexión con ARCA**). Si no está autorizado, la pantalla lo dice.
 
+## Mostrar un cliente en la web
+
+Que un cliente aparezca en la sección «Clientes» de la página web **no se maneja desde la ficha**: se hace desde
+**Web → Sitio web público → Clientes**, donde están todos los clientes de este listado (ocultos hasta que se los
+prenda) con su nombre para la web y su logo. Ver el tema *Sitio web público*.
+
 ## Desactivar un cliente
 
 El ícono de activar/desactivar en el listado **nunca borra** al cliente, solo cambia si está
@@ -91,4 +97,4 @@ es un historial que no se puede borrar.
 Es un concepto totalmente aparte de la tarifa que se carga en una OCA de Horas Hombre — son dos
 precios independientes que no se mezclan.
 
-<!-- ref: api_conmomet/services/arca/padron.js, api_conmomet/controllers/clientController.js, conmomet-app/src/app/dashboard/clients/page.tsx, conmomet-app/src/app/dashboard/clients/ClientForm.tsx, conmomet-app/src/app/dashboard/clients/ClientSupervisorsDialog.tsx, conmomet-app/src/app/dashboard/clients/ClientItemRatesDialog.tsx, api_conmomet/controllers/clientController.js, api_conmomet/helpers/cuit.js, conmomet-app/src/utils/cuit.ts, api_conmomet/controllers/clientSupervisorController.js, api_conmomet/controllers/clientItemRateController.js, api_conmomet/controllers/budgetItemTypeController.js -->
+<!-- ref: api_conmomet/services/arca/padron.js, api_conmomet/controllers/clientController.js, conmomet-app/src/app/dashboard/clients/page.tsx, conmomet-app/src/app/dashboard/clients/ClientForm.tsx, conmomet-app/src/app/dashboard/clients/ClientSupervisorsDialog.tsx, conmomet-app/src/app/dashboard/clients/ClientItemRatesDialog.tsx, api_conmomet/controllers/clientController.js, api_conmomet/helpers/cuit.js, conmomet-app/src/utils/cuit.ts, api_conmomet/controllers/clientSupervisorController.js, api_conmomet/controllers/clientItemRateController.js, api_conmomet/controllers/budgetItemTypeController.js, conmomet-app/src/components/settings/site/ClientsTab.tsx -->
