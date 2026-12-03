@@ -1,14 +1,14 @@
 ## ¿Qué es el Sitio web público?
 
-Es la pantalla donde se editan los **textos, servicios, clientes, datos de contacto y obras** de la página web de la
-empresa (la que ve cualquier visitante, sin usuario). Se ubica en el menú **Web → Sitio web público**.
+Es la pantalla donde se editan los **textos, servicios, clientes, datos de contacto, imágenes de la portada y obras** de
+la página web de la empresa (la que ve cualquier visitante, sin usuario). Se ubica en el menú **Web → Sitio web público**.
 
 Cada pestaña se muestra según tus permisos: las cuatro primeras las ven quienes tienen el permiso de **Configuración
-General**, y **Artículos** quienes pueden ver Artículos. Quien tiene solo uno de los dos ve solo esas pestañas. No hace
+General**, y **Portada** y **Artículos** quienes pueden ver Artículos. Quien tiene solo uno de los dos ve solo esas pestañas. No hace
 falta ningún permiso nuevo.
 
 > **Qué no se edita desde acá:** la estructura de la página (qué secciones tiene y en qué orden), los colores, el
-> diseño del fondo, la foto principal y los logos de los clientes. Eso lo define quien administra el sitio y se cambia
+> diseño del fondo y los logos de los clientes. Eso lo define quien administra el sitio y se cambia
 > con un pedido, no desde esta pantalla.
 
 Los cambios pueden tardar **hasta 5 minutos** en verse en la web.
@@ -65,12 +65,28 @@ El botón **«Traer de Datos de mi empresa»** copia el teléfono, el email y la
 agrega como datos de contacto. Se copian una vez y se pueden editar: **si después cambiás esos datos en *Datos de mi empresa*, el
 sitio no se entera**. Necesita el permiso de *Datos de mi empresa*.
 
+### Portada
+
+Las **imágenes del carrusel del inicio** de la web, al lado del nombre de la empresa. Se pasan solas cada 5 segundos (se
+frenan si el visitante pone el mouse encima) y abajo tienen unos puntos para saltar a cualquiera. En el celular se ven
+debajo del texto.
+
+- **Nueva imagen** sube una foto. Conviene que sea **vertical o cuadrada**: en la computadora la tarjeta es más alta que
+  ancha (4:5) y una foto apaisada se recorta de los costados. Se aceptan JPG, PNG y WebP.
+- La **descripción de la imagen es obligatoria**: no se muestra en la web, pero la lee el lector de pantalla de quien no ve
+  bien y la usa Google para entender la página. Escribí qué se ve («Montaje de un silo de 18 m en Quequén»).
+- **Ordenar** define en qué orden se pasan; la primera es la que se ve al entrar.
+- **El interruptor Visible** la saca del carrusel sin borrarla. El ícono de tacho la elimina (también del almacenamiento).
+- **Mientras no haya ninguna imagen visible, la web muestra la foto original** de siempre. Con una sola imagen no hay
+  puntos ni cambio automático.
+
 ### Artículos
 
 Las **imágenes de la sección «Nuestro trabajo»** de la web, cada una con su título y descripción. Es la misma pantalla de
 Artículos de siempre, ahora como una pestaña más de esta pantalla.
 
 - **Nuevo artículo** sube una imagen; el ícono de lápiz la edita y el de tacho la elimina (también la borra del almacenamiento).
+- **El interruptor Visible** la saca de la web sin borrarla.
 - **Ordenar** abre una ventana para arrastrar las imágenes en el orden en que se muestran en la web.
 - En la web se ven como un **carrusel**, en ese orden: en la computadora entran tres y asoma la siguiente, y se pasa con
   las flechas de la derecha del título (si entran todas, no hay flechas). En el celular se desliza con el dedo.
@@ -98,9 +114,11 @@ de volver a los originales.
 
 **Quiero agregar una obra a la web.** Pestaña *Artículos* → *Nuevo artículo*.
 
-**Quiero cambiar un color, una foto o el orden de las secciones.** No se hace desde esta pantalla: pedíselo a quien administra el sitio.
+**Quiero cambiar la foto grande del inicio.** Pestaña *Portada* → *Nueva imagen*. Si cargás varias, se van pasando.
+
+**Quiero cambiar un color, el dibujo del fondo o el orden de las secciones.** No se hace desde esta pantalla: pedíselo a quien administra el sitio.
 
 **Dice que este ambiente no tiene un sitio web público.** Ese ambiente (por ejemplo, el de demostración) está configurado para
 entrar directo al login, sin página web.
 
-<!-- ref: conmomet-app/src/app/dashboard/public-site/page.tsx, conmomet-app/src/components/settings/site/BlockTextsTab.tsx, conmomet-app/src/components/settings/site/ServicesTab.tsx, conmomet-app/src/components/settings/site/ClientsTab.tsx, conmomet-app/src/components/settings/site/LinksTab.tsx, conmomet-app/src/components/settings/site/ArticlesTab.tsx, conmomet-app/src/components/settings/site/ArticleForm.tsx, conmomet-app/src/components/settings/site/ArticleSortModal.tsx, conmomet-app/src/components/settings/site/SiteListSection.tsx, conmomet-app/src/components/settings/IconSelect.tsx, conmomet-app/src/app/site-defaults/route.ts, conmomet-app/src/utils/siteContent.ts, conmomet-app/src/components/public/blocks/resolve.ts, conmomet-app/src/components/public/blocks/WorksSlider.tsx, conmomet-app/src/config/landing.ts, conmomet-app/public/brands/conmomet/landing.json, api_conmomet/controllers/siteContentController.js, api_conmomet/models/siteBlockText.js, api_conmomet/models/siteService.js, api_conmomet/models/siteClient.js, api_conmomet/models/siteLink.js -->
+<!-- ref: conmomet-app/src/app/dashboard/public-site/page.tsx, conmomet-app/src/components/settings/site/BlockTextsTab.tsx, conmomet-app/src/components/settings/site/ServicesTab.tsx, conmomet-app/src/components/settings/site/ClientsTab.tsx, conmomet-app/src/components/settings/site/LinksTab.tsx, conmomet-app/src/components/settings/site/ArticlesTab.tsx, conmomet-app/src/components/settings/site/ArticleForm.tsx, conmomet-app/src/components/settings/site/ArticleSortModal.tsx, conmomet-app/src/components/settings/site/mediaTabTexts.ts, conmomet-app/src/components/public/blocks/HeroCarousel.tsx, conmomet-app/src/components/settings/site/SiteListSection.tsx, conmomet-app/src/components/settings/IconSelect.tsx, conmomet-app/src/app/site-defaults/route.ts, conmomet-app/src/utils/siteContent.ts, conmomet-app/src/components/public/blocks/resolve.ts, conmomet-app/src/components/public/blocks/WorksSlider.tsx, conmomet-app/src/config/landing.ts, conmomet-app/public/brands/conmomet/landing.json, api_conmomet/controllers/siteContentController.js, api_conmomet/controllers/mediaController.js, api_conmomet/models/siteBlockText.js, api_conmomet/models/siteService.js, api_conmomet/models/siteClient.js, api_conmomet/models/siteLink.js -->

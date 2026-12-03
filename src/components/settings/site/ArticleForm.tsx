@@ -15,6 +15,7 @@ import {
 import AppDialog from '@/components/common/AppDialog';
 import { CloseOutlined as CloseIcon, CloudUploadOutlined as CloudUploadIcon, ImageOutlined as ImageIcon } from '@mui/icons-material';
 import { MediaService, Media, CreateMediaData, UpdateMediaData } from '@/utils/api';
+import { MEDIA_TAB_TEXTS, type SiteMediaType } from './mediaTabTexts';
 import GearSpinner from '@/components/GearSpinner';
 import { shrinkImage } from '@/utils/imageResize';
 
@@ -23,9 +24,14 @@ interface ArticleFormProps {
   onClose: () => void;
   onSuccess: () => void;
   editItem?: Media | null;
+  /** `slider` = obras de «Nuestro trabajo» (Artículos); `banner` = carrusel de la portada. */
+  mediaType: SiteMediaType;
 }
 
-export default function ArticleForm({ open, onClose, onSuccess, editItem }: ArticleFormProps) {
+export default function ArticleForm({ open, onClose, onSuccess, editItem, mediaType }: ArticleFormProps) {
+  const texts = MEDIA_TAB_TEXTS[mediaType];
+  // En la portada el título es el texto alternativo de la imagen: obligatorio, y no hay descripción larga.
+  const isBanner = mediaType === 'banner';
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -72,6 +78,10 @@ export default function ArticleForm({ open, onClose, onSuccess, editItem }: Arti
       setError('Seleccioná una imagen para continuar.');
       return;
     }
+    if (isBanner && !title.trim()) {
+      setError('Escribí la descripción de la imagen: es lo que lee el lector de pantalla y lo que indexa Google.');
+      return;
+    }
 
     setLoading(true);
     setError(null);
@@ -82,16 +92,16 @@ export default function ArticleForm({ open, onClose, onSuccess, editItem }: Arti
       if (isEditing && editItem) {
         const payload: UpdateMediaData = {
           title: title || undefined,
-          description: description || undefined,
+          description: isBanner ? undefined : description || undefined,
         };
         if (upload) payload.file = upload;
         await MediaService.update(editItem.id, payload);
       } else {
         const payload: CreateMediaData = {
           file: upload!,
-          type: 'slider',
+          type: mediaType,
           title: title || undefined,
-          description: description || undefined,
+          description: isBanner ? undefined : description || undefined,
         };
         await MediaService.upload(payload);
       }
@@ -120,7 +130,7 @@ export default function ArticleForm({ open, onClose, onSuccess, editItem }: Arti
       <DialogTitle sx={{ pb: 1, pt: 3, px: 3 }}>
         <Stack direction="row" alignItems="center" justifyContent="space-between">
           <Typography variant="h6" fontWeight={700} letterSpacing="-0.02em" color="#1E293B">
-            {isEditing ? 'Editar artículo' : 'Nuevo artículo'}
+            {isEditing ? texts.editTitle : texts.newLabel}
           </Typography>
           <IconButton onClick={onClose} size="small" sx={{ color: '#64748B' }}>
             <CloseIcon fontSize="small" />
@@ -131,6 +141,7 @@ export default function ArticleForm({ open, onClose, onSuccess, editItem }: Arti
       <DialogContent sx={{ px: 3, py: 2 }}>
         <Stack spacing={3}>
           {error && <Alert severity="error" sx={{ borderRadius: '10px' }}>{error}</Alert>}
+          {texts.formHelp && <Alert severity="info" sx={{ borderRadius: '10px' }}>{texts.formHelp}</Alert>}
 
           {/* Zona de carga de imagen */}
           <Box
@@ -193,26 +204,31 @@ export default function ArticleForm({ open, onClose, onSuccess, editItem }: Arti
           )}
 
           <TextField
-            label="Título (opcional)"
+            label={isBanner ? 'Descripción de la imagen' : 'Título (opcional)'}
+            required={isBanner}
+            helperText={isBanner ? 'Qué se ve en la foto. La lee el lector de pantalla y la indexa Google; no se muestra en la web.' : undefined}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             fullWidth
             size="small"
+            inputProps={{ maxLength: 100 }}
             sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
           />
 
-          <TextField
-            label="Descripción (opcional)"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            fullWidth
-            multiline
-            rows={3}
-            size="small"
-            inputProps={{ maxLength: 255 }}
-            helperText={`${description.length}/255`}
-            sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
-          />
+          {!isBanner && (
+            <TextField
+              label="Descripción (opcional)"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              fullWidth
+              multiline
+              rows={3}
+              size="small"
+              inputProps={{ maxLength: 255 }}
+              helperText={`${description.length}/255`}
+              sx={{ '& .MuiOutlinedInput-root': { borderRadius: '10px' } }}
+            />
+          )}
 
         </Stack>
       </DialogContent>
@@ -231,7 +247,7 @@ export default function ArticleForm({ open, onClose, onSuccess, editItem }: Arti
           disabled={loading}
           sx={{ borderRadius: '10px', textTransform: 'none', minWidth: 120 }}
         >
-          {loading ? <GearSpinner size={20} /> : isEditing ? 'Guardar cambios' : 'Crear artículo'}
+          {loading ? <GearSpinner size={20} /> : isEditing ? 'Guardar cambios' : texts.createLabel}
         </Button>
       </DialogActions>
     </AppDialog>

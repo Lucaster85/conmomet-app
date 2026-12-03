@@ -45,6 +45,11 @@ const THEME_VARS = {
   muted: '--pub-muted',
 } as const;
 
+/** Imagen del carrusel de la portada (FLOWS.md §90 Etapa 4): viene de la base, ya con la URL resuelta por la API. */
+export interface HeroImage {
+  url: string;
+  alt: string;
+}
 export interface HeroContent {
   eyebrow: string;
   /** Admite `**negrita**`. */
@@ -54,6 +59,8 @@ export interface HeroContent {
   /** Archivo dentro de public/brands/<marca>/landing/, o null si la marca no tiene foto. */
   image: string | null;
   imageAlt: string;
+  /** Carrusel cargado desde el ABM (pestaña Portada). Si tiene alguna, reemplaza a `image`. Nunca sale del archivo. */
+  images: HeroImage[];
 }
 export interface AboutContent {
   eyebrow: string;
@@ -207,6 +214,23 @@ export function parseLinks(raw: unknown, where: string): LandingLink[] {
   return links;
 }
 
+/** URL de una imagen que manda la API (bucket público o firmada): solo `https://`. */
+export function isImageUrl(v: unknown): v is string {
+  if (typeof v !== 'string') return false;
+  try {
+    return new URL(v).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function parseHeroImages(raw: unknown): HeroImage[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) =>
+    isObj(item) && isImageUrl(item.url) ? [{ url: item.url, alt: typeof item.alt === 'string' ? item.alt.trim() : '' }] : [],
+  );
+}
+
 export function parseServices(raw: unknown): ServiceItem[] {
   if (!Array.isArray(raw)) return [];
   const items: ServiceItem[] = [];
@@ -278,6 +302,7 @@ function parseBlock(raw: unknown, i: number): LandingBlock | null {
           secondaryCta: text(content.secondaryCta),
           image: imageFile(content.image, `${at}.content.image`),
           imageAlt: text(content.imageAlt),
+          images: [],
         },
       };
     }

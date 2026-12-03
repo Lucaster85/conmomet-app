@@ -28,6 +28,7 @@ function parseSiteContent(raw: unknown): SiteContent | null {
       contact_links: touched.contact_links === true,
       quick_links: touched.quick_links === true,
     },
+    hero_images: list(raw.hero_images),
   };
 }
 

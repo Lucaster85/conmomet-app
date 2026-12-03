@@ -13,17 +13,20 @@ import ServicesTab from '@/components/settings/site/ServicesTab';
 import { SiteContentService, type SiteAdminData, type SiteDefaults } from '@/utils/api';
 import { useAuth, userHasPermission } from '@/utils/auth';
 
-type TabKey = 'texts' | 'services' | 'clients' | 'links' | 'articles';
+type TabKey = 'texts' | 'services' | 'clients' | 'links' | 'hero' | 'articles';
 
-// Las cuatro primeras se gobiernan con system_settings_update (el ABM del contenido); «Artículos» con media_read,
-// el permiso que ya tenía su pantalla. Cada pestaña se ofrece solo a quien puede usarla.
+// Las cuatro primeras se gobiernan con system_settings_update (el ABM del contenido); «Portada» y «Artículos» con
+// media_read, el permiso que ya tenía Artículos (las dos son Media). Cada pestaña se ofrece solo a quien puede usarla.
 const SITE_TABS: { key: TabKey; label: string }[] = [
   { key: 'texts', label: 'Textos de las secciones' },
   { key: 'services', label: 'Servicios' },
   { key: 'clients', label: 'Clientes' },
   { key: 'links', label: 'Contacto y enlaces' },
 ];
-const ARTICLES_TAB: { key: TabKey; label: string } = { key: 'articles', label: 'Artículos' };
+const MEDIA_TABS: { key: TabKey; label: string }[] = [
+  { key: 'hero', label: 'Portada' },
+  { key: 'articles', label: 'Artículos' },
+];
 
 // Sitio web público (FLOWS.md §86): el contenido que el cliente edita solo, más las obras de «Nuestro trabajo»
 // (Artículos). La estructura y los colores del sitio los define el manifiesto de la marca y no se tocan desde acá.
@@ -33,7 +36,7 @@ function SiteContentScreen() {
   const canArticles = userHasPermission(user, 'media_read');
   const requestedTab = useSearchParams().get('tab');
 
-  const tabs = useMemo(() => [...(canSite ? SITE_TABS : []), ...(canArticles ? [ARTICLES_TAB] : [])], [canSite, canArticles]);
+  const tabs = useMemo(() => [...(canSite ? SITE_TABS : []), ...(canArticles ? MEDIA_TABS : [])], [canSite, canArticles]);
   const [tab, setTab] = useState<TabKey | null>(null);
   const activeTab = tabs.find((t) => t.key === (tab ?? requestedTab))?.key ?? tabs[0]?.key;
 
@@ -96,7 +99,8 @@ function SiteContentScreen() {
   }
 
   const renderTab = () => {
-    if (activeTab === 'articles') return <ArticlesTab />;
+    if (activeTab === 'articles') return <ArticlesTab key="slider" mediaType="slider" />;
+    if (activeTab === 'hero') return <ArticlesTab key="banner" mediaType="banner" />;
     if (loadFailed) {
       return (
         <Alert severity="error">
@@ -118,7 +122,8 @@ function SiteContentScreen() {
     <Box>
       {header}
       <Typography variant="body2" color="text.secondary" mb={3}>
-        Cambiá los textos, servicios, clientes y datos de contacto de la web, y las obras de «Nuestro trabajo». Los
+        Cambiá los textos, servicios, clientes y datos de contacto de la web, las imágenes de la portada y las obras de
+        «Nuestro trabajo». Los
         cambios pueden tardar hasta 5 minutos en verse. La estructura y los colores del sitio no se editan desde acá.
       </Typography>
 

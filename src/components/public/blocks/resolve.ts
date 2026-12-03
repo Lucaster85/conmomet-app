@@ -11,6 +11,7 @@
 import {
   interpolateNames,
   parseClients,
+  parseHeroImages,
   parseLinks,
   parseServices,
   type LandingBlock,
@@ -23,6 +24,8 @@ export interface SiteContent {
   clients: { name?: unknown; short_name?: unknown; logo_file?: unknown }[];
   links: { group?: unknown }[];
   touched: { services: boolean; clients: boolean; contact_links: boolean; quick_links: boolean };
+  /** Carrusel de la portada (Media `banner` activos). Vacío = el hero sigue con la `image` del manifiesto. */
+  hero_images: unknown[];
 }
 
 // Solo se pisan campos que el bloque ya tiene y del mismo tipo (texto por texto, lista por lista); un valor
@@ -54,6 +57,9 @@ export function resolveManifest(manifest: LandingManifest, site: SiteContent): L
     if (row && !row.is_visible) continue;
     let block: LandingBlock = row ? overrideContent(original, row.content) : original;
 
+    if (block.type === 'hero' && site.hero_images.length > 0) {
+      block = { ...block, content: { ...block.content, images: parseHeroImages(site.hero_images) } };
+    }
     if (block.type === 'services' && site.touched.services) {
       block = { ...block, content: { ...block.content, items: parseServices(interpolateNames(site.services)) } };
     }

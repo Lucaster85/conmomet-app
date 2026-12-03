@@ -85,6 +85,12 @@ html {
 .float-slow {
   animation: float-slow 6s ease-in-out infinite;
 }
+/* La misma flotación, solo desde desktop (el carrusel de la portada no flota en el celular) */
+@media (min-width: 1024px) {
+  .float-slow-lg {
+    animation: float-slow 6s ease-in-out infinite;
+  }
+}
 
 /* Reveal al scrollear (componente Reveal): estado inicial y final, la transición es CSS */
 .reveal {
@@ -106,7 +112,8 @@ html {
     stroke-dashoffset: 0;
   }
   .pulse-node,
-  .float-slow {
+  .float-slow,
+  .float-slow-lg {
     animation: none;
   }
   .reveal {
