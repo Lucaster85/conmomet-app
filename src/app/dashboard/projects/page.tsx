@@ -21,6 +21,7 @@ import {
   ComplianceService, ProjectTeamResult, ClientSupervisor, ClientSupervisorService,
 } from '../../../utils/api';
 import { useAuth } from '../../../utils/auth';
+import QuoteRequestFilesButton from '../../../components/projects/QuoteRequestFilesButton';
 
 const COMPLIANCE_CHIP: Record<string, { label: string; color: 'success' | 'warning' | 'error' }> = {
   compliant: { label: '🟢', color: 'success' },
@@ -385,9 +386,13 @@ export default function ProjectsPage() {
                       )}
                     </Box>
                     <Typography variant="body2" color="text.secondary">{proj.client?.razonSocial}</Typography>
-                    <Typography variant="caption" color="text.secondary" display="block">
-                      N° Cot. Cliente: {proj.quote_request?.client_quote_number || '—'}
-                    </Typography>
+                    <Box display="flex" alignItems="center" gap={0.5}>
+                      <Typography variant="caption" color="text.secondary">
+                        N° Cot. Cliente: {proj.quote_request?.client_quote_number || '—'}
+                      </Typography>
+                      {/* Pliego de la PC (FLOWS.md §91) */}
+                      <QuoteRequestFilesButton files={proj.quote_request?.files} />
+                    </Box>
                     {proj.supervisors && proj.supervisors.length > 0 && (
                       <Typography variant="caption" color="primary.main" display="block" sx={{ mt: 0.5 }}>
                         👥 {proj.supervisors.length} supervisor(es)
@@ -456,9 +461,13 @@ export default function ProjectsPage() {
                   <TableRow key={proj.id} hover>
                     <TableCell><Typography variant="body2" color="text.secondary" fontWeight="medium">{proj.code}</Typography></TableCell>
                     <TableCell>
-                      <Typography variant="body2" color={proj.quote_request?.client_quote_number ? 'text.primary' : 'text.secondary'}>
-                        {proj.quote_request?.client_quote_number || '—'}
-                      </Typography>
+                      <Box display="flex" alignItems="center" gap={0.5}>
+                        <Typography variant="body2" color={proj.quote_request?.client_quote_number ? 'text.primary' : 'text.secondary'}>
+                          {proj.quote_request?.client_quote_number || '—'}
+                        </Typography>
+                        {/* Pliego de la PC (FLOWS.md §91) */}
+                        <QuoteRequestFilesButton files={proj.quote_request?.files} />
+                      </Box>
                     </TableCell>
                     <TableCell>
                       <Box display="flex" alignItems="center" gap={1}>
