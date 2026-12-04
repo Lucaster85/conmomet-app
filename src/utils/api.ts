@@ -877,9 +877,17 @@ export interface Project {
   subproject_count?: number;
   budget?: Budget;
   // PC del cliente del presupuesto del proyecto (FLOWS.md §87). No se gatea por budgets_read; un adicional → null.
-  quote_request?: { id: number; number: string; client_quote_number: string | null } | null;
+  // `files`: pliego de la PC (FLOWS.md §91), se abre con el visor desde el listado y el detalle.
+  quote_request?: { id: number; number: string; client_quote_number: string | null; files?: ProjectQuoteRequestFile[] } | null;
   supervisors?: { id: number; name: string; lastname: string }[];
   createdAt: string;
+}
+
+export interface ProjectQuoteRequestFile {
+  id: number;
+  file_url: string;
+  file_name: string | null;
+  mime_type: string | null;
 }
 
 export interface CreateProjectData {

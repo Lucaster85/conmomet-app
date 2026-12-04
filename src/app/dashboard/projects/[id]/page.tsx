@@ -23,6 +23,7 @@ import ProjectCodeLabel from '../../../../components/projects/ProjectCodeLabel';
 import ProjectLogPanel from '../../../../components/projects/ProjectLogPanel';
 import ManualHoursPanel from '../../../../components/projects/ManualHoursPanel';
 import HourProgress from '../../../../components/projects/HourProgress';
+import QuoteRequestFilesButton from '../../../../components/projects/QuoteRequestFilesButton';
 import IconTileGrid, { IconTileItem } from '../../../../components/common/IconTileGrid';
 import GearSpinner from '../../../../components/GearSpinner';
 import TotalWithTax from '../../../../components/budgets/TotalWithTax';
@@ -334,7 +335,9 @@ export default function ProjectDetailPage() {
           <Typography variant="h4" fontWeight="bold">[{formatProjectCode(project)}] {project.name}</Typography>
           <Typography variant="body2" color="text.secondary">{project.client?.razonSocial}{project.plant ? ` · ${project.plant.name}` : ''}</Typography>
         </Box>
-        <Box display="flex" alignItems="center" gap={1}>
+        <Box display="flex" alignItems="center" gap={1} flexWrap="wrap">
+          {/* Pliego de la PC (FLOWS.md §91): visible en todas las pestañas, sin gate de permiso. */}
+          <QuoteRequestFilesButton files={project.quote_request?.files} variant="button" />
           {hasBudgetsRead && !project.budget && !project.parent_id && !project.is_additional && (
             <Button
               variant="outlined" size="small" startIcon={<AddIcon />}
