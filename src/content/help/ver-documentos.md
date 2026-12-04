@@ -2,7 +2,7 @@
 
 En cualquier lugar de la app donde veas un archivo adjunto — documentos de empleados y de
 vehículos (carnets, seguros, permisos de planta, BTB…), comprobantes de adelantos y préstamos,
-facturas, pedidos de cotización y su documentación, presupuestos y su documento firmado, OCAs,
+facturas, pedidos de cotización y su documentación (también el pliego de la PC desde Proyectos), presupuestos y su documento firmado, OCAs,
 licencias y faltas, costos patronales, entregas de EPP, egresos — al tocar **Ver**, **Ver
 archivo** o el nombre del archivo **se abre una ventana con el documento a la vista**. No se
 descarga nada a tu computadora ni a tu celular.

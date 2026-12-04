@@ -118,4 +118,23 @@ Lo ve cualquiera que tenga acceso a Proyectos (no es un precio, es el número co
 el cliente en obra). El código de la PC es un **link** al pedido de cotización solo para quien puede
 ver **Pedidos de Cotización**; para el resto es texto.
 
-<!-- ref: conmomet-app/src/app/dashboard/additionals/page.tsx, conmomet-app/src/app/dashboard/projects/page.tsx, conmomet-app/src/app/dashboard/projects/[id]/page.tsx, conmomet-app/src/components/common/ListFilters.tsx, api_conmomet/controllers/projectController.js, api_conmomet/services/projectFactory.js, conmomet-app/src/components/budgets/TotalWithTax.tsx, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js -->
+## Pliego del pedido de cotización
+
+Si el Pedido de Cotización del proyecto tiene archivos cargados (el pliego, planos, cómputos…), se
+pueden abrir sin salir de Proyectos:
+
+- **En el listado**, al lado del N° de cotización del cliente hay un **ícono de documento** (en el
+  celular, al lado de la línea «N° Cot. Cliente» de cada tarjeta).
+- **En la ficha del proyecto**, arriba a la derecha, el botón **Pliego**. Se ve desde cualquier
+  pestaña.
+
+Si la PC tiene **un solo archivo**, se abre directo. Si tiene **varios**, el ícono muestra cuántos
+son (y el botón dice, por ejemplo, «Pliego (3)»): al tocarlo aparece la lista y elegís cuál abrir.
+
+El archivo se abre en la ventana de vista previa de la app (PDF e imágenes a la vista, Word y Excel
+con el visor de Microsoft); **no se descarga**, salvo que toques **Descargar** en esa ventana (ver
+**Ver documentos**). Si la PC no tiene archivos, o el proyecto no salió de un presupuesto con PC, el
+ícono y el botón no aparecen. Lo ve cualquiera con acceso a Proyectos, igual que el N° de cotización;
+para agregar o quitar archivos hay que ir a **Pedidos de Cotización**.
+
+<!-- ref: conmomet-app/src/components/projects/QuoteRequestFilesButton.tsx, conmomet-app/src/app/dashboard/additionals/page.tsx, conmomet-app/src/app/dashboard/projects/page.tsx, conmomet-app/src/app/dashboard/projects/[id]/page.tsx, conmomet-app/src/components/common/ListFilters.tsx, api_conmomet/controllers/projectController.js, api_conmomet/services/projectFactory.js, conmomet-app/src/components/budgets/TotalWithTax.tsx, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js -->
