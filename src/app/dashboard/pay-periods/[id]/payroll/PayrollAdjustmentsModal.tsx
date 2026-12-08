@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import {
-  DialogTitle, DialogContent, DialogActions, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, IconButton, Typography, Box, Paper, TextField, MenuItem, Select, InputLabel, FormControl, FormControlLabel, Checkbox, Divider, useTheme, useMediaQuery, Stack, Chip, Switch, Tooltip
+  DialogTitle, DialogContent, DialogActions, Button, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, IconButton, Typography, Box, Paper, TextField, MenuItem, Select, InputLabel, FormControl, FormControlLabel, Checkbox, Divider, useTheme, useMediaQuery, Chip, Switch, Tooltip
 } from '@mui/material';
 import AppDialog from '@/components/common/AppDialog';
 import { DeleteOutlined as DeleteIcon, AddOutlined as AddIcon } from '@mui/icons-material';
-import { PayrollAdjustment, PayrollAdjustmentService, CreatePayrollAdjustmentData, Loan, LoanService } from '../../../../../utils/api';
+import { PayrollAdjustment, PayrollAdjustmentService, CreatePayrollAdjustmentData, Loan, LoanService, PayrollEntry } from '../../../../../utils/api';
 import CurrencyInput from '../../../../../components/CurrencyInput';
 import GearSpinner from '../../../../../components/GearSpinner';
+import LoanDeductionSection from '@/components/loans/LoanDeductionSection';
 
 interface Props {
   open: boolean;
@@ -14,9 +15,13 @@ interface Props {
   payrollEntryId: number;
   employeeId: number;
   employeeName: string;
+  entry?: PayrollEntry;
+  canEditLoan: boolean;
+  /** Se cambió la cuota de un préstamo: hay que refrescar la quincena. */
+  onLoanChanged: () => void;
 }
 
-export default function PayrollAdjustmentsModal({ open, onClose, payrollEntryId, employeeId, employeeName }: Props) {
+export default function PayrollAdjustmentsModal({ open, onClose, payrollEntryId, employeeId, employeeName, entry, canEditLoan, onLoanChanged }: Props) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
@@ -39,8 +44,8 @@ export default function PayrollAdjustmentsModal({ open, onClose, payrollEntryId,
       ]);
       setAdjustments(adjData);
       // La sección manual de descuento de cuota solo aplica a préstamos "a discreción" (formato
-      // viejo, congelado) — los de cuota fija se descuentan solos al generar la liquidación, acá
-      // solo se muestran de referencia (solo lectura).
+      // viejo, congelado) — los de cuota fija se descuentan solos al generar la liquidación; acá se
+      // puede cambiar cuánto (LoanDeductionSection).
       setLoans(loansData.filter(l => l.plan_type === 'discretionary'));
       setFixedInstallmentLoans(loansData.filter(l => l.plan_type === 'fixed_installments'));
     } catch {
@@ -228,25 +233,24 @@ export default function PayrollAdjustmentsModal({ open, onClose, payrollEntryId,
           )}
         </Box>
 
-        {fixedInstallmentLoans.length > 0 && (
+        {entry?.loanInstallments && entry.loanInstallments.length > 0 ? (
           <>
             <Divider sx={{ my: 3 }} />
-            <Typography variant="subtitle2" mb={1}>Cuota de Préstamo (automática)</Typography>
-            <Typography variant="caption" color="text.secondary" display="block" mb={1}>
-              Se descuenta sola al generar la liquidación — no requiere carga manual.
+            <LoanDeductionSection
+              entryId={payrollEntryId}
+              installments={entry.loanInstallments}
+              employee={entry.employee}
+              canEdit={canEditLoan}
+              onChanged={onLoanChanged}
+            />
+          </>
+        ) : fixedInstallmentLoans.length > 0 && (
+          <>
+            <Divider sx={{ my: 3 }} />
+            <Typography variant="subtitle2" mb={1}>Cuota de Préstamo</Typography>
+            <Typography variant="caption" color="text.secondary" display="block" mb={2}>
+              Tiene un préstamo activo, pero esta liquidación no incluye ninguna cuota.
             </Typography>
-            <Stack spacing={0.5} mb={2}>
-              {fixedInstallmentLoans.map((l) => (
-                <Box key={l.id} display="flex" justifyContent="space-between">
-                  <Typography variant="body2" color="text.secondary">
-                    Cuota {l.installment_amount ? `de $${Number(l.installment_amount).toLocaleString('es-AR', { minimumFractionDigits: 2 })}` : ''} — Saldo restante
-                  </Typography>
-                  <Typography variant="body2" fontWeight={600}>
-                    ${Number(l.remaining_balance).toLocaleString('es-AR', { minimumFractionDigits: 2 })}
-                  </Typography>
-                </Box>
-              ))}
-            </Stack>
           </>
         )}
 

@@ -18,6 +18,7 @@ import {
   RequestQuoteOutlined as TitleIcon,
 } from '@mui/icons-material';
 import { SelfService, Employee, SalaryAdvance, Loan } from '@/utils/api';
+import MyLoanPlan from '@/components/loans/MyLoanPlan';
 import CurrencyInput from '@/components/CurrencyInput';
 import FeedbackModal from '@/components/FeedbackModal';
 import GearSpinner from '@/components/GearSpinner';
@@ -256,6 +257,10 @@ export default function PortalRequestsPage() {
             {cancelling === item.key ? 'Cancelando...' : 'Cancelar'}
           </Button>
         )}
+        {item.kind === 'loan' && item.status === 'active' && (() => {
+          const loan = loans.find((l) => l.id === item.id);
+          return loan && <MyLoanPlan loan={loan} />;
+        })()}
       </Box>
     );
   };

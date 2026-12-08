@@ -103,7 +103,7 @@ Empleado mensualizado de $900.000, ingresó el 01/03/2020, egresa el 20/10/2026 
 
 ### Descuentos
 
-Se listan los **adelantos pagados que todavía no se descontaron** en una liquidación y los **préstamos activos**. De los préstamos de cuota fija se cobra la cuota que está corriendo completa y de las que faltan **solo el capital** (el interés se perdona). Los préstamos en dólares se convierten a pesos con la cotización al generar la liquidación final. Si los descuentos superan lo que se le debe, el neto estimado queda en $0 y se avisa la deuda que quedaría.
+Se listan los **adelantos pagados que todavía no se descontaron** en una liquidación y los **préstamos activos**. De los préstamos de cuota fija se cobra la cuota que está corriendo completa y de las que faltan **solo el capital** (el interés se perdona). Si hay **saldos postergados** (cuotas que se pagaron en parte o se pospusieron, y sus intereses), se cobran **completos**. Los préstamos en dólares se convierten a pesos con la cotización al generar la liquidación final. Si los descuentos superan lo que se le debe, el neto estimado queda en $0 y se avisa la deuda que quedaría.
 
 También avisa si hay **pedidos de adelanto sin resolver** o **préstamos pedidos o aprobados sin entregar**, que conviene cerrar antes de liquidar.
 

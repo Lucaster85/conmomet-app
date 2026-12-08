@@ -230,6 +230,11 @@ Al neto de la liquidación se le restan automáticamente:
   genere. Las cuotas de un préstamo aprobado que todavía no se entregó no se descuentan. Ver el
   tema **Préstamos y cuotas**.
 
+  La cuota **se puede cambiar** para esa quincena (pagar menos o postergarla) desde **Ajustes**
+  del empleado, en **Cuota de Préstamo → Cambiar**; en una liquidación confirmada, con el botón
+  **Cambiar cuota de préstamo**. Esas liquidaciones se marcan como **Parcial** o **Postergada**,
+  y la diferencia se cobra al final del préstamo.
+
 ## Cerrar la quincena y la cotización del dólar
 
 Si en la quincena se descontó alguna cuota de préstamo en **dólares**, al tocar **"Cerrar"**
