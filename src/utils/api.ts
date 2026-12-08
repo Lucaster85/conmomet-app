@@ -4986,6 +4986,12 @@ export interface LoanInstallment {
   adjustment_reason?: string | null;
   adjusted_at?: string | null;
   payroll_entry_id?: number | null;
+  // La liquidación donde está la cuota (detalle del préstamo y portal).
+  payrollEntry?: {
+    id: number;
+    status: 'draft' | 'confirmed' | 'paid';
+    payPeriod?: { id: number; type: string; month: number; year: number } | null;
+  } | null;
   loan_payment_id?: number | null;
   deducted_at?: string | null;
   // Solo vienen en el detalle de liquidación (PayrollEntry.loanInstallments) — moneda del
@@ -5073,7 +5079,7 @@ export interface LoanPayment {
   amount_ars?: number | null;
   payroll_entry_id?: number;
   loan_installment_id?: number | null;
-  payrollEntry?: { id: number; pay_period_id: number; payPeriod?: PayPeriod };
+  payrollEntry?: { id: number; pay_period_id: number; status?: 'draft' | 'confirmed' | 'paid'; payPeriod?: PayPeriod };
   notes?: string;
   created_by?: number;
   createdAt: string;

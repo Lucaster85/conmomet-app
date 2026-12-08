@@ -1216,7 +1216,12 @@ export default function LoansPage() {
                         {detailLoan.payments.map((payment: LoanPayment) => (
                           <TableRow key={payment.id} hover>
                             <TableCell>{new Date(payment.date).toLocaleDateString('es-AR')}</TableCell>
-                            <TableCell>{formatPeriodLabel(payment.payrollEntry?.payPeriod)}</TableCell>
+                            <TableCell>
+                              {formatPeriodLabel(payment.payrollEntry?.payPeriod)}
+                              {payment.payrollEntry?.status && payment.payrollEntry.status !== 'paid' && (
+                                <Chip size="small" color="primary" variant="outlined" label="En liquidación" sx={{ ml: 1 }} />
+                              )}
+                            </TableCell>
                             {detailLoan.currency === 'USD' ? (
                               <>
                                 <TableCell align="right" sx={{ fontWeight: 'bold' }}>
