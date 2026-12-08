@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Box, Button, Chip, Collapse, Stack, Typography } from '@mui/material';
 import { Loan } from '@/utils/api';
-import { formatLoanMoney, INSTALLMENT_STATUS, loanPlanSummary, paidOf, quincenaPhrase, shortQuincena } from '@/utils/loanInstallments';
+import { formatLoanMoney, installmentStatus, loanPlanSummary, paidOf, quincenaPhrase, shortQuincena } from '@/utils/loanInstallments';
 
 /** "Mi plan de cuotas" en el portal: cuánto falta, cuándo termina y cada cuota, en palabras simples. */
 export default function MyLoanPlan({ loan }: { loan: Loan }) {
@@ -29,6 +29,11 @@ export default function MyLoanPlan({ loan }: { loan: Loan }) {
           Te faltan {money(summary.pending)}: {breakdown}. Terminás en {quincenaPhrase(summary.endsAt)}.
         </Typography>
       )}
+      {summary.inPayroll > 0 && (
+        <Typography variant="body2" color="primary.main">
+          {money(summary.inPayroll)} en una liquidación que todavía no se pagó.
+        </Typography>
+      )}
       {(loan.interestApplications || []).map((app) => (
         <Typography key={app.id} variant="body2" color="warning.dark">
           Interés por postergación +{money(app.interest_amount)} ({new Date(`${app.applied_at.slice(0, 10)}T12:00:00`).toLocaleDateString('es-AR')})
@@ -51,7 +56,7 @@ export default function MyLoanPlan({ loan }: { loan: Loan }) {
                   {inst.status === 'deferred' && ' · se cobra al final'}
                 </Typography>
               </Box>
-              <Chip size="small" label={INSTALLMENT_STATUS[inst.status].label} color={INSTALLMENT_STATUS[inst.status].color} />
+              <Chip size="small" label={installmentStatus(inst).label} color={installmentStatus(inst).color} />
             </Box>
           ))}
         </Stack>
