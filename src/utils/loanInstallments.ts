@@ -42,7 +42,9 @@ export const paidOf = (inst: Pick<LoanInstallment, 'status' | 'paid_amount' | 't
   return 0;
 };
 
-export const INSTALLMENT_STATUS: Record<LoanInstallment['status'], { label: string; color: 'default' | 'success' | 'warning' | 'info' }> = {
+type StatusChip = { label: string; color: 'default' | 'success' | 'warning' | 'info' | 'primary' };
+
+const INSTALLMENT_STATUS: Record<LoanInstallment['status'], StatusChip> = {
   scheduled: { label: 'Pendiente', color: 'default' },
   deducted: { label: 'Pagada', color: 'success' },
   partial: { label: 'Parcial', color: 'warning' },
@@ -50,6 +52,31 @@ export const INSTALLMENT_STATUS: Record<LoanInstallment['status'], { label: stri
   prepaid: { label: 'Liquidada', color: 'info' },
   cancelled: { label: 'Cancelada', color: 'default' },
 };
+
+/**
+ * La cuota ya se descontó en una liquidación que todavía no se pagó (borrador o confirmada). El saldo
+ * del préstamo ya la contempla, pero la plata todavía no se le retuvo al empleado y puede cambiar.
+ */
+export const isInPayroll = (inst: Pick<LoanInstallment, 'payrollEntry'>) =>
+  !!inst.payrollEntry && inst.payrollEntry.status !== 'paid';
+
+/** Estado que se muestra de una cuota: el suyo, teniendo en cuenta el de su liquidación. */
+export function installmentStatus(inst: Pick<LoanInstallment, 'status' | 'payrollEntry'>): StatusChip {
+  const status = INSTALLMENT_STATUS[inst.status];
+  if (!isInPayroll(inst) || inst.status === 'scheduled' || inst.status === 'cancelled') return status;
+  if (inst.status === 'partial' || inst.status === 'deferred') return { ...status, label: `${status.label} · en liquidación` };
+  return { label: 'En liquidación', color: 'primary' };
+}
+
+/** "En la 2ª Q. Marzo 2026 (borrador)", o vacío si la cuota no está en una liquidación sin pagar. */
+export function payrollNote(inst: Pick<LoanInstallment, 'payrollEntry'>) {
+  const period = inst.payrollEntry?.payPeriod;
+  if (!isInPayroll(inst) || !period) return '';
+  const label = period.type === 'final'
+    ? `liquidación final de ${MONTHS[period.month - 1]} ${period.year}`
+    : shortQuincena({ due_year: period.year, due_month: period.month, due_period_type: period.type as LoanDue['due_period_type'] });
+  return `En la ${label} (${inst.payrollEntry!.status === 'draft' ? 'borrador' : 'confirmada'})`;
+}
 
 /** Lo que una liquidación tiene de un préstamo. */
 export interface EntryLoan {
@@ -91,7 +118,8 @@ export function loanPlanSummary(loan: Pick<Loan, 'installments' | 'interestAppli
   const last = (list: LoanInstallment[]) =>
     list.reduce<LoanInstallment | null>((max, r) => (!max || dueIndex(r) > dueIndex(max) ? r : max), null);
   return {
-    paid: sum(rows.map(paidOf)),
+    paid: sum(rows.filter((r) => !isInPayroll(r)).map(paidOf)),
+    inPayroll: sum(rows.filter(isInPayroll).map(paidOf)),
     pending: sum(pending.map((r) => r.total_amount)),
     pendingCount: pending.length,
     deferred: sum(queue.map((r) => r.total_amount)),

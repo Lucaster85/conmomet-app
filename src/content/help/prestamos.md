@@ -105,9 +105,11 @@ Los préstamos anteriores a este formato (marcados "a discreción", en pesos o d
 En el detalle de un préstamo de cuota fija se ve:
 
 - un **resumen**: lo pactado, lo pagado, lo pendiente, los saldos postergados y en qué quincena termina;
-- cada cuota con cuándo vence, capital, interés, importe, **pagado**, **postergado** y estado (Pendiente, Pagada, Parcial, Postergada, Liquidada o Cancelada). El motivo se ve al pasar el mouse por el estado;
+- cada cuota con cuándo vence, capital, interés, importe, **descontado**, **postergado** y estado (Pendiente, En liquidación, Pagada, Parcial, Postergada, Liquidada o Cancelada). El motivo se ve al pasar el mouse por el estado;
 - las cuotas de **saldo postergado**, al final;
 - los **intereses por postergación** aplicados.
+
+**En liquidación** quiere decir que la cuota ya entró en una quincena que todavía **no se pagó** (en borrador o confirmada; debajo dice cuál). El saldo del préstamo ya la descuenta, pero todavía puede cambiar: si se descarta el borrador, vuelve a Pendiente. Pasa a **Pagada** al marcar como pagada la liquidación o la quincena entera. Cerrar la quincena no alcanza.
 
 El empleado ve en su portal, en el préstamo activo, **Mi plan de cuotas**: cuánto le falta, cuándo termina y cada cuota (sin los motivos internos).
 

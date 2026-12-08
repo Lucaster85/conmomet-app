@@ -2,7 +2,7 @@
 import React from 'react';
 import { Alert, Box, Card, Chip, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography } from '@mui/material';
 import { Loan, LoanInstallment } from '@/utils/api';
-import { formatLoanMoney, INSTALLMENT_STATUS, loanPlanSummary, paidOf, quincenaPhrase, shortQuincena } from '@/utils/loanInstallments';
+import { formatLoanMoney, installmentStatus, loanPlanSummary, paidOf, payrollNote, quincenaPhrase, shortQuincena } from '@/utils/loanInstallments';
 
 /**
  * Plan de cuotas de un préstamo de cuota fija en el detalle del administrativo: resumen, estado de
@@ -16,9 +16,10 @@ export default function LoanPlanDetail({ loan }: { loan: Loan }) {
 
   const title = (inst: LoanInstallment) =>
     inst.kind === 'carryover' ? `${inst.installment_number} · saldo postergado` : `${inst.installment_number}/${loan.num_installments}`;
-  const chip = (inst: LoanInstallment) => (
-    <Chip size="small" label={INSTALLMENT_STATUS[inst.status].label} color={INSTALLMENT_STATUS[inst.status].color} />
-  );
+  const chip = (inst: LoanInstallment) => {
+    const status = installmentStatus(inst);
+    return <Chip size="small" label={status.label} color={status.color} />;
+  };
   const motive = (inst: LoanInstallment) => (inst.carried_amount && inst.adjustment_reason ? inst.adjustment_reason : '');
 
   if (installments.length === 0) {
@@ -33,7 +34,8 @@ export default function LoanPlanDetail({ loan }: { loan: Loan }) {
     <Stack spacing={1.5}>
       <Alert severity={summary.deferred > 0 ? 'warning' : 'info'} icon={false}>
         <Typography variant="body2">
-          Pactado: {loan.num_installments} cuotas de {money(Number(loan.installment_amount || 0))} · Pagado: {money(summary.paid)} · Pendiente: {money(summary.pending)}
+          Pactado: {loan.num_installments} cuotas de {money(Number(loan.installment_amount || 0))} · Pagado: {money(summary.paid)}
+          {summary.inPayroll > 0 && ` · En liquidación: ${money(summary.inPayroll)}`} · Pendiente: {money(summary.pending)}
         </Typography>
         {summary.deferred > 0 && (
           <Typography variant="body2" fontWeight={600}>
@@ -62,7 +64,8 @@ export default function LoanPlanDetail({ loan }: { loan: Loan }) {
               <Typography variant="body2">
                 Importe: {money(inst.total_amount)} (capital {money(inst.principal_amount)}, interés {money(inst.interest_amount)})
               </Typography>
-              {paidOf(inst) > 0 && <Typography variant="body2">Pagado: {money(paidOf(inst))}</Typography>}
+              {paidOf(inst) > 0 && <Typography variant="body2">Descontado: {money(paidOf(inst))}</Typography>}
+              {payrollNote(inst) && <Typography variant="body2" color="primary.main">{payrollNote(inst)}</Typography>}
               {Number(inst.carried_amount) > 0 && (
                 <Typography variant="body2" color="warning.dark">A saldos postergados: {money(Number(inst.carried_amount))}</Typography>
               )}
@@ -83,7 +86,7 @@ export default function LoanPlanDetail({ loan }: { loan: Loan }) {
                 <TableCell align="right"><strong>Capital</strong></TableCell>
                 <TableCell align="right"><strong>Interés</strong></TableCell>
                 <TableCell align="right"><strong>Importe</strong></TableCell>
-                <TableCell align="right"><strong>Pagado</strong></TableCell>
+                <TableCell align="right"><strong>Descontado</strong></TableCell>
                 <TableCell align="right"><strong>Postergado</strong></TableCell>
                 <TableCell align="center"><strong>Estado</strong></TableCell>
               </TableRow>
@@ -102,6 +105,9 @@ export default function LoanPlanDetail({ loan }: { loan: Loan }) {
                   </TableCell>
                   <TableCell align="center">
                     {motive(inst) ? <Tooltip title={`Motivo: ${motive(inst)}`}>{chip(inst)}</Tooltip> : chip(inst)}
+                    {payrollNote(inst) && (
+                      <Typography variant="caption" color="text.secondary" display="block">{payrollNote(inst)}</Typography>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
