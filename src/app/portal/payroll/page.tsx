@@ -15,6 +15,7 @@ import { SelfService, PayrollEntry, PayrollAdjustment } from '@/utils/api';
 import GearSpinner from '@/components/GearSpinner';
 import dayjs from 'dayjs';
 import { isSacPeriod, sacPeriodLabel, isFinalPeriod } from '@/utils/payPeriods';
+import LoanReceiptLines from '@/components/loans/LoanReceiptLines';
 
 const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
@@ -135,6 +136,12 @@ export default function PortalPayroll() {
                       </Typography>
                     </Grid>
                   </Grid>
+
+                  {(Number(payroll.loan_installments_deducted) > 0 || !!payroll.loanInstallments?.length) && (
+                    <Box mt={2}>
+                      <LoanReceiptLines installments={payroll.loanInstallments} total={Number(payroll.loan_installments_deducted)} />
+                    </Box>
+                  )}
 
                   <Box mt={3} p={2} bgcolor="grey.50" borderRadius={2} display="flex" justifyContent="space-between" alignItems="center">
                     <Typography variant="body1" fontWeight={600} color="text.secondary">

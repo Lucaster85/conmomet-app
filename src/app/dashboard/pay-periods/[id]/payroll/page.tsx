@@ -11,11 +11,14 @@ import FeedbackModal from '../../../../../components/FeedbackModal';
 import GearSpinner from '../../../../../components/GearSpinner';
 import { RefreshOutlined as RefreshIcon, EditOutlined as EditIcon, CheckCircleOutlined as ConfirmIcon, CalculateOutlined as CalcIcon, ArrowBackOutlined as BackIcon, PaymentOutlined as PaymentIcon, VisibilityOutlined as ViewIcon, PrintOutlined as PrintIcon, PlaylistAddOutlined as BulkDepositIcon, DrawOutlined as SignatureIcon, DeleteOutlined as DeleteDraftIcon } from '@mui/icons-material';
 import Divider from '@mui/material/Divider';
-import { TableChartOutlined as ExcelIcon } from '@mui/icons-material';
-import { PayrollEntry, PayrollService, PayPeriod, PayrollLine, PayrollAdjustment, LoanInstallment, LookupService } from '../../../../../utils/api';
+import { TableChartOutlined as ExcelIcon, PriceChangeOutlined as LoanDeductionIcon } from '@mui/icons-material';
+import { PayrollEntry, PayrollService, PayPeriod, PayrollLine, PayrollAdjustment, LookupService } from '../../../../../utils/api';
+import LoanDeductionDialog from '@/components/loans/LoanDeductionDialog';
+import LoanReceiptLines from '@/components/loans/LoanReceiptLines';
+import { entryLoanFlag, summarizeEntryLoans } from '@/utils/loanInstallments';
 import { buildDisplayLines, isWorkedHolidayLine, type DisplayLine, type PeriodHoliday } from './displayLines';
 import SignaturePad from '../../../../../components/SignaturePad';
-import { TokenManager } from '../../../../../utils/auth';
+import { TokenManager, userHasPermission } from '../../../../../utils/auth';
 import { isFixedSalaryPayType, payTypeLabel } from '../../../../../utils/payType';
 import { useParams, useRouter } from 'next/navigation';
 import PayrollAdjustmentsModal from './PayrollAdjustmentsModal';
@@ -93,6 +96,8 @@ export default function PayrollPage() {
   const [savingSignature, setSavingSignature] = useState(false);
 
   const [deleteEntry, setDeleteEntry] = useState<PayrollEntry | null>(null);
+  // Cambio de cuota de préstamo de una liquidación ya confirmada (las en borrador lo hacen en Ajustes).
+  const [loanEdit, setLoanEdit] = useState<{ entryId: number; loanId: number } | null>(null);
   const [openBulkDeposits, setOpenBulkDeposits] = useState(false);
   const [deletingDraft, setDeletingDraft] = useState(false);
 
@@ -263,6 +268,11 @@ export default function PayrollPage() {
   };
 
   const formatCurrency = (v: number) => `$${Number(v).toLocaleString('es-AR', { minimumFractionDigits: 2 })}`;
+
+  // La cuota de un préstamo se puede cambiar mientras la quincena esté abierta y la liquidación sin pagar.
+  const canEditLoanOf = (entry: { status?: string }) =>
+    userHasPermission(TokenManager.getUser(), 'payroll_adjustments_write')
+    && period?.status === 'open' && !isSacPeriod(period) && !isFinalPeriod(period) && entry.status !== 'paid';
 
   const handlePrint = () => {
     const originalTitle = document.title;
@@ -703,10 +713,13 @@ export default function PayrollPage() {
                     <Typography variant="caption" color="text.secondary" display="block">Adelantos</Typography>
                     <Typography variant="body2" color="error.main" fontWeight="medium">-{formatCurrency(e.advances_deducted)}</Typography>
                   </Grid>
-                  {Number(e.loan_installments_deducted) > 0 && (
+                  {(Number(e.loan_installments_deducted) > 0 || entryLoanFlag(e.loanInstallments)) && (
                     <Grid size={{ xs: 6 }}>
                       <Typography variant="caption" color="text.secondary" display="block">Cuota Préstamo</Typography>
                       <Typography variant="body2" color="error.main" fontWeight="medium">-{formatCurrency(e.loan_installments_deducted)}</Typography>
+                      {entryLoanFlag(e.loanInstallments) && (
+                        <Chip label={entryLoanFlag(e.loanInstallments)} size="small" color="warning" variant="outlined" sx={{ fontSize: '0.65rem', height: 20 }} />
+                      )}
                     </Grid>
                   )}
                   <Grid size={{ xs: 6 }}>
@@ -787,6 +800,13 @@ export default function PayrollPage() {
                           </Tooltip>
                         )}
                       </>
+                    )}
+                    {e.status === 'confirmed' && !!e.loanInstallments?.length && canEditLoanOf(e) && (
+                      <Tooltip title="Cambiar cuota de préstamo">
+                        <IconButton size="small" color="primary" onClick={() => setLoanEdit({ entryId: e.id as number, loanId: e.loanInstallments![0].loan_id })}>
+                          <LoanDeductionIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
                     )}
                     {e.status === 'confirmed' && (
                       <Tooltip title="Pagar">
@@ -917,6 +937,9 @@ export default function PayrollPage() {
                     {Number(e.loan_installments_deducted) > 0 && (
                       <Typography variant="caption" color="error" display="block">Cuota: -{formatCurrency(e.loan_installments_deducted)}</Typography>
                     )}
+                    {entryLoanFlag(e.loanInstallments) && (
+                      <Chip label={entryLoanFlag(e.loanInstallments)} size="small" color="warning" variant="outlined" sx={{ fontSize: '0.65rem', height: 20 }} />
+                    )}
                   </TableCell>
                   {(() => {
                     const extraPaymentsFromAdjustments = (e.adjustments || [])
@@ -1033,6 +1056,9 @@ export default function PayrollPage() {
                             <Tooltip title="Eliminar borrador"><IconButton size="small" color="error" onClick={() => setDeleteEntry(e as unknown as PayrollEntry)}><DeleteDraftIcon fontSize="small" /></IconButton></Tooltip>
                           )}
                         </>
+                      )}
+                      {e.status === 'confirmed' && !!e.loanInstallments?.length && canEditLoanOf(e) && (
+                        <Tooltip title="Cambiar cuota de préstamo"><IconButton size="small" color="primary" onClick={() => setLoanEdit({ entryId: e.id as number, loanId: e.loanInstallments![0].loan_id })}><LoanDeductionIcon fontSize="small" /></IconButton></Tooltip>
                       )}
                       {e.status === 'confirmed' && (
                         <Tooltip title="Marcar como pagado"><IconButton size="small" color="info" onClick={() => handlePayItem(e.id as number)}><PaymentIcon fontSize="small" /></IconButton></Tooltip>
@@ -1342,38 +1368,7 @@ export default function PayrollPage() {
                       </Box>
                     )
                   )}
-                  {Number(detailEntry.loan_installments_deducted) > 0 && (
-                    detailEntry.loanInstallments && detailEntry.loanInstallments.length > 0 ? (
-                      detailEntry.loanInstallments.map((inst: Pick<LoanInstallment, 'id' | 'loan_id' | 'installment_number' | 'principal_amount' | 'interest_amount' | 'total_amount' | 'loan' | 'payment'>) => {
-                        // Una cuota en USD guarda total_amount en dólares — lo que se descontó
-                        // realmente en pesos es payment.amount_ars, a la cotización de ESTA
-                        // quincena (ver payrollController#generate).
-                        const isUsd = inst.loan?.currency === 'USD';
-                        const pesoAmount = isUsd ? Number(inst.payment?.amount_ars ?? 0) : Number(inst.total_amount);
-                        return (
-                          <Box key={inst.id}>
-                            <Box display="flex" justifyContent="space-between">
-                              <Typography variant="body2" color="error.main">
-                                Cuota de Préstamo
-                                <Typography component="span" variant="caption" color="text.secondary"> (Cuota {inst.installment_number})</Typography>
-                              </Typography>
-                              <Typography variant="body2" color="error.main">-{formatCurrency(pesoAmount)}</Typography>
-                            </Box>
-                            {isUsd && inst.payment?.exchange_rate != null && (
-                              <Typography variant="caption" color="text.secondary" display="block" textAlign="right">
-                                USD {Number(inst.total_amount).toLocaleString('en-US', { minimumFractionDigits: 2 })} · cotización {formatCurrency(inst.payment.exchange_rate)} del {new Date(inst.payment.date + 'T12:00:00').toLocaleDateString('es-AR')}
-                              </Typography>
-                            )}
-                          </Box>
-                        );
-                      })
-                    ) : (
-                      <Box display="flex" justifyContent="space-between">
-                        <Typography variant="body2" color="error.main">Cuota de Préstamo</Typography>
-                        <Typography variant="body2" color="error.main">-{formatCurrency(detailEntry.loan_installments_deducted)}</Typography>
-                      </Box>
-                    )
-                  )}
+                  <LoanReceiptLines installments={detailEntry.loanInstallments} total={Number(detailEntry.loan_installments_deducted)} />
                   {detailEntry.adjustments?.filter((a: { type: string; id: number; label: string; amount: number }) => a.type === 'deduction').map((a: { type: string; id: number; label: string; amount: number }) => (
                     <Box display="flex" justifyContent="space-between" key={a.id}>
                       <Typography variant="body2" color="error.main">
@@ -1390,7 +1385,7 @@ export default function PayrollPage() {
                       <Typography variant="body2" color="info.main">-{formatCurrency(a.amount)}</Typography>
                     </Box>
                   ))}
-                  {Number(detailEntry.advances_deducted) === 0 && Number(detailEntry.loan_installments_deducted) === 0 && (!detailEntry.adjustments || detailEntry.adjustments.filter((a: { type: string }) => a.type === 'deduction' || a.type === 'deposit').length === 0) && (
+                  {Number(detailEntry.advances_deducted) === 0 && Number(detailEntry.loan_installments_deducted) === 0 && !detailEntry.loanInstallments?.length && (!detailEntry.adjustments || detailEntry.adjustments.filter((a: { type: string }) => a.type === 'deduction' || a.type === 'deposit').length === 0) && (
                     <Typography variant="body2" color="text.secondary">Sin deducciones</Typography>
                   )}
                 </Stack>
@@ -1489,7 +1484,20 @@ export default function PayrollPage() {
         payrollEntryId={editingEntry?.id as number}
         employeeId={editingEntry?.employee?.id as number}
         employeeName={editingEntry?.employee ? `${editingEntry.employee.lastname}, ${editingEntry.employee.name}` : ''}
+        // La liquidación viva de la lista: se refresca después de cambiar la cuota.
+        entry={entries.find((x) => x.id === editingEntry?.id)}
+        canEditLoan={!!editingEntry && canEditLoanOf(editingEntry)}
+        onLoanChanged={loadData}
       />
+      {loanEdit && (
+        <LoanDeductionDialog
+          loan={summarizeEntryLoans(entries.find((x) => x.id === loanEdit.entryId)?.loanInstallments).find((l) => l.loanId === loanEdit.loanId) || null}
+          entryId={loanEdit.entryId}
+          employee={entries.find((x) => x.id === loanEdit.entryId)?.employee}
+          onClose={() => setLoanEdit(null)}
+          onSaved={loadData}
+        />
+      )}
       {period && (
         <BulkDepositsModal
           open={openBulkDeposits}
@@ -1765,12 +1773,7 @@ export default function PayrollPage() {
                       <Typography variant="caption" color="error.main">-{formatCurrency(entry.advances_deducted)}</Typography>
                     </Box>
                   )}
-                  {Number(entry.loan_installments_deducted) > 0 && (
-                    <Box display="flex" justifyContent="space-between">
-                      <Typography variant="caption" color="error.main">Cuota de Préstamo</Typography>
-                      <Typography variant="caption" color="error.main">-{formatCurrency(entry.loan_installments_deducted)}</Typography>
-                    </Box>
-                  )}
+                  <LoanReceiptLines installments={entry.loanInstallments} total={Number(entry.loan_installments_deducted)} variant="caption" />
                   {entry.adjustments?.filter((a: PayrollAdjustment) => a.type === 'deduction').map((a: PayrollAdjustment) => (
                     <Box display="flex" justifyContent="space-between" key={a.id}>
                       <Typography variant="caption" color="error.main">
@@ -1787,7 +1790,7 @@ export default function PayrollPage() {
                       <Typography variant="caption" color="info.main">-{formatCurrency(a.amount)}</Typography>
                     </Box>
                   ))}
-                  {Number(entry.advances_deducted) === 0 && Number(entry.loan_installments_deducted) === 0 && (!entry.adjustments || entry.adjustments.filter((a: PayrollAdjustment) => a.type === 'deduction' || a.type === 'deposit').length === 0) && (
+                  {Number(entry.advances_deducted) === 0 && Number(entry.loan_installments_deducted) === 0 && !entry.loanInstallments?.length && (!entry.adjustments || entry.adjustments.filter((a: PayrollAdjustment) => a.type === 'deduction' || a.type === 'deposit').length === 0) && (
                     <Typography variant="caption" color="text.secondary">Sin deducciones</Typography>
                   )}
                 </Stack>

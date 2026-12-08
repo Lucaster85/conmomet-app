@@ -43,12 +43,44 @@ Al generar la liquidación de una quincena se descuentan solas las cuotas que ve
 - Si una cuota **quedó atrasada** (su quincena pasó sin descontarse), se **suma a la próxima liquidación** que se genere. Si hubo varias atrasadas, entran todas juntas.
 - A un mensualizado, en su liquidación de 2ª quincena, se le suman todas las cuotas del mes.
 - Un préstamo **aprobado pero no entregado** no se descuenta.
-- Regenerar una liquidación no duplica el descuento.
-- Al descontar la última cuota el préstamo pasa a **Completado**.
+- Regenerar una liquidación no duplica el descuento y **respeta** los cambios que le hayas hecho a la cuota.
+- El préstamo pasa a **Completado** cuando no le quedan cuotas pendientes (incluidos los saldos postergados).
+
+## Postergar una cuota o pagar menos
+
+La cuota se descuenta sola, pero en cada liquidación se puede **cambiar cuánto se descuenta** (por ejemplo, si el empleado no llega a fin de quincena).
+
+1. En la quincena, abrí **Ajustes** del empleado. En **Cuota de Préstamo** tocá **Cambiar**. Si la liquidación ya está confirmada, usá el botón **Cambiar cuota de préstamo** de la fila.
+2. Poné el monto a descontar, o usá **Postergar cuota** ($0) o **Descontar completa**.
+3. Si es menos que la cuota, escribí el **motivo**. Antes de guardar se ve cómo queda el préstamo.
+4. Guardá. Se puede avisar al empleado con **Avisar por WhatsApp**.
+
+**Qué pasa con la diferencia:** no se pierde ni se reparte entre las próximas cuotas. Va a los **saldos postergados**, que se cobran **al final del préstamo** en cuotas del mismo valor que la regular. Dos medias cuotas son **una** cuota más, no dos.
+
+- Postergar **no genera interés** solo.
+- Para **deshacer**, volvé a entrar y tocá **Descontar completa**.
+- Si hay varias cuotas atrasadas, el monto se aplica primero a la más vieja.
+- De lo que se paga, primero se cubre el interés de la cuota y después el capital.
+- Se puede cambiar mientras la quincena esté **abierta** y la liquidación **sin pagar**.
+- Si parte de lo postergado ya se cobró en una quincena posterior, primero hay que deshacer esa.
+- En un préstamo en dólares, el monto se carga **en dólares**.
+
+En la grilla de la quincena, esas liquidaciones se marcan como **Parcial** o **Postergada**, y el recibo (también el del portal) lo explica.
+
+## Aplicar interés por postergación
+
+Si corresponde cobrar por la demora, se hace desde **Contabilidad → Préstamos**, con el botón **Aplicar interés** (en el listado o en el detalle del préstamo).
+
+- **% sobre lo postergado:** se calcula sobre los saldos postergados que faltan cobrar (incluidos intereses anteriores), **no** sobre todo el préstamo: las cuotas pactadas ya tienen su interés. Viene sugerida la tasa mensual del préstamo.
+- **Monto fijo:** un recargo acordado.
+
+El interés se cobra **al final**, junto con los saldos postergados; las cuotas pactadas no cambian. El **motivo** es obligatorio.
+
+Desde el detalle se puede **Anular** (con motivo) mientras no se haya empezado a cobrar. No se borra: queda como anulado. Mientras un préstamo tenga un interés vigente no se puede reprogramar ni cancelar.
 
 ## Liquidación por baja
 
-Si el empleado renuncia o lo despiden, el botón **Liquidar** cancela lo que queda del préstamo: la cuota que está corriendo en la quincena actual (o vencida) se cobra **completa**, y todas las siguientes se cobran **solo el capital**, sin interés. En cuotas mensuales la cuota del mes en curso cuenta como corriendo. El cálculo del **egreso** del empleado (tema **Egresos de empleados**) muestra de antemano cuánto se cobraría por cada préstamo activo con esta misma regla. Un empleado con egreso confirmado no puede recibir préstamos nuevos ni se pueden aprobar los pendientes. Con la **liquidación final**, los préstamos se cobran al **confirmarla**: si el neto no alcanza para todo, se cobran solo las cuotas que entran, el préstamo sigue activo con el resto y esa diferencia queda como **deuda pendiente** del empleado, que se resuelve registrando el pago o condonándola (tema **Egresos de empleados**). Si se condona, las cuotas que quedaban pasan a canceladas y el préstamo a completado.
+Si el empleado renuncia o lo despiden, el botón **Liquidar** cancela lo que queda del préstamo: la cuota que está corriendo en la quincena actual (o vencida) se cobra **completa**, y todas las siguientes se cobran **solo el capital**, sin interés. En cuotas mensuales la cuota del mes en curso cuenta como corriendo. Los **saldos postergados** se cobran **completos**, aunque les toque más adelante. El cálculo del **egreso** del empleado (tema **Egresos de empleados**) muestra de antemano cuánto se cobraría por cada préstamo activo con esta misma regla. Un empleado con egreso confirmado no puede recibir préstamos nuevos ni se pueden aprobar los pendientes. Con la **liquidación final**, los préstamos se cobran al **confirmarla**: si el neto no alcanza para todo, se cobran solo las cuotas que entran, el préstamo sigue activo con el resto y esa diferencia queda como **deuda pendiente** del empleado, que se resuelve registrando el pago o condonándola (tema **Egresos de empleados**). Si se condona, las cuotas que quedaban pasan a canceladas y el préstamo a completado.
 
 ## Reprogramar un préstamo
 
@@ -66,15 +98,22 @@ Cada vez que se reprograma o cancela un préstamo, queda un aviso en el tablero 
 
 ## Préstamos viejos "a discreción"
 
-Los préstamos anteriores a este formato (marcados "a discreción", en pesos o dólares) no tienen cuotas: se cobran con pagos manuales y el interés se suma con el botón **Aplicar interés**. Siguen funcionando igual. Ese botón no está disponible para préstamos de cuota fija, porque su interés ya está dentro de cada cuota.
+Los préstamos anteriores a este formato (marcados "a discreción", en pesos o dólares) no tienen cuotas: se cobran con pagos manuales y el interés se suma con el botón **Aplicar interés**, sobre todo el saldo. Siguen funcionando igual. En los préstamos de cuota fija ese botón es el del **interés por postergación** (ver arriba).
 
 ## Ver el plan de cuotas
 
-En el detalle de un préstamo de cuota fija se ve la frecuencia y la tabla con cada cuota: cuándo vence, capital, interés, total y estado (programada, descontada o liquidada por baja).
+En el detalle de un préstamo de cuota fija se ve:
+
+- un **resumen**: lo pactado, lo pagado, lo pendiente, los saldos postergados y en qué quincena termina;
+- cada cuota con cuándo vence, capital, interés, importe, **pagado**, **postergado** y estado (Pendiente, Pagada, Parcial, Postergada, Liquidada o Cancelada). El motivo se ve al pasar el mouse por el estado;
+- las cuotas de **saldo postergado**, al final;
+- los **intereses por postergación** aplicados.
+
+El empleado ve en su portal, en el préstamo activo, **Mi plan de cuotas**: cuánto le falta, cuándo termina y cada cuota (sin los motivos internos).
 
 ## El listado arranca mostrando solo los préstamos vivos
 
 Por defecto, el listado **no muestra** los rechazados, completados ni cancelados (ver tema
 **Filtros de los listados** para el switch "Ver terminados" y cómo combinarlo con el Estado).
 
-<!-- ref: api_conmomet/services/loanSettlement.js, conmomet-app/src/app/dashboard/loans/page.tsx, conmomet-app/src/utils/loanAmortization.ts, conmomet-app/src/components/PaymentReceiptDialog.tsx, conmomet-app/src/components/common/LoanChangeAlert.tsx, conmomet-app/src/app/portal/requests/page.tsx, api_conmomet/controllers/loanController.js, api_conmomet/controllers/loanChangeAlertController.js, api_conmomet/helpers/loanValidations.js, api_conmomet/services/loanAmortizationService.js, api_conmomet/services/loanInstallmentDue.js, api_conmomet/controllers/payrollController.js, api_conmomet/services/exchangeRateService.js, api_conmomet/helpers/systemSettings.js, api_conmomet/controllers/exchangeRateController.js, api_conmomet/controllers/payPeriodController.js, conmomet-app/src/app/dashboard/system-settings/page.tsx, conmomet-app/src/components/common/ListFilters.tsx -->
+<!-- ref: api_conmomet/services/loanSettlement.js, conmomet-app/src/app/dashboard/loans/page.tsx, conmomet-app/src/utils/loanAmortization.ts, conmomet-app/src/components/PaymentReceiptDialog.tsx, conmomet-app/src/components/common/LoanChangeAlert.tsx, conmomet-app/src/app/portal/requests/page.tsx, api_conmomet/controllers/loanController.js, api_conmomet/controllers/loanChangeAlertController.js, api_conmomet/helpers/loanValidations.js, api_conmomet/services/loanAmortizationService.js, api_conmomet/services/loanInstallmentDue.js, api_conmomet/controllers/payrollController.js, api_conmomet/services/exchangeRateService.js, api_conmomet/helpers/systemSettings.js, api_conmomet/controllers/exchangeRateController.js, api_conmomet/controllers/payPeriodController.js, conmomet-app/src/app/dashboard/system-settings/page.tsx, conmomet-app/src/components/common/ListFilters.tsx, conmomet-app/src/components/loans, api_conmomet/services/loanCarryover.js -->

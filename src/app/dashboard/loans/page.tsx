@@ -29,7 +29,11 @@ import CurrencyInput from '@/components/CurrencyInput';
 import SignaturePad from '@/components/SignaturePad';
 import GearSpinner from '@/components/GearSpinner';
 import PaymentReceiptDialog from '@/components/PaymentReceiptDialog';
-import { Loan, Employee, LoanPayment, LoanInterestApplication, LoanInstallment, PayPeriod, LoanService, EmployeeService, ExchangeRateService } from '@/utils/api';
+import { Loan, Employee, LoanPayment, LoanInterestApplication, PayPeriod, LoanService, EmployeeService, ExchangeRateService } from '@/utils/api';
+import LoanPlanDetail from '@/components/loans/LoanPlanDetail';
+import LoanInterestList from '@/components/loans/LoanInterestList';
+import LoanInterestDialog from '@/components/loans/LoanInterestDialog';
+import { TokenManager, userHasPermission } from '@/utils/auth';
 import { buildWhatsAppLink } from '@/utils/whatsapp';
 import { isSacPeriod, sacPeriodLabel, isFinalPeriod, finalPeriodShortLabel } from '@/utils/payPeriods';
 import { computeFrenchSchedule, periodicInterestPercent } from '@/utils/loanAmortization';
@@ -115,6 +119,8 @@ export default function LoansPage() {
   const [receiptLoan, setReceiptLoan] = useState<Loan | null>(null);
   const [interestTarget, setInterestTarget] = useState<Loan | null>(null);
   const [interestRate, setInterestRate] = useState<number | null>(null);
+  // Interés de un préstamo de cuota fija (el de arriba es el de los préstamos "a discreción").
+  const [carryoverTarget, setCarryoverTarget] = useState<Loan | null>(null);
   const [processing, setProcessing] = useState(false);
   const [settleTarget, setSettleTarget] = useState<Loan | null>(null);
   const [settleReason, setSettleReason] = useState<'resignation' | 'dismissal' | 'other'>('resignation');
@@ -462,13 +468,20 @@ export default function LoansPage() {
       ? `USD ${Number(loan.remaining_balance).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
       : formatCurrency(loan.remaining_balance);
 
-  // Cuotas del plan de un préstamo USD quedan en dólares (capital, interés y total) — el
-  // equivalente en pesos de cada una depende de la cotización de SU quincena, recién se conoce
-  // cuando se descuenta (ver "Cuotas Descontadas" más abajo, que sí la muestra).
-  const formatInstallmentAmount = (loan: Loan | null, v: number) =>
-    loan?.currency === 'USD'
-      ? `USD ${Number(v).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
-      : formatCurrency(v);
+  // Recarga el detalle abierto y el listado después de tocar los intereses de un préstamo.
+  const refreshLoan = async (loanId: number) => {
+    loadData();
+    if (detailLoan?.id !== loanId) return;
+    try {
+      setDetailLoan(await LoanService.getById(loanId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al obtener el detalle del préstamo');
+    }
+  };
+
+  const currentUser = TokenManager.getUser();
+  const canApplyInterest = userHasPermission(currentUser, 'loans_write');
+  const canCancelInterest = userHasPermission(currentUser, 'loans_update');
 
   // Reprogramar/cancelar: solo cuota fija, active/approved, y sin ninguna cuota descontada ni
   // vinculada (can_change lo calcula el backend — ver loanController.js#getAll).
@@ -653,6 +666,9 @@ export default function LoansPage() {
                   {loan.status === 'active' && loan.plan_type === 'discretionary' && (
                     <Button size="small" variant="outlined" color="secondary" startIcon={<InterestIcon />} onClick={() => handleOpenInterest(loan)}>Aplicar interés</Button>
                   )}
+                  {loan.status === 'active' && loan.plan_type === 'fixed_installments' && canApplyInterest && (
+                    <Button size="small" variant="outlined" color="secondary" startIcon={<InterestIcon />} onClick={() => setCarryoverTarget(loan)}>Aplicar interés</Button>
+                  )}
                   {loan.status === 'active' && loan.plan_type === 'fixed_installments' && (
                     <Button size="small" variant="outlined" color="warning" startIcon={<SettleIcon />} onClick={() => setSettleTarget(loan)}>Liquidar por baja</Button>
                   )}
@@ -781,6 +797,13 @@ export default function LoansPage() {
                       {loan.status === 'active' && loan.plan_type === 'discretionary' && (
                         <Tooltip title="Aplicar interés del mes">
                           <IconButton size="small" color="secondary" onClick={() => handleOpenInterest(loan)}>
+                            <InterestIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                      {loan.status === 'active' && loan.plan_type === 'fixed_installments' && canApplyInterest && (
+                        <Tooltip title="Aplicar interés por postergación">
+                          <IconButton size="small" color="secondary" onClick={() => setCarryoverTarget(loan)}>
                             <InterestIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
@@ -1147,47 +1170,21 @@ export default function LoansPage() {
                       </Typography>
                     )}
                   </Typography>
-                  {!detailLoan.installments || detailLoan.installments.length === 0 ? (
-                    <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>
-                      Todavía no se generó el plan de cuotas.
-                    </Typography>
-                  ) : (
-                    <TableContainer component={Paper} elevation={0} sx={{ border: '1px solid', borderColor: 'divider' }}>
-                      <Table size="small">
-                        <TableHead>
-                          <TableRow sx={{ bgcolor: '#F8FAFC' }}>
-                            <TableCell><strong>Cuota</strong></TableCell>
-                            <TableCell><strong>Vence</strong></TableCell>
-                            <TableCell align="right"><strong>Capital</strong></TableCell>
-                            <TableCell align="right"><strong>Interés</strong></TableCell>
-                            <TableCell align="right"><strong>Total</strong></TableCell>
-                            <TableCell align="center"><strong>Estado</strong></TableCell>
-                          </TableRow>
-                        </TableHead>
-                        <TableBody>
-                          {detailLoan.installments.map((inst: LoanInstallment) => (
-                            <TableRow key={inst.id} hover>
-                              <TableCell>{inst.installment_number}/{detailLoan.num_installments}</TableCell>
-                              <TableCell>
-                                {(inst.due_period_type === 'first_half' ? '1ª Q. ' : '2ª Q. ')}
-                                {MONTHS[inst.due_month - 1]} {inst.due_year}
-                              </TableCell>
-                              <TableCell align="right">{formatInstallmentAmount(detailLoan, inst.principal_amount)}</TableCell>
-                              <TableCell align="right" sx={{ color: 'text.secondary' }}>{formatInstallmentAmount(detailLoan, inst.interest_amount)}</TableCell>
-                              <TableCell align="right" sx={{ fontWeight: 'bold' }}>{formatInstallmentAmount(detailLoan, inst.total_amount)}</TableCell>
-                              <TableCell align="center">
-                                <Chip
-                                  size="small"
-                                  label={inst.status === 'scheduled' ? 'Pendiente' : inst.status === 'deducted' ? 'Descontada' : inst.status === 'prepaid' ? 'Liquidada' : 'Cancelada'}
-                                  color={inst.status === 'scheduled' ? 'default' : inst.status === 'deducted' ? 'success' : inst.status === 'prepaid' ? 'info' : 'default'}
-                                />
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </TableContainer>
-                  )}
+                  <LoanPlanDetail loan={detailLoan} />
+                </Box>
+              )}
+
+              {detailLoan?.plan_type === 'fixed_installments' && (
+                <Box>
+                  <Box display="flex" justifyContent="space-between" alignItems="center" gap={1} flexWrap="wrap" mb={1}>
+                    <Typography variant="subtitle2" fontWeight={700}>Intereses por postergación</Typography>
+                    {detailLoan.status === 'active' && canApplyInterest && (
+                      <Button size="small" variant="outlined" color="secondary" startIcon={<InterestIcon />} onClick={() => setCarryoverTarget(detailLoan)}>
+                        Aplicar interés
+                      </Button>
+                    )}
+                  </Box>
+                  <LoanInterestList loan={detailLoan} canCancel={canCancelInterest} onChanged={() => refreshLoan(detailLoan.id)} />
                 </Box>
               )}
 
@@ -1359,6 +1356,11 @@ export default function LoansPage() {
           </Button>
         </DialogActions>
       </AppDialog>
+
+      {/* Interés por postergación (cuota fija) */}
+      {carryoverTarget && (
+        <LoanInterestDialog loan={carryoverTarget} onClose={() => setCarryoverTarget(null)} onSaved={() => refreshLoan(carryoverTarget.id)} />
+      )}
 
       {/* Aplicar interés mensual */}
       <AppDialog open={!!interestTarget} onClose={() => setInterestTarget(null)} maxWidth="sm" fullWidth>

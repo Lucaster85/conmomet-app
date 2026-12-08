@@ -3156,7 +3156,7 @@ export interface PayrollEntry {
   advances_deducted: number;
   advances?: Pick<SalaryAdvance, 'id' | 'employee_id' | 'amount' | 'payment_method' | 'date'>[];
   loan_installments_deducted: number;
-  loanInstallments?: Pick<LoanInstallment, 'id' | 'loan_id' | 'installment_number' | 'principal_amount' | 'interest_amount' | 'total_amount' | 'loan' | 'payment'>[];
+  loanInstallments?: PayrollLoanInstallment[];
   deductions?: number;
   extra_payments_notes?: string;
   deductions_notes?: string;
@@ -4977,27 +4977,91 @@ export interface LoanInstallment {
   interest_amount: number;
   total_amount: number;
   remaining_principal_after: number;
-  status: 'scheduled' | 'deducted' | 'prepaid' | 'cancelled';
+  // `partial`/`deferred`: se descontó menos que la cuota, o nada, y la diferencia pasó a los saldos
+  // postergados (las cuotas `carryover`, al final del plan).
+  status: 'scheduled' | 'deducted' | 'prepaid' | 'cancelled' | 'partial' | 'deferred';
+  kind?: 'planned' | 'carryover';
+  paid_amount?: number | null;
+  carried_amount?: number | null;
+  adjustment_reason?: string | null;
+  adjusted_at?: string | null;
   payroll_entry_id?: number | null;
   loan_payment_id?: number | null;
   deducted_at?: string | null;
   // Solo vienen en el detalle de liquidación (PayrollEntry.loanInstallments) — moneda del
   // préstamo y, si es USD, la cotización/fecha con la que se convirtió esta cuota a pesos.
-  loan?: { id: number; currency: 'ARS' | 'USD' };
+  loan?: {
+    id: number;
+    currency: 'ARS' | 'USD';
+    amount?: number;
+    num_installments?: number | null;
+    installment_amount?: number | null;
+    deferred_balance?: number;
+  };
   payment?: { id: number; exchange_rate: number | null; amount_ars: number | null; date: string };
+}
+
+// Cuota tal como viene en una liquidación (PayrollEntry.loanInstallments).
+export type PayrollLoanInstallment = Pick<
+  LoanInstallment,
+  'id' | 'loan_id' | 'installment_number' | 'principal_amount' | 'interest_amount' | 'total_amount' | 'loan' | 'payment'
+  | 'kind' | 'status' | 'paid_amount' | 'carried_amount' | 'adjustment_reason'
+>;
+
+export interface LoanDue {
+  due_year: number;
+  due_month: number;
+  due_period_type: 'first_half' | 'second_half';
+}
+
+// Cómo queda el calendario pendiente de un préstamo después de un cambio (real o de vista previa).
+export interface LoanSchedulePreview {
+  queue: (LoanDue & { installment_number: number; total_amount: number })[];
+  deferred_balance: number;
+  last_due: LoanDue | null;
+  pending_count: number;
+}
+
+export interface LoanDeductionResult extends LoanSchedulePreview {
+  preview: boolean;
+  amount_due: number;
+  amount_paid: number;
+  carried: number;
+  entry: { id: number; loan_installments_deducted: number; net_amount: number };
+}
+
+export interface CarryoverInterestData {
+  base_type: 'deferred_balance' | 'fixed_amount';
+  rate_percent?: number;
+  amount?: number;
+  notes?: string;
+  preview?: boolean;
+}
+
+export interface CarryoverInterestResult extends LoanSchedulePreview {
+  preview: boolean;
+  base: number;
+  interest_amount: number;
 }
 
 export interface LoanInterestApplication {
   id: number;
   loan_id: number;
   applied_at: string;
-  rate_percent_used: number;
+  // null en un interés de monto fijo.
+  rate_percent_used: number | null;
   capital_before: number;
   interest_amount: number;
   capital_after: number;
   notes?: string;
   applied_by?: number;
   appliedBy?: { id: number; name: string; lastname: string };
+  // Cuota fija: `deferred_balance` / `fixed_amount`; `capital_before/after` son el saldo postergado.
+  base_type?: 'remaining_balance' | 'deferred_balance' | 'fixed_amount';
+  status?: 'active' | 'cancelled';
+  cancelled_at?: string | null;
+  cancellation_reason?: string | null;
+  cancelledBy?: { id: number; name: string; lastname: string };
 }
 
 export interface LoanPayment {
@@ -5177,6 +5241,26 @@ export class LoanService {
     });
     if (!response.ok) throw new Error('Error al aplicar interés');
     return response.json();
+  }
+
+  // Interés por postergación en un préstamo de cuota fija. Con `preview` no guarda nada.
+  static async applyCarryoverInterest(id: number, data: CarryoverInterestData): Promise<CarryoverInterestResult> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/loans/${id}/apply-interest`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message || 'Error al aplicar interés');
+    return response.json();
+  }
+
+  static async cancelInterest(loanId: number, applicationId: number, reason: string): Promise<void> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/loans/${loanId}/interest-applications/${applicationId}/cancel`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    });
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message || 'Error al anular el interés');
   }
 
   // Liquidación por baja (renuncia/despido) — no es cancelación anticipada por elección del
@@ -6529,6 +6613,27 @@ export class PayrollAdjustmentService {
       throw new Error(body?.message || 'Error al cargar los depósitos');
     }
     return response.json();
+  }
+
+  /**
+   * Cuánto se descuenta de un préstamo de cuota fija en una liquidación: la cuota completa (deshace
+   * un cambio), una parte o nada. Con `preview` devuelve cómo quedaría sin guardar.
+   */
+  static async loanDeduction(data: {
+    payroll_entry_id: number;
+    loan_id: number;
+    amount: number;
+    reason?: string;
+    preview?: boolean;
+  }): Promise<LoanDeductionResult> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/payroll-adjustments/loan-deduction`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(body?.message || 'Error al cambiar la cuota del préstamo');
+    return body.data;
   }
 }
 
