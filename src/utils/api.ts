@@ -3029,6 +3029,15 @@ export interface PayPeriod {
   usd_exchange_rate_date?: string | null;
   usd_exchange_rate_source?: 'api' | 'manual' | null;
   usd_exchange_rate_locked_at?: string | null;
+  // Solo en los períodos `final`. `to_review` = draft + confirmed + pending_generation (egresos
+  // confirmados cuya liquidación final todavía no se generó).
+  final_summary?: {
+    draft: number;
+    confirmed: number;
+    paid: number;
+    pending_generation: number;
+    to_review: number;
+  };
 }
 
 // Preview de la cotización que se va a congelar al cerrar la quincena — lo consume el diálogo de

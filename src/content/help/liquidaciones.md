@@ -4,6 +4,8 @@ Es el período de liquidación: **1º quincena** (día 1 al 15) y **2º quincena
 mes). Cada quincena pasa por tres estados: **Abierta** (se puede generar/regenerar la
 liquidación), **Cerrada** y **Pagada**. Se ubica en **Contabilidad → Quincenas y Pagos**.
 
+Para abrir una, tocá **Abrir Quincena** y elegí el mes (por nombre), el año y si es la 1º o la 2º.
+
 Además de las quincenas, en junio y diciembre aparece una liquidación aparte: el **Aguinaldo
 (SAC)** del semestre (ver "Aguinaldo (SAC)" más abajo).
 
@@ -208,11 +210,15 @@ pagó cada una, o **Pendiente** cuando todavía no se cargó en ninguna liquidac
 
 Cuando un empleado se va, sus haberes, el aguinaldo y las vacaciones proporcionales — y la indemnización, si corresponde — se pagan en una **liquidación final**. Se genera desde la pestaña **Egreso** de su ficha (ver el tema **Egresos de empleados**), no desde acá.
 
-En **Quincenas y Pagos** las liquidaciones finales de un mes aparecen juntas en una tarjeta: **Liquidaciones finales — noviembre 2026**. Al abrirla ves una fila por empleado que egresó ese mes, con lo **remunerativo**, lo **indemnizatorio**, los descuentos, el neto, el estado y un chip **Deuda pendiente** si los descuentos superaron lo que se le debe. Desde ahí se puede ver el detalle, hacer **Ajustes**, **Confirmar**, **Pagar** y **firmar el recibo**, y volver al egreso con **Ver egreso**.
+En **Quincenas y Pagos** no ocupan una tarjeta junto a las quincenas: se abren con el botón **Liquidaciones finales** del encabezado, que aparece cuando hay al menos un mes con egresos confirmados.
+
+El botón lleva un **punto rojo** cuando hay algo por revisar: liquidaciones en **borrador**, **confirmadas sin pagar** o **egresos confirmados sin liquidación generada**. Cuando está todo pagado, el punto desaparece.
+
+Al tocarlo se listan los meses, del más reciente al más antiguo, cada uno con cuántas hay en borrador, confirmadas, sin generar y pagadas (y el punto rojo en los meses con algo pendiente). Con **Ver liquidaciones** entrás al mes y ves una fila por empleado que egresó ese mes, con lo **remunerativo**, lo **indemnizatorio**, los descuentos, el neto, el estado y un chip **Deuda pendiente** si los descuentos superaron lo que se le debe. Desde ahí se puede ver el detalle, hacer **Ajustes**, **Confirmar**, **Pagar** y **firmar el recibo**, y volver al egreso con **Ver egreso**.
 
 Diferencias con una quincena:
 
-- **No se genera ni se cierra "en bloque".** No hay botón de generar ni de cerrar la tarjeta: cada liquidación se confirma y se paga por separado, dentro de los 4 días hábiles del egreso.
+- **No se genera ni se cierra "en bloque".** No hay botón de generar ni de cerrar el mes: cada liquidación se confirma y se paga por separado, dentro de los 4 días hábiles del egreso.
 - **Confirmar** cobra los préstamos del empleado. Si hay pedidos de adelanto o préstamos sin resolver, no deja confirmar.
 - **Pagar** corta el acceso del empleado al portal.
 - El neto **nunca queda por debajo de cero**: lo que no entra se anota como deuda pendiente en el egreso.
