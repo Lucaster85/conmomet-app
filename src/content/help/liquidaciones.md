@@ -129,9 +129,16 @@ neto de la quincena, pero **no cuenta para el aguinaldo (SAC)**. El caso típico
   algunos, no se muestra la fecha (no se puede saber cuál fue cuál). Esto vale también para
   quincenas ya cerradas. En el Excel de **Exportar Horas** hay una columna **Hs Feriado**, y esas
   horas ya no se cuentan dentro de "Hs Regulares".
-- **Vacaciones**: se descuentan del período correspondiente y se pagan aparte, con su propia
-  tarifa diaria.
-- **Licencia médica**: igual criterio que vacaciones — se descuenta y se paga aparte.
+- **Vacaciones**: en el recibo aparecen en su propia línea, separadas de lo trabajado.
+  - **Jornalizados:** cobran los **días corridos** de vacaciones, a 8 horas por día.
+  - **Mensualizados y quincenales:** depende de cómo liquide la empresa, de una de estas dos formas:
+    - **Según la ley:** se pagan los **días corridos** a **sueldo ÷ 25** y se descuentan del sueldo
+      los días hábiles (lunes a viernes). Ese mes cobran más que un mes normal.
+    - **Mismo sueldo:** cobran **lo mismo de siempre**; los días hábiles de vacaciones se descuentan
+      del sueldo y se pagan por igual importe en la línea "Vacaciones".
+
+    En los quincenales, el **sueldo ÷ 25** se calcula sobre el sueldo del mes (dos quincenas).
+- **Licencia médica**: se descuenta del sueldo (o de las horas) y se paga aparte, en su propia línea.
 - **Faltas injustificadas**: se descuentan. Las faltas **justificadas** solo aplican a
   jornalizados (un mensualizado o quincenal ya está cubierto por su sueldo fijo).
 - **Aguinaldo (SAC)**: no es parte de ninguna quincena, se liquida aparte (ver abajo).
