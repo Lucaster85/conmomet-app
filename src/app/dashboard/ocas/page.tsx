@@ -1,5 +1,6 @@
 'use client';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import NextLink from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   Box,
@@ -12,6 +13,7 @@ import {
   AccordionSummary,
   AccordionDetails,
   Tooltip,
+  Link as MuiLink,
   TextField,
   Stack,
   Grid,
@@ -42,7 +44,7 @@ import {
 } from '@mui/material';
 import { useFileViewer } from '@/components/common/FileViewer';
 import AppDialog from '@/components/common/AppDialog';
-import { FilterSwitch } from '@/components/common/ListFilters';
+import { FilterSelect, FilterSwitch } from '@/components/common/ListFilters';
 import {
   ExpandMoreOutlined as ExpandMoreIcon,
   AddOutlined as AddIcon,
@@ -89,7 +91,7 @@ import { formatProjectOptionLabel } from '../../../utils/projectCode';
 import FeedbackModal from '../../../components/FeedbackModal';
 import GearSpinner from '../../../components/GearSpinner';
 import CurrencyInput from '../../../components/CurrencyInput';
-import { useAuth } from '../../../utils/auth';
+import { useAuth, userHasPermission } from '../../../utils/auth';
 import ClientContactSelect from '../../../components/clients/ClientContactSelect';
 import { EnvironmentPrintNotice } from '../../../components/layout/EnvironmentBadge';
 import { useAppEnvironment } from '../../../components/EnvironmentProvider';
@@ -125,6 +127,9 @@ export default function OcasPage() {
     ? ((user as unknown as Record<string, unknown>).permissions as string[])
     : [];
   const canSetOcaPrice = permissions.includes('admin_granted') || permissions.includes('budget_prices_read');
+  // El nombre del proyecto en el resumen de las OCAs de grúa es un link al detalle del proyecto,
+  // solo si el rol puede verlo — si no, queda como texto (evita mandarlo a una pantalla sin permiso).
+  const canSeeProjects = userHasPermission(user, 'projects_read');
 
   // Tab State: 0 = Horas Hombre (man_hours), 1 = Horas Grúa (crane_hours)
   const [tabValue, setTabValue] = useState(searchParams.get('type') === 'crane_hours' ? 1 : 0);
@@ -141,6 +146,10 @@ export default function OcasPage() {
   const [filterClient, setFilterClient] = useState<number | ''>('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [showAnuladas, setShowAnuladas] = useState(false);
+  // Supervisor del listado: depende del cliente elegido (sin cliente queda deshabilitado). Distinto
+  // de filterSupervisorId, que es el filtro de horas pendientes del diálogo "Generar Remito / OCA".
+  const [filterListSupervisorId, setFilterListSupervisorId] = useState<number | ''>('');
+  const [listSupervisors, setListSupervisors] = useState<ClientSupervisor[]>([]);
 
   // Creation State
   const [openCreateDialog, setOpenCreateDialog] = useState(false);
@@ -243,13 +252,12 @@ export default function OcasPage() {
     }
   }, [manualCheckIn, manualCheckOut]);
 
-  const loadData = useCallback(async () => {
+  // Catálogos de la página (clientes, empleados, vehículos, materiales): no dependen de los
+  // filtros del listado, así que no se vuelven a pedir cada vez que cambia un filtro.
+  const loadCatalogs = useCallback(async () => {
     try {
-      setLoading(true);
-      setError('');
-      const [clis, list, emps, vehs, mats, matUnits] = await Promise.all([
+      const [clis, emps, vehs, mats, matUnits] = await Promise.all([
         ClientService.getAll({ is_active: true }),
-        OcaService.getAll({ type: typeKey, include_anuladas: showAnuladas }),
         EmployeeService.getAll('active'),
         VehicleService.getAll({ is_active: true }),
         // Los materiales solo aplican a OCAs de horas hombre — no hace falta pedirlos en la
@@ -258,17 +266,59 @@ export default function OcasPage() {
         typeKey === 'man_hours' ? MaterialUnitService.getAll(true) : Promise.resolve([]),
       ]);
       setClients(clis);
-      setOcas(list);
       setEmployees(emps);
       setVehicles(vehs);
       setMaterials(mats);
       setMaterialUnits(matUnits);
     } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al cargar los datos de la página');
+    }
+  }, [typeKey]);
+
+  useEffect(() => {
+    loadCatalogs();
+  }, [loadCatalogs]);
+
+  // Listado de OCAs: cliente y supervisor van como filtros server-side (GET /ocas ya los
+  // soporta). El contador descarta respuestas viejas si el usuario cambia filtros rápido.
+  const ocasRequestRef = useRef(0);
+  const loadData = useCallback(async () => {
+    const requestId = ++ocasRequestRef.current;
+    try {
+      setLoading(true);
+      setError('');
+      const list = await OcaService.getAll({
+        type: typeKey,
+        include_anuladas: showAnuladas,
+        client_id: filterClient || undefined,
+        supervisor_id: filterListSupervisorId || undefined,
+      });
+      if (requestId !== ocasRequestRef.current) return;
+      setOcas(list);
+    } catch (err) {
+      if (requestId !== ocasRequestRef.current) return;
       setError(err instanceof Error ? err.message : 'Error al cargar los remitos / OCAs');
     } finally {
-      setLoading(false);
+      if (requestId === ocasRequestRef.current) setLoading(false);
     }
-  }, [typeKey, showAnuladas]);
+  }, [typeKey, showAnuladas, filterClient, filterListSupervisorId]);
+
+  // Supervisores (de obra) del cliente elegido en el filtro del listado. Trae también los
+  // inactivos: una OCA vieja puede tener un supervisor que ya no está activo.
+  useEffect(() => {
+    if (!filterClient) {
+      setListSupervisors([]);
+      return;
+    }
+    let cancelled = false;
+    ClientSupervisorService.getAll(filterClient, 'obra')
+      .then((list) => { if (!cancelled) setListSupervisors(Array.isArray(list) ? list : []); })
+      .catch((err) => {
+        console.error('Error fetching supervisors for filter:', err);
+        if (!cancelled) setListSupervisors([]);
+      });
+    return () => { cancelled = true; };
+  }, [filterClient]);
 
   useEffect(() => {
     loadData();
@@ -1267,14 +1317,14 @@ export default function OcasPage() {
   };
 
   // Filter OCAs
+  // Cliente y supervisor ya vienen filtrados del backend (ver loadData).
   const filteredOcas = ocas.filter(oca => {
-    const matchesClient = filterClient === '' || oca.client_id === filterClient;
     const matchesStatus = filterStatus === 'all' || oca.status === filterStatus;
     const matchesBudget = budgetFilter === 'all'
       || (budgetFilter === 'pendiente' && oca.requires_budget && oca.status === 'aprobado' && (!oca.budget_status || oca.budget_status === 'pendiente'))
       || (budgetFilter === 'presentado' && oca.budget_status === 'presentado')
       || (budgetFilter === 'aprobado' && oca.budget_status === 'aprobado');
-    return matchesClient && matchesStatus && matchesBudget;
+    return matchesStatus && matchesBudget;
   });
 
   return (
@@ -1748,13 +1798,18 @@ export default function OcasPage() {
         <Card sx={{ mb: 4, borderRadius: 2, boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
           <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
             <Grid container spacing={2} alignItems="center">
-              <Grid size={{ xs: 12, sm: 4 }}>
+              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                 <FormControl fullWidth size="small">
                   <InputLabel>Filtrar Cliente</InputLabel>
                   <Select
                     value={filterClient}
                     label="Filtrar Cliente"
-                    onChange={(e) => setFilterClient(e.target.value ? Number(e.target.value) : '')}
+                    onChange={(e) => {
+                      // El supervisor depende del cliente: se resetea en el mismo render para no
+                      // disparar una consulta con un supervisor de otro cliente.
+                      setFilterClient(e.target.value ? Number(e.target.value) : '');
+                      setFilterListSupervisorId('');
+                    }}
                   >
                     <MenuItem value="">Todos los clientes</MenuItem>
                     {clients.map(c => (
@@ -1763,7 +1818,20 @@ export default function OcasPage() {
                   </Select>
                 </FormControl>
               </Grid>
-              <Grid size={{ xs: 12, sm: 4 }}>
+              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                <FilterSelect
+                  label="Supervisor"
+                  value={filterListSupervisorId === '' ? '' : String(filterListSupervisorId)}
+                  onChange={(v) => setFilterListSupervisorId(v ? Number(v) : '')}
+                  disabled={!filterClient}
+                  emptyLabel={filterClient ? 'Todos los supervisores' : 'Seleccioná un cliente primero'}
+                  options={listSupervisors.map((s) => ({
+                    value: String(s.id),
+                    label: `${s.lastname}, ${s.name}${s.is_active === false ? ' (inactivo)' : ''}`,
+                  }))}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                 <FormControl fullWidth size="small">
                   <InputLabel>Filtrar Estado</InputLabel>
                   <Select
@@ -1779,7 +1847,7 @@ export default function OcasPage() {
                 </FormControl>
               </Grid>
               {tabValue === 0 && (
-                <Grid size={{ xs: 12, sm: 4 }}>
+                <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                   <FormControl fullWidth size="small">
                     <InputLabel>Filtrar Presupuesto</InputLabel>
                     <Select
@@ -1795,7 +1863,7 @@ export default function OcasPage() {
                   </FormControl>
                 </Grid>
               )}
-              <Grid size={{ xs: 12, sm: 4 }} display="flex" alignItems="center" gap={2} justifyContent="flex-end">
+              <Grid size={{ xs: 12, sm: tabValue === 0 ? 12 : 6, md: tabValue === 0 ? 12 : 3 }} display="flex" alignItems="center" gap={2} justifyContent="flex-end">
                 <FilterSwitch label="Ver anuladas" checked={showAnuladas} onChange={setShowAnuladas} />
                 <Button
                   variant="outlined"
@@ -1843,9 +1911,9 @@ export default function OcasPage() {
                     '&.Mui-expanded': { m: 0, boxShadow: '0 4px 12px rgba(0,0,0,0.05)' },
                   }}
                 >
-                  <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                    <Box display="flex" flexDirection={{ xs: 'column', md: 'row' }} justifyContent="space-between" width="100%" alignItems={{ xs: 'flex-start', md: 'center' }} gap={1.5} pr={2}>
-                      <Box display="flex" flexDirection={{ xs: 'column', md: 'row' }} gap={{ xs: 1, md: 2 }} alignItems={{ xs: 'flex-start', md: 'center' }} width="100%">
+                  <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ '& .MuiAccordionSummary-content': { minWidth: 0 } }}>
+                    <Box display="flex" flexDirection={{ xs: 'column', md: 'row' }} justifyContent="space-between" width="100%" alignItems={{ xs: 'flex-start', md: 'center' }} gap={1.5} pr={2} sx={{ minWidth: 0 }}>
+                      <Box display="flex" flexDirection={{ xs: 'column', md: 'row' }} gap={{ xs: 1, md: 2 }} alignItems={{ xs: 'flex-start', md: 'center' }} width="100%" sx={{ minWidth: 0 }}>
                         <Box display="flex" gap={1.5} alignItems="center" width={{ xs: '100%', md: 'auto' }}>
                           <Typography variant="subtitle1" fontWeight="bold" sx={{ fontFamily: 'monospace', letterSpacing: '0.05em' }}>
                             {oca.number}
@@ -1912,8 +1980,8 @@ export default function OcasPage() {
                             {oca.lines?.length || 0} líns.
                           </Typography>
                         </Box>
-                        <Box display="flex" flexDirection={{ xs: 'column', md: 'row' }} gap={{ xs: 0.5, md: 2 }} alignItems={{ xs: 'flex-start', md: 'center' }}>
-                          <Typography variant="body2" color="text.secondary">
+                        <Box display="flex" flexDirection={{ xs: 'column', md: 'row' }} gap={{ xs: 0.5, md: 2 }} alignItems={{ xs: 'flex-start', md: 'center' }} sx={{ minWidth: 0, maxWidth: '100%' }}>
+                          <Typography variant="body2" color="text.secondary" noWrap sx={{ flexShrink: 0 }}>
                             📅 {new Date(oca.date).toLocaleDateString('es-AR')}
                           </Typography>
                           <Divider orientation="vertical" flexItem sx={{ display: { xs: 'none', md: 'block' } }} />
@@ -1921,11 +1989,35 @@ export default function OcasPage() {
                             🏢 {oca.client?.razonSocial}
                           </Typography>
                           <Divider orientation="vertical" flexItem sx={{ display: { xs: 'none', md: 'block' } }} />
-                          <Typography variant="body2" color="primary.main">
-                            {oca.type === 'man_hours'
-                              ? `👤 Sup: ${oca.supervisor?.lastname || '—'}, ${oca.supervisor?.name || ''}`
-                              : `📁 Proy: ${oca.project?.code || '—'} - ${oca.project?.name || ''}`}
+                          <Typography variant="body2" color="primary.main" noWrap sx={{ flexShrink: 0 }}>
+                            👤 Sup: {oca.supervisor ? `${oca.supervisor.lastname}, ${oca.supervisor.name}` : '—'}
                           </Typography>
+                          {oca.type === 'crane_hours' && (() => {
+                            // El nombre del proyecto puede ser largo: se corta con "…" para que la
+                            // fila no quede más ancha que la pantalla, y el tooltip lo muestra entero.
+                            const projectLabel = oca.project ? `${oca.project.code || '—'} - ${oca.project.name || ''}` : '—';
+                            return (
+                              <>
+                                <Divider orientation="vertical" flexItem sx={{ display: { xs: 'none', md: 'block' } }} />
+                                <Tooltip title={oca.project ? projectLabel : ''}>
+                                  <Typography variant="body2" noWrap sx={{ minWidth: 0, maxWidth: { xs: '100%', md: 320 } }}>
+                                    📁 Proy:{' '}
+                                    {oca.project && canSeeProjects ? (
+                                      <MuiLink
+                                        component={NextLink}
+                                        href={`/dashboard/projects/${oca.project.id}`}
+                                        underline="hover"
+                                        onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                                        onFocus={(e: React.FocusEvent) => e.stopPropagation()}
+                                      >
+                                        {projectLabel}
+                                      </MuiLink>
+                                    ) : projectLabel}
+                                  </Typography>
+                                </Tooltip>
+                              </>
+                            );
+                          })()}
                         </Box>
                       </Box>
                       <Typography variant="body2" fontWeight="bold" color="text.secondary" sx={{ display: { xs: 'none', md: 'block' } }}>
