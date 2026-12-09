@@ -9,6 +9,20 @@ Hay dos tipos, y cada uno agrupa la información de forma distinta:
 - **Horas Hombre**: agrupa horas de un mismo **Supervisor** del cliente.
 - **Horas Grúa / Equipos**: agrupa horas de un mismo **Proyecto**.
 
+## Buscar OCAs en el listado
+
+Arriba del listado, en las dos pestañas, se puede filtrar por **Cliente**, **Supervisor** y
+**Estado** (y, en Horas Hombre, también por estado del **Presupuesto**).
+
+- El filtro de **Supervisor** depende del cliente: mientras no haya un cliente elegido aparece
+  deshabilitado con el texto "Seleccioná un cliente primero". Al elegir un cliente, lista solo
+  los supervisores de ese cliente (los inactivos aparecen marcados como "(inactivo)", para poder
+  encontrar OCAs viejas). Si se cambia de cliente, el supervisor elegido se borra.
+- Cada OCA muestra su **supervisor** en las dos pestañas. En **Horas Grúa / Equipos** también
+  muestra el **proyecto**: si el nombre es largo se corta con "…" y, al pasar el mouse por
+  encima, se ve completo. Si tenés acceso a **Proyectos**, el nombre es un link que abre el
+  detalle del proyecto.
+
 ## El ciclo de vida de una OCA
 
 Una OCA siempre pasa por estos estados, en este orden:
