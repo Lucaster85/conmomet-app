@@ -3,6 +3,8 @@
 // "período = quincena" (ver PLAN_SAC.md §7).
 type PeriodLike = { type: string; month: number; year: number };
 
+export const MONTH_NAMES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
 export const isSacPeriod = (p?: { type?: string } | null): boolean => p?.type === 'sac';
 
 /** 1 para ene–jun, 2 para jul–dic. */
@@ -33,7 +35,7 @@ export const sacGenerateFrom = (p: { month: number; year: number }): string =>
 // bloque: cada entry se confirma y se paga por separado.
 export const isFinalPeriod = (p?: { type?: string } | null): boolean => p?.type === 'final';
 
-const FINAL_MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const FINAL_MONTHS = MONTH_NAMES.map((m) => m.toLowerCase());
 
 /** "Liquidaciones finales — noviembre 2026" */
 export const finalPeriodLabel = (p: { month: number; year: number }): string =>

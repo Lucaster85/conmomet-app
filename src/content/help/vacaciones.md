@@ -48,6 +48,8 @@ regla de la ley. En el saldo se ve la leyenda "Días asignados manualmente".
 
 - El saldo **no impide** cargar ni aprobar una licencia que lo supere: solo avisa.
 - La liquidación de las quincenas paga los días de vacaciones aprobados, no depende de este saldo.
+  Cómo se calcula el importe (según la ley o cobrando el mismo sueldo, en mensualizados y
+  quincenales) está en **Liquidaciones**.
 - Las **vacaciones no gozadas de un egreso** se calculan aparte (ver **Egresos de empleados**), con
   los días del año completo por antigüedad prorrateados por los días trabajados.
 

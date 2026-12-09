@@ -3,10 +3,11 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Box, Typography, Button, Paper, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, IconButton, DialogTitle, DialogContent,
-  DialogActions, Stack, Chip, Tooltip, Badge,
+  DialogActions, Stack, Chip, Tooltip,
   Card, CardContent, Grid, useTheme, useMediaQuery, Alert, LinearProgress,
 } from '@mui/material';
 import AppDialog from '@/components/common/AppDialog';
+import PulsingDot from '@/components/common/PulsingDot';
 import FeedbackModal from '../../../../../components/FeedbackModal';
 import GearSpinner from '../../../../../components/GearSpinner';
 import { RefreshOutlined as RefreshIcon, EditOutlined as EditIcon, CheckCircleOutlined as ConfirmIcon, CalculateOutlined as CalcIcon, ArrowBackOutlined as BackIcon, PaymentOutlined as PaymentIcon, VisibilityOutlined as ViewIcon, PrintOutlined as PrintIcon, PlaylistAddOutlined as BulkDepositIcon, DrawOutlined as SignatureIcon, DeleteOutlined as DeleteDraftIcon } from '@mui/icons-material';
@@ -1003,28 +1004,9 @@ export default function PayrollPage() {
                               setEditingEntry(e as unknown as PayrollEntry);
                               setOpenEdit(true);
                             }}>
-                              {e.has_active_loan ? (
-                                <Badge
-                                  variant="dot"
-                                  sx={{
-                                    '& .MuiBadge-dot': {
-                                      bgcolor: '#ef4444',
-                                      width: 10,
-                                      height: 10,
-                                      borderRadius: '50%',
-                                      animation: 'pulse-loan 2s ease-in-out infinite',
-                                      '@keyframes pulse-loan': {
-                                        '0%, 100%': { transform: 'scale(1)', opacity: 1 },
-                                        '50%': { transform: 'scale(1.4)', opacity: 0.7 },
-                                      },
-                                    },
-                                  }}
-                                >
-                                  <EditIcon fontSize="small" />
-                                </Badge>
-                              ) : (
+                              <PulsingDot show={!!e.has_active_loan}>
                                 <EditIcon fontSize="small" />
-                              )}
+                              </PulsingDot>
                             </IconButton>
                           </Tooltip>
                           {e.has_active_loan && (() => {

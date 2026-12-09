@@ -113,7 +113,7 @@ Con el egreso **confirmado**, la pestaña **Egreso** tiene la tarjeta **Liquidac
 
 ### Dónde aparece
 
-Las liquidaciones finales de un mes se agrupan en **Contabilidad → Quincenas y Pagos**, en una tarjeta aparte: **Liquidaciones finales — noviembre 2026**. No es una quincena: no se genera, no se cierra ni se paga "en bloque". Cada empleado que egresó ese mes tiene su propia liquidación, que se confirma y se paga por separado.
+Las liquidaciones finales se abren en **Contabilidad → Quincenas y Pagos**, con el botón **Liquidaciones finales** del encabezado, agrupadas por mes (**Liquidaciones finales — noviembre 2026**). El botón lleva un **punto rojo** mientras haya alguna en borrador, confirmada sin pagar o un egreso confirmado sin liquidación generada. No es una quincena: no se genera, no se cierra ni se paga "en bloque". Cada empleado que egresó ese mes tiene su propia liquidación, que se confirma y se paga por separado.
 
 ### Generar, corregir y regenerar
 
