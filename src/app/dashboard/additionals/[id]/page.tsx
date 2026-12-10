@@ -438,7 +438,7 @@ export default function AdditionalDetailPage() {
       <FeedbackModal open={!!error} onClose={() => setError('')} message={error} type="error" />
       <FeedbackModal open={!!success} onClose={() => setSuccess('')} message={success} type="success" />
 
-      <Button startIcon={<BackIcon />} size="small" onClick={() => router.push('/dashboard/additionals')} sx={{ mb: 1 }}>Adicionales</Button>
+      <Button startIcon={<BackIcon />} size="small" onClick={() => router.push(`/dashboard/additionals?tab=${additional.stage || 'active'}`)} sx={{ mb: 1 }}>Adicionales</Button>
 
       {/* Encabezado */}
       <Paper sx={{ p: 2, mb: 2 }}>

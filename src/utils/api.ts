@@ -1939,8 +1939,23 @@ export interface BudgetMaterialItem {
   cost_edited?: boolean;
 }
 
+// Archivo externo de un presupuesto (FLOWS.md §97).
+export interface BudgetAttachment {
+  id: number;
+  file_url: string;
+  file_name: string | null;
+  mime_type: string | null;
+  size_bytes: number | null;
+  createdAt: string;
+  uploader?: { id: number; name: string; lastname: string } | null;
+}
+
 export interface Budget {
   id: number;
+  // Solo con budget_prices_read.
+  attachments?: BudgetAttachment[];
+  // Mano de obra y materiales en un ítem cada uno al imprimir/exportar (FLOWS.md §97).
+  unify_print_items?: boolean;
   number: string;
   title: string;
   client_id: number;
@@ -2259,6 +2274,41 @@ export class BudgetService {
     }
     const data = await response.json();
     return data.data;
+  }
+
+  static async setPrintOptions(id: number, unify_print_items: boolean): Promise<void> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/budgets/${id}/print-options`, {
+      method: 'PUT',
+      body: JSON.stringify({ unify_print_items }),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Error al guardar la opción de impresión');
+    }
+  }
+
+  static async addAttachments(id: number, files: File[]): Promise<{ data: BudgetAttachment[]; warnings: string[] }> {
+    const formData = new FormData();
+    files.forEach((file) => formData.append('files', file));
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/budgets/${id}/attachments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'SKIP_MULTIPART_HEADER' },
+      body: formData,
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Error al subir el archivo');
+    }
+    return response.json();
+  }
+
+  static async removeAttachment(id: number, attachmentId: number): Promise<BudgetAttachment[]> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/budgets/${id}/attachments/${attachmentId}`, { method: 'DELETE' });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Error al borrar el archivo');
+    }
+    return (await response.json()).data;
   }
 
   // Bonificación post-presentación: separada de update porque solo se puede aplicar desde
@@ -7588,6 +7638,9 @@ export interface PushServerStatus {
 // borrador, con o sin proyecto padre. Los materiales se cargan acá pero viven en el presupuesto
 // vigente; el margen y el precio al cliente nunca se ven ni se editan desde este módulo.
 
+// Etapa de un adicional para las pestañas del listado (FLOWS.md §96): la calcula el backend.
+export type AdditionalStage = 'active' | 'to_budget' | 'sent' | 'approved' | 'cancelled';
+
 export interface AdditionalBudgetSummary {
   id: number;
   number: string;
@@ -7596,6 +7649,7 @@ export interface AdditionalBudgetSummary {
   rejection_reason?: string | null;
   rejected_at?: string | null;
   sent_at?: string | null;
+  approved_at?: string | null;
   // Control de concurrencia (ver FLOWS.md §35) — AdditionalService.updateMaterials la exige.
   revision: number;
   // Solo en budget_history
@@ -7618,6 +7672,7 @@ export interface AdditionalMaterialItem {
 }
 
 export interface Additional extends Project {
+  stage?: AdditionalStage;
   // Presupuesto vigente: el último no rechazado o, si todos están rechazados, el último rechazado.
   current_budget: AdditionalBudgetSummary | null;
   current_budget_items?: AdditionalMaterialItem[];
@@ -7710,6 +7765,24 @@ export class AdditionalService {
     if (params?.include_closed) qs.append('include_closed', 'true');
     const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/additionals${qs.toString() ? `?${qs}` : ''}`);
     return (await this.parse<Additional[]>(response, 'Error al obtener adicionales')) || [];
+  }
+
+  // Una pestaña del listado + cuántos hay en cada una (los contadores respetan los filtros).
+  static async getByTab(
+    tab: AdditionalStage,
+    params?: { client_id?: number; has_parent?: boolean; q?: string; assigned_to_me?: boolean },
+  ): Promise<{ data: Additional[]; counts: Record<AdditionalStage, number> }> {
+    const qs = new URLSearchParams({ tab });
+    if (params?.client_id) qs.append('client_id', String(params.client_id));
+    if (params?.has_parent !== undefined) qs.append('has_parent', String(params.has_parent));
+    if (params?.q) qs.append('q', params.q);
+    if (params?.assigned_to_me) qs.append('assigned_to_me', 'true');
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/additionals?${qs}`);
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Error al obtener adicionales');
+    }
+    return response.json();
   }
 
   static async get(id: number): Promise<Additional> {

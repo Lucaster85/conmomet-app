@@ -18,8 +18,9 @@ el mismo componente, así que una vez que sabés usarlo en un listado, sabés us
 Muchos listados tienen, además, un switch para mostrar lo que ya terminó su ciclo:
 
 - **"Ver terminados"** en listados operativos — Préstamos, Adelantos, Licencias, Presupuestos,
-  Pedidos de Cotización, Proyectos, Adicionales, Facturación, Herramientas, Vehículos. Trae de
-  vuelta lo cancelado, rechazado o completado (según el listado).
+  Pedidos de Cotización, Proyectos, Facturación, Herramientas, Vehículos. Trae de
+  vuelta lo cancelado, rechazado o completado (según el listado). **Adicionales** no usa el switch:
+  separa los suyos en pestañas (ver tema **Adicionales**).
 - **"Ver inactivos"** en Empleados, y **"Ver anuladas"** en OCAs y Carga de Horas — mismo switch,
   mismo lugar, pero para el vocabulario propio de cada uno.
 - **"Mostrar resueltos"** en el Legajo Virtual (de un Empleado o de un Vehículo) — para los
