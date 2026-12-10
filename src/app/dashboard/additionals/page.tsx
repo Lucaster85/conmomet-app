@@ -3,7 +3,7 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Box, Typography, Button, Paper, Card, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  DialogTitle, DialogContent, DialogActions, TextField, Stack, Chip, Grid, IconButton, Tooltip, Autocomplete, Divider,
+  DialogTitle, DialogContent, DialogActions, TextField, Stack, Chip, Grid, IconButton, Tooltip, Autocomplete, Divider, Tabs, Tab,
 } from '@mui/material';
 import AppDialog from '@/components/common/AppDialog';
 import ListFilters, { FilterSelect, FilterSwitch } from '@/components/common/ListFilters';
@@ -17,11 +17,11 @@ import ProjectCodeLabel from '../../../components/projects/ProjectCodeLabel';
 import NotifyFinishDialog from '../../../components/additionals/NotifyFinishDialog';
 import AssignAdditionalDialog, { ASSIGNMENT_COMMENT_MAX } from '../../../components/additionals/AssignAdditionalDialog';
 import {
-  Additional, AdditionalService, AdditionalParentOption, AdditionalClientOption, AdditionalPlantOption, BudgetCurrency, ProjectService,
+  Additional, AdditionalService, AdditionalStage, AdditionalParentOption, AdditionalClientOption, AdditionalPlantOption, BudgetCurrency, ProjectService,
   LookupAdditionalAssignee, LookupService,
 } from '../../../utils/api';
 import { useAuth } from '../../../utils/auth';
-import { BUDGET_STATUS_CHIP, PROJECT_STATUS_LABELS, todayLocal } from '../../../utils/additionalStatus';
+import { ADDITIONAL_TABS, BUDGET_STATUS_CHIP, PROJECT_STATUS_LABELS, toAdditionalStage, todayLocal } from '../../../utils/additionalStatus';
 import { assigneesLabel, canAssign, canNotifyFinish, isFinishNotified } from '../../../utils/additionalFinish';
 
 interface CreateForm {
@@ -52,7 +52,17 @@ function AdditionalsContent() {
   const hasWrite = permissions.includes('admin_granted') || permissions.includes('additionals_write');
   const hasUpdate = permissions.includes('admin_granted') || permissions.includes('additionals_update');
 
-  const [items, setItems] = useState<Additional[]>([]);
+  // La pestaña vive en la URL (?tab=), así se puede linkear (FLOWS.md §96).
+  const tab = toAdditionalStage(searchParams.get('tab'));
+  const tabConfig = ADDITIONAL_TABS.find((t) => t.key === tab)!;
+  const changeTab = (value: AdditionalStage) => router.replace(`/dashboard/additionals?tab=${value}`, { scroll: false });
+
+  // Se guarda de qué pestaña son las filas: las columnas cambian y no se muestran las de otra.
+  const [result, setResult] = useState<{ tab: AdditionalStage; items: Additional[] }>({ tab, items: [] });
+  const [counts, setCounts] = useState<Record<AdditionalStage, number> | null>(null);
+  const items = result.tab === tab ? result.items : [];
+  // Descarta respuestas viejas al cambiar rápido de pestaña o de filtro.
+  const requestRef = useRef(0);
   const [clients, setClients] = useState<AdditionalClientOption[]>([]);
   const [plants, setPlants] = useState<AdditionalPlantOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,13 +71,11 @@ function AdditionalsContent() {
   // Filtros — consultan al servidor (ver FLOWS.md §52).
   const [search, setSearch] = useState('');
   const [filterClientId, setFilterClientId] = useState('');
-  const [filterStatus, setFilterStatus] = useState('');
   const [filterParent, setFilterParent] = useState<'' | 'true' | 'false'>('');
-  const [includeClosed, setIncludeClosed] = useState(false);
   const [assignedToMe, setAssignedToMe] = useState(false);
-  const hasActiveFilters = !!(search || filterClientId || filterStatus || filterParent || includeClosed || assignedToMe);
+  const hasActiveFilters = !!(search || filterClientId || filterParent || assignedToMe);
   const clearFilters = () => {
-    setSearch(''); setFilterClientId(''); setFilterStatus(''); setFilterParent(''); setIncludeClosed(false); setAssignedToMe(false);
+    setSearch(''); setFilterClientId(''); setFilterParent(''); setAssignedToMe(false);
   };
 
   // Alta
@@ -86,24 +94,28 @@ function AdditionalsContent() {
   const [success, setSuccess] = useState('');
 
   const loadItems = useCallback(async () => {
+    const request = ++requestRef.current;
     try {
       setLoading(true);
       setError('');
-      const data = await AdditionalService.getAll({
+      const response = await AdditionalService.getByTab(tab, {
         q: search || undefined,
         client_id: filterClientId ? Number(filterClientId) : undefined,
-        status: filterStatus || undefined,
         has_parent: filterParent ? filterParent === 'true' : undefined,
-        include_closed: includeClosed,
         assigned_to_me: assignedToMe,
       });
-      setItems(data);
+      if (request !== requestRef.current) return;
+      setResult({ tab, items: response.data });
+      setCounts(response.counts);
     } catch (err) {
+      if (request !== requestRef.current) return;
+      // Sin esto, una falla al cambiar de pestaña dejaría el engranaje girando para siempre.
+      setResult({ tab, items: [] });
       setError(err instanceof Error ? err.message : 'Error al cargar los adicionales');
     } finally {
-      setLoading(false);
+      if (request === requestRef.current) setLoading(false);
     }
-  }, [search, filterClientId, filterStatus, filterParent, includeClosed, assignedToMe]);
+  }, [tab, search, filterClientId, filterParent, assignedToMe]);
 
   useEffect(() => {
     Promise.all([AdditionalService.getCatalogClients(), AdditionalService.getCatalogPlants()])
@@ -238,6 +250,21 @@ function AdditionalsContent() {
 
   const formatHours = (hours: number) => `${hours.toLocaleString('es-AR', { maximumFractionDigits: 1 })} hs`;
   const formatDate = (date?: string) => (date ? new Date(`${date}T00:00:00`).toLocaleDateString('es-AR') : '—');
+  // sent_at/approved_at son fecha y hora; start_date/end_date, solo fecha.
+  const formatDateTime = (value?: string | null) => (value ? new Date(value).toLocaleDateString('es-AR') : '—');
+  // La fecha que importa en cada pestaña.
+  const tabDate = (item: Additional) => {
+    if (tab === 'to_budget') return formatDate(item.end_date);
+    if (tab === 'sent') return formatDateTime(item.current_budget?.sent_at);
+    if (tab === 'approved') return formatDateTime(item.current_budget?.approved_at);
+    return formatDate(item.start_date);
+  };
+  // El estado del trabajo solo distingue algo en Activos (activo, pausado, borrador).
+  const showStatus = tab === 'active';
+  const columns = showStatus ? 9 : 8;
+  const statusChip = (item: Additional) => (
+    <Chip size="small" label={PROJECT_STATUS_LABELS[item.status]} color={item.status === 'active' ? 'success' : 'default'} />
+  );
 
   return (
     <Box>
@@ -255,6 +282,17 @@ function AdditionalsContent() {
       <FeedbackModal open={!!error} onClose={() => setError('')} message={error} type="error" />
       <FeedbackModal open={!!success} onClose={() => setSuccess('')} message={success} type="success" />
 
+      <Tabs value={tab} onChange={(_e, value: AdditionalStage) => changeTab(value)} sx={{ mb: 2 }} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile>
+        {ADDITIONAL_TABS.map((t) => (
+          <Tab
+            key={t.key}
+            value={t.key}
+            label={counts ? `${t.label} (${counts[t.key]})` : t.label}
+            sx={t.key === 'cancelled' ? { color: 'text.disabled' } : undefined}
+          />
+        ))}
+      </Tabs>
+
       <ListFilters
         search={search}
         onSearchChange={setSearch}
@@ -270,13 +308,6 @@ function AdditionalsContent() {
           options={clients.map((c) => ({ value: String(c.id), label: c.razonSocial }))}
         />
         <FilterSelect
-          label="Estado"
-          value={filterStatus}
-          onChange={setFilterStatus}
-          emptyLabel="Todos los estados"
-          options={Object.entries(PROJECT_STATUS_LABELS).map(([value, label]) => ({ value, label }))}
-        />
-        <FilterSelect
           label="Proyecto padre"
           value={filterParent}
           onChange={(v) => setFilterParent(v as '' | 'true' | 'false')}
@@ -284,17 +315,16 @@ function AdditionalsContent() {
           options={[{ value: 'true', label: 'Con padre' }, { value: 'false', label: 'Sin padre' }]}
         />
         <FilterSwitch label="Asignados a mí" checked={assignedToMe} onChange={setAssignedToMe} />
-        <FilterSwitch label="Ver terminados" checked={includeClosed} onChange={setIncludeClosed} />
       </ListFilters>
 
-      {loading && items.length === 0 ? (
+      {(loading && items.length === 0) || result.tab !== tab ? (
         <Box display="flex" justifyContent="center" py={6}><GearSpinner /></Box>
       ) : (
         <>
           {/* Mobile Cards */}
           <Box sx={{ display: { xs: 'block', md: 'none' } }}>
             {items.length === 0 ? (
-              <Typography color="text.secondary" textAlign="center" py={4}>No hay adicionales que coincidan</Typography>
+              <Typography color="text.secondary" textAlign="center" py={4}>{hasActiveFilters ? 'No hay adicionales que coincidan' : tabConfig.empty}</Typography>
             ) : (
               <Stack spacing={2}>
                 {items.map((item) => (
@@ -305,11 +335,11 @@ function AdditionalsContent() {
                       {item.client?.razonSocial}{item.plant ? ` · ${item.plant.name}` : ''}
                     </Typography>
                     <Box display="flex" gap={1} flexWrap="wrap" alignItems="center" mt={1}>
-                      <Chip size="small" label={PROJECT_STATUS_LABELS[item.status]} color={item.status === 'active' ? 'success' : 'default'} />
+                      {showStatus && statusChip(item)}
                       {budgetChip(item)}
                     </Box>
                     <Typography variant="body2" color="text.secondary" mt={1}>
-                      {formatHours(item.consumed_hours_own)} consumidas · Inicio: {formatDate(item.start_date)}
+                      {formatHours(item.consumed_hours_own)} consumidas · {tabConfig.dateLabel}: {tabDate(item)}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                       Responsables: {assigneesLabel(item) || '—'}
@@ -330,19 +360,19 @@ function AdditionalsContent() {
                     <TableCell><strong>Código</strong></TableCell>
                     <TableCell><strong>Nombre</strong></TableCell>
                     <TableCell><strong>Cliente / Planta</strong></TableCell>
-                    <TableCell><strong>Estado</strong></TableCell>
+                    {showStatus && <TableCell><strong>Estado</strong></TableCell>}
                     <TableCell><strong>Presupuesto</strong></TableCell>
                     <TableCell><strong>Responsables</strong></TableCell>
                     <TableCell align="right"><strong>Horas</strong></TableCell>
-                    <TableCell><strong>Inicio</strong></TableCell>
+                    <TableCell><strong>{tabConfig.dateLabel}</strong></TableCell>
                     <TableCell align="right"><strong>Acciones</strong></TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {items.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={9} align="center" sx={{ py: 4 }}>
-                        <Typography variant="body2" color="text.secondary">No hay adicionales que coincidan</Typography>
+                      <TableCell colSpan={columns} align="center" sx={{ py: 4 }}>
+                        <Typography variant="body2" color="text.secondary">{hasActiveFilters ? 'No hay adicionales que coincidan' : tabConfig.empty}</Typography>
                       </TableCell>
                     </TableRow>
                   ) : items.map((item) => (
@@ -353,7 +383,7 @@ function AdditionalsContent() {
                         {item.client?.razonSocial}
                         {item.plant && <Typography variant="caption" color="text.secondary" display="block">{item.plant.name}</Typography>}
                       </TableCell>
-                      <TableCell><Chip size="small" label={PROJECT_STATUS_LABELS[item.status]} color={item.status === 'active' ? 'success' : 'default'} /></TableCell>
+                      {showStatus && <TableCell>{statusChip(item)}</TableCell>}
                       <TableCell>{budgetChip(item)}</TableCell>
                       <TableCell>
                         <Typography variant="body2" color={item.budgetAssignees?.length ? 'text.primary' : 'text.secondary'}>
@@ -361,7 +391,7 @@ function AdditionalsContent() {
                         </Typography>
                       </TableCell>
                       <TableCell align="right">{formatHours(item.consumed_hours_own)}</TableCell>
-                      <TableCell>{formatDate(item.start_date)}</TableCell>
+                      <TableCell>{tabDate(item)}</TableCell>
                       <TableCell align="right">{rowActions(item)}</TableCell>
                     </TableRow>
                   ))}
@@ -377,7 +407,7 @@ function AdditionalsContent() {
         additional={finishTarget}
         onClose={() => setFinishTarget(null)}
         onFinished={(updated) => {
-          setSuccess(`Finalización de ${updated.code} notificada a gerencia`);
+          setSuccess(`Finalización de ${updated.code} notificada a gerencia. Pasó a «Para presupuestar».`);
           loadItems();
         }}
         onError={setError}
