@@ -232,6 +232,10 @@ function BudgetsPageContent() {
   const [importing, setImporting] = useState(false);
   const [printBudget, setPrintBudget] = useState<Budget | null>(null);
   const [exporting, setExporting] = useState(false);
+  // "Unificar ítems" (FLOWS.md §97). Sin budgets_update no se guarda: vale mientras la vista esté abierta.
+  const [unifyOverride, setUnifyOverride] = useState<boolean | null>(null);
+  const [savingUnify, setSavingUnify] = useState(false);
+  useEffect(() => { setUnifyOverride(null); }, [printBudget?.id]);
   // Alta rápida de Material: a diferencia de Unidad, pide un dato más (la unidad del
   // material), así que no se puede crear "al toque" — abre este mini-diálogo.
   const [materialQuickAdd, setMaterialQuickAdd] = useState<{ open: boolean; lineIdx: number; description: string; materialUnitId: string; providerId: number | null; cost: string; currency: BudgetCurrency }>(
@@ -1363,7 +1367,29 @@ function BudgetsPageContent() {
   );
 
   // Lo que muestra Ver / Imprimir y lo que se exporta a Excel (FLOWS.md §97).
-  const printDoc = printBudget ? buildBudgetDocument(printBudget) : null;
+  const unifyItems = unifyOverride ?? !!printBudget?.unify_print_items;
+  const printDoc = printBudget ? buildBudgetDocument(printBudget, { unify: unifyItems }) : null;
+
+  const handleUnifyChange = async (value: boolean) => {
+    if (!printBudget) return;
+    if (!hasUpdatePermission) { setUnifyOverride(value); return; }
+    const id = printBudget.id;
+    const apply = (unify: boolean) => {
+      setBudgets((prev) => prev.map((b) => (b.id === id ? { ...b, unify_print_items: unify } : b)));
+      setPrintBudget((prev) => (prev && prev.id === id ? { ...prev, unify_print_items: unify } : prev));
+    };
+    // Se ve en el acto; si falla, vuelve atrás.
+    apply(value);
+    setSavingUnify(true);
+    try {
+      await BudgetService.setPrintOptions(id, value);
+    } catch (err) {
+      apply(!value);
+      setError(err instanceof Error ? err.message : 'Error al guardar la opción de impresión');
+    } finally {
+      setSavingUnify(false);
+    }
+  };
 
   const handleExportBudget = async () => {
     if (!printDoc) return;
@@ -2353,6 +2379,34 @@ function BudgetsPageContent() {
               </Grid>
               {printDoc.description && <Typography variant="body2" sx={{ mb: 2 }}>{printDoc.description}</Typography>}
 
+              {printDoc.unified && printDoc.unified.length > 0 && (
+                <TableContainer sx={{ mt: 2 }}>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Concepto</TableCell>
+                        <TableCell align="right">Total</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {printDoc.unified.map((item) => (
+                        <TableRow key={item.concept} sx={{ verticalAlign: 'top' }}>
+                          <TableCell>
+                            <Typography variant="body2" fontWeight="bold">{item.concept}</Typography>
+                            {item.lines.map((text, i) => (
+                              <Typography key={i} variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{text}</Typography>
+                            ))}
+                          </TableCell>
+                          <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                            {!item.isLabor || hasPricesRead ? formatTotals(item.total) : '—'}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+
               {printDoc.labor.length > 0 && (
                 <>
                   <Typography variant="subtitle1" fontWeight="bold" sx={{ mt: 2 }}>Mano de Obra</Typography>
@@ -2477,7 +2531,16 @@ function BudgetsPageContent() {
             </Box>
           )}
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+          {hasPricesRead && printBudget && (
+            <Tooltip title={hasUpdatePermission ? 'Muestra la mano de obra y los materiales en un ítem cada uno. Se guarda en este presupuesto.' : 'Sin permiso para modificar presupuestos: vale solo para esta vez.'}>
+              <FormControlLabel
+                sx={{ mr: 'auto', ml: 0 }}
+                control={<Switch size="small" checked={unifyItems} disabled={savingUnify} onChange={(e) => handleUnifyChange(e.target.checked)} />}
+                label="Unificar ítems"
+              />
+            </Tooltip>
+          )}
           {/* Atajo a la edición: al llegar por un acceso directo (?view=) lo habitual es querer editar, y
               cerrar la vista deja al usuario en el listado completo sin saber cuál era el presupuesto.
               Solo en borrador, igual que el ícono Editar del listado. */}

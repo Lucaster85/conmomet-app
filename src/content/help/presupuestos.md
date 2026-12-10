@@ -283,6 +283,17 @@ detalle de mano de obra y notas. Los importes van como **números** (con formato
 pueden sumar o modificar en la planilla. Lo que cambies en el Excel **no** cambia el presupuesto en la
 aplicación; si vas a mandar esa versión modificada, subila en **Archivos del presupuesto**.
 
+**Unificar ítems** (interruptor abajo a la izquierda de la vista, solo con permiso de precios) muestra **toda la
+mano de obra en un solo ítem** y **todos los materiales en otro**, cada uno con su total:
+
+- En **Mano de obra** se listan debajo las descripciones de cada línea con su rubro adelante ("Soldadura: …"). Una
+  línea sin descripción muestra solo el rubro. Por eso no se repite la sección **Detalle de mano de obra**.
+- En **Materiales** va solo el total, sin la lista.
+- Los totales del pie y las bonificaciones no cambian. El total de cada ítem es antes de la bonificación.
+- Vale para **Imprimir** (guardar como PDF) y para **Exportar Excel**.
+- La elección **se guarda en el presupuesto**: la próxima vez abre igual, en cualquier estado, y se conserva al
+  duplicarlo. Si no tenés permiso para modificar presupuestos, podés usarlo pero vale solo para esa vez.
+
 El mismo botón **Enviar** está también en el propio formulario de edición del presupuesto (junto
 a Cancelar y Guardar), con la misma condición: Borrador y permiso de enviar.
 

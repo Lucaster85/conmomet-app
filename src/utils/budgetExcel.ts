@@ -118,6 +118,37 @@ export function buildBudgetWorkbook(ExcelJS: typeof ExcelJSType, doc: BudgetDocu
       row += 1;
     });
   };
+  // "Unificar ítems": Concepto en A:C y el total en D. Con dos monedas, una fila por moneda y el concepto
+  // combinado en vertical.
+  if (doc.unified && doc.unified.length > 0) {
+    row += 1;
+    const header = (col: number, text: string, horizontal: 'left' | 'right') => {
+      const cell = sheet.getCell(row, col);
+      cell.value = text;
+      cell.style = { font: { bold: true }, border: BORDER, alignment: { horizontal }, fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEDEDED' } } };
+    };
+    sheet.mergeCells(row, 1, row, 3);
+    header(1, 'Concepto', 'left');
+    header(4, 'Total', 'right');
+    row += 1;
+    doc.unified.forEach((item) => {
+      const amounts = currenciesWithAmount(item.total);
+      const last = row + amounts.length - 1;
+      sheet.mergeCells(row, 1, last, 3);
+      const cell = sheet.getCell(row, 1);
+      cell.value = { richText: [{ font: { ...FONT, bold: true }, text: item.concept }, ...(item.lines.length > 0 ? [{ font: FONT, text: `\n${item.lines.join('\n')}` }] : [])] };
+      cell.style = { border: BORDER, alignment: { vertical: 'top', wrapText: true } };
+      const height = textHeight([item.concept, ...item.lines].join('\n'), COLUMN_WIDTHS[0] + COLUMN_WIDTHS[1] + COLUMN_WIDTHS[2]);
+      amounts.forEach(([currency, value], i) => {
+        const total = sheet.getCell(row + i, 4);
+        total.value = value;
+        total.style = { border: BORDER, alignment: { vertical: 'top', horizontal: 'right' }, numFmt: MONEY_FORMAT[currency] };
+        sheet.getRow(row + i).height = Math.max(LINE_HEIGHT, Math.ceil(height / amounts.length));
+      });
+      row = last + 1;
+    });
+  }
+
   table('Mano de Obra', ['Rubro', 'Cantidad', 'Valor Unitario', 'Total'], doc.labor);
   table('Materiales', ['Descripción', 'Cantidad', 'Precio Unitario', 'Total'], doc.materials);
 

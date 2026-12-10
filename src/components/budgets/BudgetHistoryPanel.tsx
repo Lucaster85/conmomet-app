@@ -43,7 +43,7 @@ function formatLine(line: BudgetHistoryLine): string {
 // campo entero está redactado por permiso (totals_by_currency/discount_percent).
 function summarize(entry: BudgetHistoryEntry): string[] {
   // El nombre del archivo ya va en el título.
-  if (entry.field_changed === 'attachment') return [];
+  if (entry.field_changed === 'attachment' || entry.field_changed === 'unify_print_items') return [];
 
   if (entry.context === null) {
     return entry.field_changed === 'status' ? [] : ['Sin detalle visible con tu permiso actual.'];
@@ -89,6 +89,9 @@ function headline(entry: BudgetHistoryEntry): string {
   }
   if (entry.field_changed === 'attachment') {
     return entry.action === 'delete' ? `Archivo borrado: ${entry.previous_value}` : `Archivo adjuntado: ${entry.new_value}`;
+  }
+  if (entry.field_changed === 'unify_print_items') {
+    return `Unificar ítems al imprimir: ${entry.new_value === 'true' ? 'Sí' : 'No'}`;
   }
   if (entry.field_changed === 'client_budget_number') {
     return `${FIELD_LABELS.client_budget_number}: ${entry.new_value}`;

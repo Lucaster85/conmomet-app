@@ -54,6 +54,15 @@ export interface BudgetDocumentRow {
   currency: BudgetCurrency;
 }
 
+// Con "Unificar ítems": un solo renglón por concepto, con su total sin bonificación.
+export interface BudgetDocumentUnified {
+  concept: 'Mano de obra' | 'Materiales';
+  isLabor: boolean;
+  total: Record<BudgetCurrency, number>;
+  // Mano de obra: "Rubro: descripción" por línea (o solo el rubro). Materiales: vacío.
+  lines: string[];
+}
+
 export interface BudgetDocument {
   number: string;
   title: string;
@@ -64,6 +73,8 @@ export interface BudgetDocument {
   description: string;
   labor: BudgetDocumentRow[];
   materials: BudgetDocumentRow[];
+  // Si viene, reemplaza a labor, materials y laborDetail (que quedan vacíos).
+  unified: BudgetDocumentUnified[] | null;
   laborSubtotal: Record<BudgetCurrency, number>;
   materialsSubtotal: Record<BudgetCurrency, number>;
   laborDiscountPercent: number;
@@ -76,7 +87,7 @@ export interface BudgetDocument {
 
 const formatDate = (value: string) => new Date(value).toLocaleDateString('es-AR');
 
-export function buildBudgetDocument(budget: Budget): BudgetDocument {
+export function buildBudgetDocument(budget: Budget, { unify = !!budget.unify_print_items }: { unify?: boolean } = {}): BudgetDocument {
   const left: BudgetDocumentField[] = [{ label: 'Cliente', value: budget.client?.razonSocial || '' }];
   const add = (list: BudgetDocumentField[], label: string, value: string | null | undefined) => {
     if (value) list.push({ label, value });
@@ -99,14 +110,17 @@ export function buildBudgetDocument(budget: Budget): BudgetDocument {
   // El responsable de seguimiento es interno: no forma parte del documento.
 
   const labor = budget.laborLines || [];
+  const laborSubtotal = sumLaborByCurrency(budget.laborLines, budget.currency);
+  const materialsSubtotal = sumMaterialsByCurrency(budget.materialItems, budget.currency);
 
-  return {
+  const document: BudgetDocument = {
     number: budget.number,
     title: budget.title,
     statusLabel: BUDGET_STATUS_CHIP[budget.status]?.label || budget.status,
     leftFields: left,
     rightFields: right,
     description: budget.description || '',
+    unified: null,
     labor: labor.map((line) => ({
       name: line.itemType?.name || '',
       quantity: formatLaborQuantity(line),
@@ -121,12 +135,32 @@ export function buildBudgetDocument(budget: Budget): BudgetDocument {
       total: Number(item.total_price) || 0,
       currency: (item.currency || budget.currency) as BudgetCurrency,
     })),
-    laborSubtotal: sumLaborByCurrency(budget.laborLines, budget.currency),
-    materialsSubtotal: sumMaterialsByCurrency(budget.materialItems, budget.currency),
+    laborSubtotal,
+    materialsSubtotal,
     laborDiscountPercent: Number(budget.labor_discount_percent) || 0,
     materialDiscountPercent: Number(budget.material_discount_percent) || 0,
     total: budget.totals_by_currency,
     laborDetail: labor.map((line, i) => `${i + 1} - ${line.itemType?.name} - ${formatLaborQuantity(line)}${line.description ? `: ${line.description}` : ''}`),
     notes: budget.notes || '',
   };
+
+  if (!unify) return document;
+
+  const unified: BudgetDocumentUnified[] = [];
+  if (labor.length > 0) {
+    unified.push({
+      concept: 'Mano de obra',
+      isLabor: true,
+      total: laborSubtotal,
+      lines: labor.map((line) => {
+        const rubro = line.itemType?.name || 'Mano de obra';
+        const detail = line.description?.trim();
+        return detail ? `${rubro}: ${detail}` : rubro;
+      }),
+    });
+  }
+  if (document.materials.length > 0) unified.push({ concept: 'Materiales', isLabor: false, total: materialsSubtotal, lines: [] });
+
+  // Las descripciones ya van en el renglón unificado: el Detalle de mano de obra se omite.
+  return { ...document, labor: [], materials: [], laborDetail: [], unified };
 }

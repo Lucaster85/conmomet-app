@@ -1954,6 +1954,8 @@ export interface Budget {
   id: number;
   // Solo con budget_prices_read.
   attachments?: BudgetAttachment[];
+  // Mano de obra y materiales en un ítem cada uno al imprimir/exportar (FLOWS.md §97).
+  unify_print_items?: boolean;
   number: string;
   title: string;
   client_id: number;
@@ -2272,6 +2274,17 @@ export class BudgetService {
     }
     const data = await response.json();
     return data.data;
+  }
+
+  static async setPrintOptions(id: number, unify_print_items: boolean): Promise<void> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/budgets/${id}/print-options`, {
+      method: 'PUT',
+      body: JSON.stringify({ unify_print_items }),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Error al guardar la opción de impresión');
+    }
   }
 
   static async addAttachments(id: number, files: File[]): Promise<{ data: BudgetAttachment[]; warnings: string[] }> {
