@@ -27,7 +27,7 @@ import {
   AddOutlined as AddIcon, EditOutlined as EditIcon, DeleteOutlined as DeleteIcon, RefreshOutlined as RefreshIcon,
   ContentCopyOutlined as DuplicateIcon, VisibilityOutlined as ViewIcon, PlayArrowOutlined as GenerateIcon,
   UploadFileOutlined as UploadIcon, SendOutlined as SendIcon, CheckCircleOutlined as ApproveIcon,
-  CancelOutlined as RejectIcon, PrintOutlined as PrintIcon, DescriptionOutlined as DocumentIcon,
+  CancelOutlined as RejectIcon, PrintOutlined as PrintIcon, DescriptionOutlined as DocumentIcon, TableChartOutlined as ExcelIcon,
   AssignmentOutlined as ProjectIcon, DownloadOutlined as DownloadIcon, PercentOutlined as DiscountIcon,
   RequestQuoteOutlined as TitleIcon, AssignmentReturnOutlined as DeliverIcon, AttachFileOutlined as AttachIcon,
   InfoOutlined as InfoIcon, RequestPageOutlined as QuoteRequestIcon,
@@ -49,6 +49,8 @@ import { findPrice, materialCostStatus } from '../../../utils/materialPrices';
 import MaterialCostStatusLine from '../../../components/budgets/MaterialCostStatusLine';
 import { formatLaborQuantity, formatHours, hoursPerDayFor, laborLineHours, lineHoursPerDay } from '../../../utils/laborFormat';
 import { formatProjectCode } from '../../../utils/projectCode';
+import { BUDGET_TAGLINE, buildBudgetDocument, formatMoney, formatTotals } from '../../../utils/budgetDocument';
+import { exportBudgetExcel } from '../../../utils/budgetExcel';
 import { EnvironmentPrintNotice } from '../../../components/layout/EnvironmentBadge';
 import { useAppEnvironment } from '../../../components/EnvironmentProvider';
 
@@ -86,40 +88,6 @@ interface MaterialUnitOption {
   inputValue?: string;
 }
 const materialUnitFilter = createFilterOptions<MaterialUnitOption>();
-
-function formatMoney(value: number | string, currency: BudgetCurrency) {
-  const symbol = currency === 'USD' ? 'US$' : '$';
-  return `${symbol}${(Number(value) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-// Subtotales "brutos" (sin bonificación) para el desglose del Ver/Imprimir — totals_by_currency
-// ya viene neto de bonificación desde el backend (ver FLOWS.md).
-// Los DECIMAL de Sequelize llegan como string (estimated_total/total_price) — Number() es
-// obligatorio acá, sino `totals[currency] += "7.50"` concatena en vez de sumar.
-function sumLaborByCurrency(lines: BudgetLaborLine[] | undefined, defaultCurrency: BudgetCurrency): Record<BudgetCurrency, number> {
-  const totals: Record<BudgetCurrency, number> = { ARS: 0, USD: 0 };
-  for (const l of lines || []) {
-    const currency = (l.currency || defaultCurrency) as BudgetCurrency;
-    totals[currency] += Number(l.estimated_total) || 0;
-  }
-  return totals;
-}
-function sumMaterialsByCurrency(items: BudgetMaterialItem[] | undefined, defaultCurrency: BudgetCurrency): Record<BudgetCurrency, number> {
-  const totals: Record<BudgetCurrency, number> = { ARS: 0, USD: 0 };
-  for (const m of items || []) {
-    const currency = (m.currency || defaultCurrency) as BudgetCurrency;
-    totals[currency] += Number(m.total_price) || 0;
-  }
-  return totals;
-}
-
-function formatTotals(totals?: Record<BudgetCurrency, number>) {
-  if (!totals) return '—';
-  const parts: string[] = [];
-  if (totals.ARS) parts.push(formatMoney(totals.ARS, 'ARS'));
-  if (totals.USD) parts.push(formatMoney(totals.USD, 'USD'));
-  return parts.length > 0 ? parts.join(' + ') : formatMoney(0, 'ARS');
-}
 
 // Solo advertencia, nunca bloquea nada — la decisión de aprobar a precio viejo queda en el
 // usuario. Solo tiene sentido mientras el presupuesto sigue "sent" (una vez aprobado o
@@ -172,7 +140,7 @@ export default function BudgetsPage() {
 }
 
 function BudgetsPageContent() {
-  const { appName } = useAppEnvironment();
+  const { appName, label: environmentLabel } = useAppEnvironment();
   const { fileLinkProps } = useFileViewer();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -263,6 +231,7 @@ function BudgetsPageContent() {
   const [statusDialogSupervisors, setStatusDialogSupervisors] = useState<ClientSupervisor[]>([]);
   const [importing, setImporting] = useState(false);
   const [printBudget, setPrintBudget] = useState<Budget | null>(null);
+  const [exporting, setExporting] = useState(false);
   // Alta rápida de Material: a diferencia de Unidad, pide un dato más (la unidad del
   // material), así que no se puede crear "al toque" — abre este mini-diálogo.
   const [materialQuickAdd, setMaterialQuickAdd] = useState<{ open: boolean; lineIdx: number; description: string; materialUnitId: string; providerId: number | null; cost: string; currency: BudgetCurrency }>(
@@ -1393,6 +1362,21 @@ function BudgetsPageContent() {
     <FilesButton files={b.attachments} icon={<AttachIcon fontSize="small" />} label="Archivos" tooltip="Ver archivos del presupuesto" countSingle />
   );
 
+  // Lo que muestra Ver / Imprimir y lo que se exporta a Excel (FLOWS.md §97).
+  const printDoc = printBudget ? buildBudgetDocument(printBudget) : null;
+
+  const handleExportBudget = async () => {
+    if (!printDoc) return;
+    setExporting(true);
+    try {
+      await exportBudgetExcel(printDoc, { environmentLabel });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al exportar el presupuesto a Excel');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   // Mismo patrón que OCAs/Liquidación: window.print() sobre un .print-area, sin librería de PDF.
   const handlePrint = () => {
     if (!printBudget) return;
@@ -2339,49 +2323,37 @@ function BudgetsPageContent() {
       <AppDialog open={!!printBudget} onClose={() => setPrintBudget(null)} maxWidth="md" fullWidth>
         <DialogTitle>Presupuesto {printBudget?.number}</DialogTitle>
         <DialogContent>
-          {printBudget && (
+          {printBudget && printDoc && (
             <Box className="print-area" sx={{ bgcolor: 'white', color: 'black', p: 2, fontFamily: 'sans-serif' }}>
               <EnvironmentPrintNotice />
               <Box display="flex" justifyContent="space-between" alignItems="flex-start" borderBottom="2px solid black" pb={2} mb={2}>
                 <Box>
                   {/* eslint-disable-next-line @next/next/no-img-element -- documento imprimible, mismo criterio que el resto del print-area (evitar quirks de next/image al imprimir) */}
                   <img src="/brand/logo.png" alt={appName} style={{ height: 50, objectFit: 'contain' }} />
-                  <Typography variant="caption" sx={{ color: 'black', display: 'block', mt: 0.5 }}>Servicios Metalúrgicos e Industriales</Typography>
+                  <Typography variant="caption" sx={{ color: 'black', display: 'block', mt: 0.5 }}>{BUDGET_TAGLINE}</Typography>
                 </Box>
                 <Box textAlign="right">
                   <Typography variant="h6" fontWeight="bold" sx={{ color: 'black' }}>PRESUPUESTO</Typography>
-                  <Typography variant="subtitle1" fontWeight="bold" sx={{ fontFamily: 'monospace', color: 'black' }}>Nº: {printBudget.number}</Typography>
-                  <Chip label={STATUS_LABELS[printBudget.status].label} color={STATUS_LABELS[printBudget.status].color} size="small" sx={{ mt: 1 }} />
+                  <Typography variant="subtitle1" fontWeight="bold" sx={{ fontFamily: 'monospace', color: 'black' }}>Nº: {printDoc.number}</Typography>
+                  <Chip label={printDoc.statusLabel} color={STATUS_LABELS[printBudget.status].color} size="small" sx={{ mt: 1 }} />
                 </Box>
               </Box>
-              <Typography variant="h6" fontWeight="bold" sx={{ color: 'black', mb: 2 }}>{printBudget.title}</Typography>
+              <Typography variant="h6" fontWeight="bold" sx={{ color: 'black', mb: 2 }}>{printDoc.title}</Typography>
               <Grid container spacing={2} sx={{ mb: 2 }}>
                 <Grid size={{ xs: 12, sm: 6 }}>
-                  <Typography variant="body2"><strong>Cliente:</strong> {printBudget.client?.razonSocial}</Typography>
-                  {printBudget.plant && <Typography variant="body2"><strong>Planta:</strong> {printBudget.plant.name}</Typography>}
-                  {printBudget.parentProject && <Typography variant="body2"><strong>Adicional de:</strong> {printBudget.parentProject.code} - {printBudget.parentProject.name}</Typography>}
-                  {printBudget.project?.is_additional && <Typography variant="body2"><strong>Adicional:</strong> {formatProjectCode(printBudget.project)} - {printBudget.project.name}</Typography>}
-                  {printBudget.existingProject && <Typography variant="body2"><strong>Vinculado a:</strong> {printBudget.existingProject.code} - {printBudget.existingProject.name}</Typography>}
-                  {printBudget.work_order_number && <Typography variant="body2"><strong>N° OT:</strong> {printBudget.work_order_number}</Typography>}
-                  {printBudget.quoteRequest && <Typography variant="body2"><strong>Pedido de Cotización:</strong> {printBudget.quoteRequest.number}</Typography>}
-                  {printBudget.quoteRequest?.client_quote_number && <Typography variant="body2"><strong>N° Cotización Cliente:</strong> {printBudget.quoteRequest.client_quote_number}</Typography>}
-                  {printBudget.client_budget_number && <Typography variant="body2"><strong>N° Pres. Cliente:</strong> {printBudget.client_budget_number}</Typography>}
+                  {printDoc.leftFields.map((f) => <Typography key={f.label} variant="body2"><strong>{f.label}:</strong> {f.value}</Typography>)}
                 </Grid>
                 <Grid size={{ xs: 12, sm: 6 }}>
-                  <Typography variant="body2"><strong>Fecha:</strong> {new Date(printBudget.createdAt).toLocaleDateString('es-AR')}</Typography>
-                  {printBudget.status === 'approved' && printBudget.approvedBySupervisor && (
-                    <Typography variant="body2"><strong>Aprobado por:</strong> {printBudget.approvedBySupervisor.lastname}, {printBudget.approvedBySupervisor.name}{printBudget.approved_at ? ` — ${new Date(printBudget.approved_at).toLocaleDateString('es-AR')}` : ''}</Typography>
-                  )}
-                  {printBudget.project && !printBudget.existingProject && <Typography variant="body2"><strong>Proyecto generado:</strong> {printBudget.project.code}</Typography>}
-                  {/* Dato interno: no sale en la copia impresa para el cliente. */}
+                  {printDoc.rightFields.map((f) => <Typography key={f.label} variant="body2"><strong>{f.label}:</strong> {f.value}</Typography>)}
+                  {/* Dato interno: no sale en la copia impresa para el cliente ni en el Excel. */}
                   {printBudget.followupUser && (
                     <Typography variant="body2" className="no-print"><strong>Seguimiento:</strong> {printBudget.followupUser.name} {printBudget.followupUser.lastname}</Typography>
                   )}
                 </Grid>
               </Grid>
-              {printBudget.description && <Typography variant="body2" sx={{ mb: 2 }}>{printBudget.description}</Typography>}
+              {printDoc.description && <Typography variant="body2" sx={{ mb: 2 }}>{printDoc.description}</Typography>}
 
-              {(printBudget.laborLines?.length || 0) > 0 && (
+              {printDoc.labor.length > 0 && (
                 <>
                   <Typography variant="subtitle1" fontWeight="bold" sx={{ mt: 2 }}>Mano de Obra</Typography>
                   <TableContainer>
@@ -2395,12 +2367,12 @@ function BudgetsPageContent() {
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {printBudget.laborLines?.map((line, i) => (
+                        {printDoc.labor.map((line, i) => (
                           <TableRow key={i}>
-                            <TableCell>{line.itemType?.name}</TableCell>
-                            <TableCell align="right">{formatLaborQuantity(line)}</TableCell>
-                            {hasPricesRead && <TableCell align="right">{formatMoney(line.unit_price, line.currency || printBudget.currency)}</TableCell>}
-                            {hasPricesRead && <TableCell align="right">{formatMoney(line.estimated_total || 0, line.currency || printBudget.currency)}</TableCell>}
+                            <TableCell>{line.name}</TableCell>
+                            <TableCell align="right">{line.quantity}</TableCell>
+                            {hasPricesRead && <TableCell align="right">{formatMoney(line.unitPrice, line.currency)}</TableCell>}
+                            {hasPricesRead && <TableCell align="right">{formatMoney(line.total, line.currency)}</TableCell>}
                           </TableRow>
                         ))}
                       </TableBody>
@@ -2409,7 +2381,7 @@ function BudgetsPageContent() {
                 </>
               )}
 
-              {(printBudget.materialItems?.length || 0) > 0 && (
+              {printDoc.materials.length > 0 && (
                 <>
                   <Typography variant="subtitle1" fontWeight="bold" sx={{ mt: 2 }}>Materiales</Typography>
                   <TableContainer>
@@ -2423,12 +2395,12 @@ function BudgetsPageContent() {
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {printBudget.materialItems?.map((item, i) => (
+                        {printDoc.materials.map((item, i) => (
                           <TableRow key={i}>
-                            <TableCell>{item.description}</TableCell>
-                            <TableCell align="right">{item.quantity} {item.materialUnit?.label}</TableCell>
-                            <TableCell align="right">{formatMoney(item.unit_price, item.currency || printBudget.currency)}</TableCell>
-                            <TableCell align="right">{formatMoney(item.total_price || 0, item.currency || printBudget.currency)}</TableCell>
+                            <TableCell>{item.name}</TableCell>
+                            <TableCell align="right">{item.quantity}</TableCell>
+                            <TableCell align="right">{formatMoney(item.unitPrice, item.currency)}</TableCell>
+                            <TableCell align="right">{formatMoney(item.total, item.currency)}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
@@ -2443,39 +2415,37 @@ function BudgetsPageContent() {
                   <Box textAlign="right">
                     {hasPricesRead && (
                       <>
-                        <Typography variant="body2">Mano de obra: {formatTotals(sumLaborByCurrency(printBudget.laborLines, printBudget.currency))}</Typography>
-                        {(printBudget.labor_discount_percent ?? 0) > 0 && (
-                          <Typography variant="body2" color="text.secondary">Bonificación mano de obra: {printBudget.labor_discount_percent}%</Typography>
+                        <Typography variant="body2">Mano de obra: {formatTotals(printDoc.laborSubtotal)}</Typography>
+                        {printDoc.laborDiscountPercent > 0 && (
+                          <Typography variant="body2" color="text.secondary">Bonificación mano de obra: {printDoc.laborDiscountPercent}%</Typography>
                         )}
                       </>
                     )}
-                    <Typography variant="body2">Materiales: {formatTotals(sumMaterialsByCurrency(printBudget.materialItems, printBudget.currency))}</Typography>
-                    {hasPricesRead && (printBudget.material_discount_percent ?? 0) > 0 && (
-                      <Typography variant="body2" color="text.secondary">Bonificación material: {printBudget.material_discount_percent}%</Typography>
+                    <Typography variant="body2">Materiales: {formatTotals(printDoc.materialsSubtotal)}</Typography>
+                    {hasPricesRead && printDoc.materialDiscountPercent > 0 && (
+                      <Typography variant="body2" color="text.secondary">Bonificación material: {printDoc.materialDiscountPercent}%</Typography>
                     )}
-                    {hasPricesRead && <Typography variant="h6" fontWeight="bold">Total: <TotalWithTax>{formatTotals(printBudget.totals_by_currency)}</TotalWithTax></Typography>}
+                    {hasPricesRead && <Typography variant="h6" fontWeight="bold">Total: <TotalWithTax>{formatTotals(printDoc.total)}</TotalWithTax></Typography>}
                   </Box>
                 </>
               )}
 
               {/* Detalle de mano de obra: una línea por cada línea de mano de obra, en su orden, sin precios. */}
-              {(printBudget.laborLines?.length || 0) > 0 && (
+              {printDoc.laborDetail.length > 0 && (
                 <Box sx={{ mt: 2 }}>
                   <Typography variant="subtitle1" fontWeight="bold">Detalle de mano de obra</Typography>
                   <Stack spacing={0.75} sx={{ mt: 0.5 }}>
-                    {printBudget.laborLines?.map((line, i) => (
-                      <Typography key={i} variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-                        {i + 1} - {line.itemType?.name} - {formatLaborQuantity(line)}{line.description ? `: ${line.description}` : ''}
-                      </Typography>
+                    {printDoc.laborDetail.map((text, i) => (
+                      <Typography key={i} variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{text}</Typography>
                     ))}
                   </Stack>
                 </Box>
               )}
 
-              {printBudget.notes && (
+              {printDoc.notes && (
                 <Box sx={{ mt: 2 }}>
                   <Typography variant="body2" fontWeight="bold">Notas internas:</Typography>
-                  <Typography variant="body2">{printBudget.notes}</Typography>
+                  <Typography variant="body2">{printDoc.notes}</Typography>
                 </Box>
               )}
             </Box>
@@ -2529,6 +2499,11 @@ function BudgetsPageContent() {
           )}
           <Button onClick={() => setPrintBudget(null)}>Cerrar</Button>
           {/* Sin budget_prices_read la vista no incluye la mano de obra: imprimirla daría un presupuesto incompleto. */}
+          {hasPricesRead && (
+            <Button onClick={handleExportBudget} variant="outlined" disabled={exporting} startIcon={exporting ? <GearSpinner size={16} /> : <ExcelIcon />}>
+              Exportar Excel
+            </Button>
+          )}
           {hasPricesRead && <Button onClick={handlePrint} variant="contained" startIcon={<PrintIcon />}>Imprimir</Button>}
         </DialogActions>
       </AppDialog>
