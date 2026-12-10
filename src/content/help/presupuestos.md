@@ -250,6 +250,24 @@ El botón **"Descargar Excel"** baja los materiales cargados en el presupuesto, 
 columnas que la plantilla**: se puede editar y volver a importar. Funciona también antes de
 guardar el presupuesto. Sin permiso de costos, las columnas de costo y moneda salen vacías.
 
+## Archivos del presupuesto
+
+Si el documento que le mandás al cliente lo armás **por fuera de la aplicación** (en Word o Excel, por
+ejemplo), podés **guardarlo dentro del presupuesto** para que quede vinculado. El presupuesto se sigue cargando
+en la aplicación como siempre: el archivo es un agregado.
+
+- **Dónde:** en la vista del presupuesto (el ícono del ojo) o en el formulario de edición, en la sección
+  **Archivos del presupuesto**, con el botón **"Subir archivo"**. Podés elegir varios a la vez.
+- **Qué se puede subir:** PDF, Word, Excel, JPG y PNG, de hasta **20 MB** cada uno y hasta 10 por vez.
+- **Cuándo:** se puede **subir en cualquier estado**, pero solo se puede **borrar mientras está en Borrador**.
+  Una vez enviado, lo que subiste queda como registro de lo que se le mandó al cliente.
+- **Para verlo:** tocá el nombre; se abre en la aplicación y desde ahí se puede descargar. En el listado, el
+  ícono del **clip** (con la cantidad) abre los archivos sin entrar al presupuesto.
+- Cada archivo que se sube o se borra queda en el **Historial** del presupuesto. Al **duplicar** un
+  presupuesto, los archivos **no** se copian.
+- **Permisos:** como el archivo trae los precios, solo lo ve quien tiene permiso de ver precios de
+  presupuestos. Para subir o borrar hace falta además el permiso de modificar presupuestos.
+
 ## Ver, editar e imprimir
 
 El ícono del ojo abre la **vista** del presupuesto, con los botones **Editar** (solo si está en
@@ -434,4 +452,4 @@ Alguien sin permiso de precios igual puede armar el presupuesto — crear y edit
 obra (rubro y cantidad) y los materiales con su margen, duplicarlo y generar el proyecto — pero no ve
 ni define los valores de mano de obra, ni envía ni imprime.
 
-<!-- ref: conmomet-app/src/utils/api.ts, conmomet-app/src/components/common/useDiscardGuard.tsx, FLOWS.md §89, FLOWS.md §79, conmomet-app/src/components/common/BudgetAwaitingResponseAlert.tsx, conmomet-app/src/app/dashboard/additionals/[id]/page.tsx, conmomet-app/src/app/dashboard/budgets/page.tsx, conmomet-app/src/components/common/ListFilters.tsx, conmomet-app/src/utils/materialsExcel.ts, conmomet-app/src/components/common/CreatableSelect.tsx, api_conmomet/controllers/budgetController.js, api_conmomet/services/projectFactory.js, api_conmomet/controllers/quoteRequestController.js, api_conmomet/services/quoteRequestLogService.js, conmomet-app/src/components/budgets/TotalWithTax.tsx, conmomet-app/src/components/clients/ClientContactSelect.tsx, conmomet-app/src/components/quote-requests/QuoteRequestDueChip.tsx, conmomet-app/src/utils/billing.ts, api_conmomet/services/budgetMaterialService.js, api_conmomet/controllers/additionalController.js, conmomet-app/src/utils/apiErrors.ts, api_conmomet/services/auditLogService.js, api_conmomet/helpers/budgetAuditDiff.js, api_conmomet/helpers/budgetAuditDescribe.js, api_conmomet/helpers/budgetTotals.js, conmomet-app/src/components/budgets/BudgetHistoryPanel.tsx, conmomet-app/src/components/budgets/MaterialCostStatusLine.tsx, conmomet-app/src/utils/materialPrices.ts, conmomet-app/src/utils/dates.ts, FLOWS.md §35, FLOWS.md §19c, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js -->
+<!-- ref: conmomet-app/src/utils/api.ts, conmomet-app/src/components/common/useDiscardGuard.tsx, FLOWS.md §89, FLOWS.md §79, conmomet-app/src/components/common/BudgetAwaitingResponseAlert.tsx, conmomet-app/src/app/dashboard/additionals/[id]/page.tsx, conmomet-app/src/app/dashboard/budgets/page.tsx, conmomet-app/src/components/common/ListFilters.tsx, conmomet-app/src/utils/materialsExcel.ts, conmomet-app/src/components/common/CreatableSelect.tsx, api_conmomet/controllers/budgetController.js, api_conmomet/services/projectFactory.js, api_conmomet/controllers/quoteRequestController.js, api_conmomet/services/quoteRequestLogService.js, conmomet-app/src/components/budgets/TotalWithTax.tsx, conmomet-app/src/components/clients/ClientContactSelect.tsx, conmomet-app/src/components/quote-requests/QuoteRequestDueChip.tsx, conmomet-app/src/utils/billing.ts, api_conmomet/services/budgetMaterialService.js, api_conmomet/controllers/additionalController.js, conmomet-app/src/utils/apiErrors.ts, api_conmomet/services/auditLogService.js, api_conmomet/helpers/budgetAuditDiff.js, api_conmomet/helpers/budgetAuditDescribe.js, api_conmomet/helpers/budgetTotals.js, conmomet-app/src/components/budgets/BudgetHistoryPanel.tsx, conmomet-app/src/components/budgets/MaterialCostStatusLine.tsx, conmomet-app/src/utils/materialPrices.ts, conmomet-app/src/utils/dates.ts, FLOWS.md §35, FLOWS.md §19c, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js , conmomet-app/src/components/budgets/BudgetAttachmentsSection.tsx, api_conmomet/controllers/budgetAttachmentController.js -->

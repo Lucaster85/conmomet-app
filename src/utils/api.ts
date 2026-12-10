@@ -1939,8 +1939,21 @@ export interface BudgetMaterialItem {
   cost_edited?: boolean;
 }
 
+// Archivo externo de un presupuesto (FLOWS.md §97).
+export interface BudgetAttachment {
+  id: number;
+  file_url: string;
+  file_name: string | null;
+  mime_type: string | null;
+  size_bytes: number | null;
+  createdAt: string;
+  uploader?: { id: number; name: string; lastname: string } | null;
+}
+
 export interface Budget {
   id: number;
+  // Solo con budget_prices_read.
+  attachments?: BudgetAttachment[];
   number: string;
   title: string;
   client_id: number;
@@ -2259,6 +2272,30 @@ export class BudgetService {
     }
     const data = await response.json();
     return data.data;
+  }
+
+  static async addAttachments(id: number, files: File[]): Promise<{ data: BudgetAttachment[]; warnings: string[] }> {
+    const formData = new FormData();
+    files.forEach((file) => formData.append('files', file));
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/budgets/${id}/attachments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'SKIP_MULTIPART_HEADER' },
+      body: formData,
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Error al subir el archivo');
+    }
+    return response.json();
+  }
+
+  static async removeAttachment(id: number, attachmentId: number): Promise<BudgetAttachment[]> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/budgets/${id}/attachments/${attachmentId}`, { method: 'DELETE' });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Error al borrar el archivo');
+    }
+    return (await response.json()).data;
   }
 
   // Bonificación post-presentación: separada de update porque solo se puede aplicar desde

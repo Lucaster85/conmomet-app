@@ -19,6 +19,8 @@ import DeliverToManagementDialog from '../../../components/common/DeliverToManag
 import QuoteRequestDueChip from '../../../components/quote-requests/QuoteRequestDueChip';
 import TotalWithTax from '../../../components/budgets/TotalWithTax';
 import BudgetHistoryPanel from '../../../components/budgets/BudgetHistoryPanel';
+import BudgetAttachmentsSection from '../../../components/budgets/BudgetAttachmentsSection';
+import FilesButton from '../../../components/common/FilesButton';
 import ClientContactSelect from '../../../components/clients/ClientContactSelect';
 import { BILLING_STATUS_LABELS } from '../../../utils/billing';
 import {
@@ -31,7 +33,7 @@ import {
   InfoOutlined as InfoIcon, RequestPageOutlined as QuoteRequestIcon,
 } from '@mui/icons-material';
 import {
-  Budget, BudgetService, BudgetLaborLine, BudgetMaterialItem, CreateBudgetData,
+  Budget, BudgetAttachment, BudgetService, BudgetLaborLine, BudgetMaterialItem, CreateBudgetData,
   BudgetItemType, BudgetItemTypeService, MaterialUnit, MaterialUnitService,
   Material, MaterialService, MaterialProvider, MaterialProviderService, Client, ClientService, Plant, PlantService,
   Project, ProjectService, HourBucket, BudgetCurrency,
@@ -1380,6 +1382,17 @@ function BudgetsPageContent() {
     return <Typography variant="body2" color="text.secondary">—</Typography>;
   };
 
+  // Archivos externos (FLOWS.md §97): se guardan en el acto, así que solo se refresca la fila y la vista.
+  // No se toca editingBudget: el formulario abierto no tiene que recargarse.
+  const handleAttachmentsChange = (budgetId: number, attachments: BudgetAttachment[]) => {
+    setBudgets((prev) => prev.map((b) => (b.id === budgetId ? { ...b, attachments } : b)));
+    setPrintBudget((prev) => (prev && prev.id === budgetId ? { ...prev, attachments } : prev));
+  };
+  const canManageAttachments = hasUpdatePermission && hasPricesRead;
+  const attachmentsButton = (b: Budget) => (
+    <FilesButton files={b.attachments} icon={<AttachIcon fontSize="small" />} label="Archivos" tooltip="Ver archivos del presupuesto" countSingle />
+  );
+
   // Mismo patrón que OCAs/Liquidación: window.print() sobre un .print-area, sin librería de PDF.
   const handlePrint = () => {
     if (!printBudget) return;
@@ -1531,6 +1544,7 @@ function BudgetsPageContent() {
                     )}
                     <Divider />
                     <Box display="flex" flexWrap="wrap" gap={0.5}>
+                      {attachmentsButton(b)}
                       <Tooltip title={hasPricesRead ? 'Ver / Imprimir' : 'Ver'}><IconButton size="small" color="secondary" onClick={() => setPrintBudget(b)}><ViewIcon fontSize="small" /></IconButton></Tooltip>
                       {b.quoteRequest && (
                         <Tooltip title={`Ver pedido de cotización ${b.quoteRequest.number}`}><IconButton size="small" color="secondary" onClick={() => router.push(`/dashboard/quote-requests?view=${b.quoteRequest!.id}`)}><QuoteRequestIcon fontSize="small" /></IconButton></Tooltip>
@@ -1660,6 +1674,7 @@ function BudgetsPageContent() {
                         ) : '—'}
                       </TableCell>
                       <TableCell align="center">
+                        {attachmentsButton(b)}
                         <Tooltip title={hasPricesRead ? 'Ver / Imprimir' : 'Ver'}><IconButton size="small" color="secondary" onClick={() => setPrintBudget(b)}><ViewIcon fontSize="small" /></IconButton></Tooltip>
                         {b.quoteRequest && (
                           <Tooltip title={`Ver pedido de cotización ${b.quoteRequest.number}`}><IconButton size="small" color="secondary" onClick={() => router.push(`/dashboard/quote-requests?view=${b.quoteRequest!.id}`)}><QuoteRequestIcon fontSize="small" /></IconButton></Tooltip>
@@ -2030,6 +2045,18 @@ function BudgetsPageContent() {
 
             <TextField label="Notas internas" fullWidth multiline rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
             </Box>
+
+            {editingBudget && hasPricesRead && (
+              <BudgetAttachmentsSection
+                key={editingBudget.id}
+                budgetId={editingBudget.id}
+                isDraft={editingBudget.status === 'draft'}
+                attachments={budgets.find((b) => b.id === editingBudget.id)?.attachments ?? editingBudget.attachments}
+                canManage={canManageAttachments}
+                onChange={(list) => handleAttachmentsChange(editingBudget.id, list)}
+                onError={setError}
+              />
+            )}
 
             {editingBudget && (
               <>
@@ -2460,6 +2487,19 @@ function BudgetsPageContent() {
               hace falta la clase explícita, no alcanza con la ubicación. Visible aunque no se
               tenga permiso de edición — es justo el caso de quien solo puede Ver (ver
               FLOWS.md §35). */}
+          {printBudget && hasPricesRead && (
+            <Box className="no-print" sx={{ mt: 3 }}>
+              <BudgetAttachmentsSection
+                key={printBudget.id}
+                budgetId={printBudget.id}
+                isDraft={printBudget.status === 'draft'}
+                attachments={printBudget.attachments}
+                canManage={canManageAttachments}
+                onChange={(list) => handleAttachmentsChange(printBudget.id, list)}
+                onError={setError}
+              />
+            </Box>
+          )}
           {printBudget && (
             <Box className="no-print" sx={{ mt: 3 }}>
               <Typography variant="subtitle2" fontWeight={700}>Historial</Typography>
