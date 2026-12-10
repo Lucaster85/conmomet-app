@@ -64,7 +64,7 @@ export default function AdditionalAssignedAlert() {
   const ready = hasAccess && !loading;
   useRegisterAlertSummary(
     ready
-      ? { type: 'additional_assigned', label: ALERT_SHORT_LABEL.additional_assigned, total: assigned.length, href: '/dashboard/additionals', color: 'info' }
+      ? { type: 'additional_assigned', label: ALERT_SHORT_LABEL.additional_assigned, total: assigned.length, href: '/dashboard/additionals?tab=active', color: 'info' }
       : null
   );
 
@@ -78,7 +78,7 @@ export default function AdditionalAssignedAlert() {
       color="info"
       items={items}
       footer={
-        <Button variant="contained" size="small" onClick={() => router.push('/dashboard/additionals')}>
+        <Button variant="contained" size="small" onClick={() => router.push('/dashboard/additionals?tab=active')}>
           Ver adicionales
         </Button>
       }

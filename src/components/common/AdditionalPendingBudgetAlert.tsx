@@ -63,7 +63,7 @@ export default function AdditionalPendingBudgetAlert() {
   const ready = hasAccess && !loading;
   useRegisterAlertSummary(
     ready
-      ? { type: 'additional_pending_budget', label: ALERT_SHORT_LABEL.additional_pending_budget, total: pending.length, href: '/dashboard/additionals', color: 'info' }
+      ? { type: 'additional_pending_budget', label: ALERT_SHORT_LABEL.additional_pending_budget, total: pending.length, href: '/dashboard/additionals?tab=to_budget', color: 'info' }
       : null
   );
 
@@ -77,7 +77,7 @@ export default function AdditionalPendingBudgetAlert() {
       color="info"
       items={items}
       footer={
-        <Button variant="contained" size="small" onClick={() => router.push('/dashboard/additionals')}>
+        <Button variant="contained" size="small" onClick={() => router.push('/dashboard/additionals?tab=to_budget')}>
           Ver adicionales
         </Button>
       }

@@ -5,6 +5,26 @@ aprobado: no hay tiempo de armar y aprobar un presupuesto antes de empezar. Se e
 cargar horas ya, y el presupuesto se presenta después. Es un **proyecto propio**, que puede tener o no
 un **proyecto padre**. Se gestiona desde **Gestión de Clientes → Adicionales**.
 
+## Las pestañas del listado
+
+El listado está separado según el punto en que está cada adicional. Cada pestaña muestra cuántos hay:
+
+- **Activos**: el trabajo todavía está en curso. Se quedan acá **hasta que se completan**, aunque su
+  presupuesto ya se haya enviado o aprobado (lo ves en la columna **Presupuesto**).
+- **Para presupuestar**: el trabajo está **terminado** y falta enviar el presupuesto. También vuelven acá
+  los terminados cuyo presupuesto fue **rechazado**.
+- **Enviados**: terminados, con el presupuesto enviado y **esperando la respuesta del cliente**.
+- **Aprobados**: terminados y con el presupuesto aprobado. Esté o no facturado: eso se ve en **Facturación**.
+- **Cancelados**: los que se dieron de baja.
+
+Un adicional **pasa solo** de una pestaña a otra: no hay que marcar nada. Cambia cuando se completa (con
+**"Notificar finalización"** o desde **Datos generales**) y cuando su presupuesto se envía, se aprueba o se
+rechaza.
+
+La búsqueda y los filtros de **Cliente**, **Proyecto padre** y **Asignados a mí** valen para todas las
+pestañas, y los números de cada una se ajustan a lo filtrado. La columna de fecha cambia según la pestaña:
+inicio, fin, envío o aprobación.
+
 ## Crear un adicional
 
 Con el botón **"Nuevo adicional"** del listado:
@@ -90,8 +110,8 @@ tarjeta) y en el encabezado de la ficha.
   asignar uno completado, primero hay que reabrirlo cambiando su estado en **Datos generales**.
 
 Los responsables actuales se ven en la columna **Responsables** del listado (en el celular, una línea en
-cada tarjeta) y en el encabezado de la ficha. El listado tiene el filtro **"Asignados a mí"**, que muestra
-solo los adicionales en curso de los que sos responsable.
+cada tarjeta) y en el encabezado de la ficha. El listado tiene el filtro **"Asignados a mí"**, que deja en
+cada pestaña solo los adicionales de los que sos responsable.
 
 ## Historial de asignaciones
 
@@ -155,7 +175,8 @@ tema **Presupuestos**).
 
 ## Si el cliente rechaza el presupuesto
 
-- El adicional **sigue activo**: el trabajo y las horas continúan.
+- Si el trabajo sigue en curso, el adicional **sigue activo** y las horas continúan. Si ya estaba
+  terminado, vuelve a la pestaña **Para presupuestar**.
 - En su ficha aparece un aviso con el **número del presupuesto y el motivo** del rechazo.
 - Con el botón **"Nuevo presupuesto"** se crea un **borrador nuevo vinculado al mismo adicional**, que
   parte del rechazado (con sus materiales y mano de obra). Los materiales vuelven a ser editables.
@@ -173,11 +194,6 @@ Solo se puede si **no tiene horas cargadas** (de empleados ni **horas manuales**
 **sigue en borrador** (no fue enviado). En ese caso se eliminan el adicional y su presupuesto. Si ya tiene
 horas o el presupuesto salió de borrador,
 la forma de darlo de baja es cambiar su **estado** a "Cancelado".
-
-## El listado arranca mostrando solo los adicionales vivos
-
-Por defecto, el listado **no muestra** los adicionales **Completados** ni **Cancelados** (ver
-tema **Filtros de los listados**).
 
 ## Permisos
 
