@@ -6910,8 +6910,9 @@ export interface OcaLine {
   project?: { id: number; name: string; code: string; plant?: { id: number; name: string } };
 }
 
-// Material cargado a una OCA de horas hombre — sin precio, es un registro tipo remito
-// (material + cantidad) que se imprime como sección aparte al final de "Imprimir Remito".
+// Material cargado a una OCA de horas hombre — sin precio por ítem, es un registro tipo remito
+// (material + cantidad) que se imprime como sección aparte al final de "Imprimir Remito". El
+// precio de los materiales es uno general y vive en la OCA (materials_cost + margen).
 export interface OcaMaterialItem {
   id: number;
   oca_id: number;
@@ -6954,6 +6955,13 @@ export interface Oca {
   rejection_reason?: string;
   notes?: string;
   hourly_rate?: number | null;
+  // Precio general de los materiales (FLOWS.md §99). Solo llegan con budget_prices_read; materials_margin y
+  // materials_total vienen calculados por el servidor (solo en el listado y al guardar el precio).
+  materials_cost?: number | string | null;
+  materials_margin_type?: 'percent' | 'amount' | null;
+  materials_margin_value?: number | string | null;
+  materials_margin?: number;
+  materials_total?: number;
   requires_budget: boolean;
   budget_status?: 'pendiente' | 'presentado' | 'aprobado' | null;
   // La factura vigente que cobra esta OCA (FLOWS.md §74): mientras exista, la OCA no se modifica ni se vuelve a facturar.
@@ -7417,6 +7425,20 @@ export class OcaService {
     if (!response.ok) {
       const error = await response.json();
       throw new Error(error.error || 'Error al guardar el valor de referencia');
+    }
+    const data = await response.json();
+    return data.data || data;
+  }
+
+  // Precio general de los materiales de la OCA, con margen en porcentaje o en monto (FLOWS.md §99).
+  static async setMaterialsPrice(id: number, payload: { materials_cost: number; margin_type: 'percent' | 'amount'; margin_value: number }): Promise<Oca> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/ocas/${id}/materials-price`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Error al guardar el precio de los materiales');
     }
     const data = await response.json();
     return data.data || data;

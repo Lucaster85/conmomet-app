@@ -78,6 +78,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     keywords: [
       'oca', 'remito', 'remitos', 'presentar', 'aprobar', 'rechazar', 'anular',
       'corregir', 'horas hombre', 'horas grua', 'horas grúa', 'supervisor',
+      'precio de materiales', 'margen materiales', 'materiales de la oca', 'presupuesto de oca',
     ],
     file: 'crear-oca.md',
   },

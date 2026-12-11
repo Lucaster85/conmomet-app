@@ -41,6 +41,8 @@ import {
   useMediaQuery,
   FormControlLabel,
   Autocomplete,
+  ToggleButton,
+  ToggleButtonGroup,
 } from '@mui/material';
 import { useFileViewer } from '@/components/common/FileViewer';
 import AppDialog from '@/components/common/AppDialog';
@@ -192,6 +194,10 @@ export default function OcasPage() {
   // Valor de referencia de la hora (presupuesto de horas hombre) — dialog state
   type VehicleRateRow = { vehicle_id: number; label: string; hourly_rate: string };
   const [rateDialog, setRateDialog] = useState<{ open: boolean; oca: Oca | null; hourly_rate: string; vehicleRates: VehicleRateRow[] }>({ open: false, oca: null, hourly_rate: '', vehicleRates: [] });
+  // Precio general de los materiales de la OCA, con margen en % o en monto (FLOWS.md §99) — dialog state
+  type MaterialsPriceDialog = { open: boolean; oca: Oca | null; cost: string; marginType: 'percent' | 'amount'; marginValue: string };
+  const closedMaterialsDialog: MaterialsPriceDialog = { open: false, oca: null, cost: '', marginType: 'percent', marginValue: '0' };
+  const [materialsDialog, setMaterialsDialog] = useState<MaterialsPriceDialog>(closedMaterialsDialog);
   const [rateHistoryDialog, setRateHistoryDialog] = useState<{ open: boolean; entries: OcaClientRateHistoryEntry[] }>({ open: false, entries: [] });
 
   // Aprobación del presupuesto por administración del cliente
@@ -950,10 +956,13 @@ export default function OcasPage() {
     XLSX.writeFile(wb, `${oca.number}.xlsx`);
   };
 
-  // Agrupa las líneas de una OCA de horas hombre por día — a diferencia del remito (una fila por
-  // OcaLine, es decir por empleado+día), el "presupuesto" que arma el cliente junta las horas de
-  // TODOS los empleados que trabajaron ese día en una sola fila.
+  // Agrupa las líneas de una OCA de horas hombre por día Y por horario — a diferencia del remito
+  // (una fila por OcaLine, es decir por empleado+día), el "presupuesto" que arma el cliente junta
+  // en una sola fila a los empleados que trabajaron el mismo día con la MISMA entrada y salida.
+  // Si en un mismo día hay horarios distintos (ej: 3 de 7:30 a 17:00 y 1 de 9:30 a 17:00) salen
+  // filas separadas, cada una con su entrada y salida exactas.
   type BudgetDayRow = {
+    key: string;
     date: string;
     checkIn: string;
     checkOut: string;
@@ -966,37 +975,39 @@ export default function OcasPage() {
 
   const buildBudgetDayRows = (oca: Oca): { rows: BudgetDayRow[]; simplesTotal: number; ot50Total: number; ot100Total: number } => {
     const lines = sortManHourLines(oca.lines);
-    const byDate = new Map<string, OcaLine[]>();
+    const hhmm = (time?: string | null) => (time ? time.substring(0, 5) : '');
+    const byShift = new Map<string, OcaLine[]>();
     lines.forEach((line) => {
-      const existing = byDate.get(line.date) || [];
+      const key = `${line.date}|${hhmm(line.check_in)}|${hhmm(line.check_out)}`;
+      const existing = byShift.get(key) || [];
       existing.push(line);
-      byDate.set(line.date, existing);
+      byShift.set(key, existing);
     });
 
-    const rows: BudgetDayRow[] = Array.from(byDate.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, dayLines]) => {
-        const checkIns = dayLines.map(l => l.check_in).filter(Boolean) as string[];
-        const checkOuts = dayLines.map(l => l.check_out).filter(Boolean) as string[];
+    const rows: BudgetDayRow[] = Array.from(byShift.entries())
+      .map(([key, shiftLines]) => {
+        const first = shiftLines[0];
         const tasks = Array.from(new Set(
-          dayLines
+          shiftLines
             .map(l => (modifiedLines[l.id] !== undefined ? modifiedLines[l.id] : l.task) || '')
             .filter(t => t.trim() !== '')
         ));
-        const simples = dayLines.reduce((acc, l) => acc + (Number(l.regular_hours || 0) - Number(l.overtime_50_hours || 0) - Number(l.overtime_100_hours || 0)), 0);
-        const ot50 = dayLines.reduce((acc, l) => acc + Number(l.overtime_50_hours || 0), 0);
-        const ot100 = dayLines.reduce((acc, l) => acc + Number(l.overtime_100_hours || 0), 0);
+        const simples = shiftLines.reduce((acc, l) => acc + (Number(l.regular_hours || 0) - Number(l.overtime_50_hours || 0) - Number(l.overtime_100_hours || 0)), 0);
+        const ot50 = shiftLines.reduce((acc, l) => acc + Number(l.overtime_50_hours || 0), 0);
+        const ot100 = shiftLines.reduce((acc, l) => acc + Number(l.overtime_100_hours || 0), 0);
         return {
-          date,
-          checkIn: checkIns.length ? checkIns.sort()[0].substring(0, 5) : '',
-          checkOut: checkOuts.length ? checkOuts.sort()[checkOuts.length - 1].substring(0, 5) : '',
+          key,
+          date: first.date,
+          checkIn: hhmm(first.check_in),
+          checkOut: hhmm(first.check_out),
           task: tasks.join('; '),
           simples,
           ot50,
           ot100,
-          people: new Set(dayLines.map(l => l.employee_id)).size,
+          people: new Set(shiftLines.map(l => l.employee_id)).size,
         };
-      });
+      })
+      .sort((a, b) => a.date.localeCompare(b.date) || a.checkIn.localeCompare(b.checkIn) || a.checkOut.localeCompare(b.checkOut));
 
     return {
       rows,
@@ -1006,11 +1017,19 @@ export default function OcasPage() {
     };
   };
 
-  const budgetCost = (oca: Oca) => {
+  // Materiales de la OCA (solo horas hombre): el presupuesto los lista y suma su total con el
+  // margen ya aplicado (calculado por el servidor, FLOWS.md §99). No se muestran costo ni margen.
+  const hasMaterials = (oca: Oca) => oca.type === 'man_hours' && (oca.materialItems?.length ?? 0) > 0;
+  const isMaterialsPriced = (oca: Oca) => Number(oca.materials_cost || 0) > 0;
+  const materialsTotal = (oca: Oca) => (hasMaterials(oca) && isMaterialsPriced(oca) ? Number(oca.materials_total || 0) : 0);
+
+  const laborCost = (oca: Oca) => {
     const rate = Number(oca.hourly_rate || 0);
     const { simplesTotal, ot50Total, ot100Total } = buildBudgetDayRows(oca);
     return simplesTotal * rate + ot50Total * rate * 1.5 + ot100Total * rate * 2;
   };
+
+  const budgetCost = (oca: Oca) => laborCost(oca) + materialsTotal(oca);
 
   // Presupuesto de OCA de grúa: más simple que el de horas hombre — no hay recargos por hora
   // extra, es horas totales de grúa (sin distinguir simples/50%/100%) por valor hora. A
@@ -1074,10 +1093,11 @@ export default function OcasPage() {
 
   const craneBudgetCost = (oca: Oca) => buildCraneBudgetDayRows(oca).total;
 
-  // man_hours: un único Oca.hourly_rate. crane_hours: precio por vehículo (OcaLine.hourly_rate) —
-  // "cargado" significa que todos los vehículos de la OCA ya tienen su valor.
+  // man_hours: un único Oca.hourly_rate (y, si la OCA tiene materiales, también su precio general).
+  // crane_hours: precio por vehículo (OcaLine.hourly_rate) — "cargado" significa que todos los
+  // vehículos de la OCA ya tienen su valor.
   const isPriceLoaded = (oca: Oca) => {
-    if (oca.type === 'man_hours') return !!oca.hourly_rate;
+    if (oca.type === 'man_hours') return !!oca.hourly_rate && (!hasMaterials(oca) || isMaterialsPriced(oca));
     const lines = (oca.lines || []).filter(l => l.vehicle_id);
     return lines.length > 0 && lines.every(l => !!l.hourly_rate);
   };
@@ -1103,6 +1123,7 @@ export default function OcasPage() {
     if (isManHours) {
       const { rows, simplesTotal, ot50Total, ot100Total } = buildBudgetDayRows(oca);
       const totalCost = budgetCost(oca);
+      const withMaterials = hasMaterials(oca);
       excelRows.push(
         ['Valor hora de referencia:', Number(rate.toFixed(2)), 'Valor hora 50%:', Number((rate * 1.5).toFixed(2)), 'Valor hora 100%:', Number((rate * 2).toFixed(2))],
         [''],
@@ -1123,9 +1144,19 @@ export default function OcasPage() {
       excelRows.push(
         [''],
         ['TOTALES', '', '', '', Number(simplesTotal.toFixed(1)), Number(ot50Total.toFixed(1)), Number(ot100Total.toFixed(1)), ''],
-        [''],
-        ['COSTO TOTAL', Number(totalCost.toFixed(2))],
       );
+      if (withMaterials) {
+        excelRows.push([''], ['MATERIALES'], ['Material', 'Cantidad', 'Unidad']);
+        (oca.materialItems || []).forEach((item) => {
+          excelRows.push([item.description, Number(item.quantity), item.materialUnit?.label || '']);
+        });
+        excelRows.push(
+          [''],
+          ['SUBTOTAL MANO DE OBRA', Number(laborCost(oca).toFixed(2))],
+          ['TOTAL MATERIALES', Number(materialsTotal(oca).toFixed(2))],
+        );
+      }
+      excelRows.push([''], ['COSTO TOTAL', Number(totalCost.toFixed(2))]);
     } else {
       const { rows, total } = buildCraneBudgetDayRows(oca);
       excelRows.push(
@@ -1250,6 +1281,51 @@ export default function OcasPage() {
       loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al guardar los valores de referencia');
+    }
+  };
+
+  const handleOpenMaterialsDialog = (oca: Oca) => {
+    setMaterialsDialog({
+      open: true,
+      oca,
+      cost: oca.materials_cost ? String(oca.materials_cost) : '',
+      marginType: oca.materials_margin_type || 'percent',
+      marginValue: oca.materials_margin_value != null ? String(oca.materials_margin_value) : '0',
+    });
+  };
+
+  // Vista previa del dialog: lo mismo que calcula el servidor (precio + margen, a 2 decimales).
+  const materialsPreview = () => {
+    const cost = Number(materialsDialog.cost) || 0;
+    const value = Number(materialsDialog.marginValue) || 0;
+    const margin = materialsDialog.marginType === 'percent' ? (cost * value) / 100 : value;
+    const roundedMargin = Math.round(margin * 100) / 100;
+    return {
+      margin: roundedMargin,
+      equivalentPercent: cost > 0 ? (roundedMargin / cost) * 100 : 0,
+      total: Math.round((cost + roundedMargin) * 100) / 100,
+    };
+  };
+
+  const handleSubmitMaterials = async () => {
+    if (!materialsDialog.oca) return;
+    const cost = Number(materialsDialog.cost);
+    if (!cost || cost <= 0) {
+      setError('El precio de los materiales debe ser mayor a cero.');
+      return;
+    }
+    const value = materialsDialog.marginValue === '' ? 0 : Number(materialsDialog.marginValue);
+    if (!Number.isFinite(value) || value < 0) {
+      setError('El margen no puede ser negativo.');
+      return;
+    }
+    try {
+      await OcaService.setMaterialsPrice(materialsDialog.oca.id, { materials_cost: cost, margin_type: materialsDialog.marginType, margin_value: value });
+      setSuccess('Precio de materiales guardado');
+      setMaterialsDialog(closedMaterialsDialog);
+      loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al guardar el precio de los materiales');
     }
   };
 
@@ -1616,6 +1692,8 @@ export default function OcasPage() {
           const manHoursData = isManHours ? buildBudgetDayRows(printBudgetOca) : null;
           const craneData = !isManHours ? buildCraneBudgetDayRows(printBudgetOca) : null;
           const totalCost = isManHours ? budgetCost(printBudgetOca) : craneBudgetCost(printBudgetOca);
+          const showMaterials = isManHours && hasMaterials(printBudgetOca);
+          const money = (n: number) => `$${n.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`;
           return (
             <>
               <DialogTitle className="no-print" sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1678,7 +1756,7 @@ export default function OcasPage() {
                           </TableHead>
                           <TableBody>
                             {manHoursData.rows.map((row) => (
-                              <TableRow key={row.date} sx={{ borderBottom: '1px solid grey' }}>
+                              <TableRow key={row.key} sx={{ borderBottom: '1px solid grey' }}>
                                 <TableCell sx={{ color: 'black', whiteSpace: 'nowrap' }}>{new Date(row.date + 'T12:00:00').toLocaleDateString('es-AR')}</TableCell>
                                 <TableCell sx={{ color: 'black' }}>{row.checkIn || '—'}</TableCell>
                                 <TableCell sx={{ color: 'black' }}>{row.checkOut || '—'}</TableCell>
@@ -1733,9 +1811,47 @@ export default function OcasPage() {
                     </Table>
                   </TableContainer>
 
-                  <Box display="flex" justifyContent="flex-end">
+                  {showMaterials && (
+                    <TableContainer component={Paper} variant="outlined" sx={{ mb: 1.5, borderRadius: 0 }}>
+                      <Table size="small" sx={{ '& .MuiTableCell-root': { padding: '2px 6px', fontSize: '0.72rem', lineHeight: 1.25 } }}>
+                        <TableHead>
+                          <TableRow>
+                            <TableCell colSpan={3} sx={{ color: 'black', fontWeight: 'bold', padding: '8px 6px 3px', borderBottom: '2px solid black', bgcolor: '#f0f0f0' }}>
+                              MATERIALES
+                            </TableCell>
+                          </TableRow>
+                          <TableRow sx={{ borderBottom: '2px solid black' }}>
+                            <TableCell sx={{ fontWeight: 'bold', color: 'black' }}>Material</TableCell>
+                            <TableCell align="center" sx={{ fontWeight: 'bold', color: 'black' }}>Cantidad</TableCell>
+                            <TableCell sx={{ fontWeight: 'bold', color: 'black' }}>Unidad</TableCell>
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {(printBudgetOca.materialItems || []).map((item) => (
+                            <TableRow key={item.id} sx={{ borderBottom: '1px solid grey' }}>
+                              <TableCell sx={{ color: 'black' }}>{item.description}</TableCell>
+                              <TableCell align="center" sx={{ color: 'black' }}>{Number(item.quantity).toLocaleString('es-AR')}</TableCell>
+                              <TableCell sx={{ color: 'black' }}>{item.materialUnit?.label || '—'}</TableCell>
+                            </TableRow>
+                          ))}
+                          <TableRow sx={{ borderTop: '2px solid black' }}>
+                            <TableCell colSpan={2} sx={{ fontWeight: 'bold', color: 'black' }}>TOTAL MATERIALES</TableCell>
+                            <TableCell align="right" sx={{ fontWeight: 'bold', color: 'black' }}>{money(materialsTotal(printBudgetOca))}</TableCell>
+                          </TableRow>
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  )}
+
+                  <Box display="flex" flexDirection="column" alignItems="flex-end">
+                    {showMaterials && (
+                      <>
+                        <Typography variant="body2" sx={{ color: 'black' }}>Subtotal mano de obra: {money(laborCost(printBudgetOca))}</Typography>
+                        <Typography variant="body2" sx={{ color: 'black' }}>Total materiales: {money(materialsTotal(printBudgetOca))}</Typography>
+                      </>
+                    )}
                     <Typography variant="h6" fontWeight="bold" sx={{ color: 'black' }}>
-                      COSTO TOTAL: ${totalCost.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+                      COSTO TOTAL: {money(totalCost)}
                     </Typography>
                   </Box>
                 </Box>
@@ -2122,7 +2238,17 @@ export default function OcasPage() {
                             >
                               Cargar Precio
                             </Button>
-                            <Tooltip title={!isPriceLoaded(oca) ? 'Cargá el valor de la hora primero' : ''}>
+                            {hasMaterials(oca) && (
+                              <Button
+                                variant="outlined"
+                                startIcon={<EditIcon />}
+                                onClick={() => handleOpenMaterialsDialog(oca)}
+                                size="small"
+                              >
+                                {isMaterialsPriced(oca) ? 'Precio de Materiales' : 'Cargar Precio de Materiales'}
+                              </Button>
+                            )}
+                            <Tooltip title={!isPriceLoaded(oca) ? (oca.type === 'man_hours' && oca.hourly_rate && hasMaterials(oca) ? 'Cargá el precio de los materiales primero' : 'Cargá el valor de la hora primero') : ''}>
                               <span>
                                 <Button
                                   variant="outlined"
@@ -3278,6 +3404,83 @@ export default function OcasPage() {
           <DialogActions>
             <Button onClick={() => setRateDialog({ open: false, oca: null, hourly_rate: '', vehicleRates: [] })}>Cancelar</Button>
             <Button onClick={handleSubmitRate} variant="contained">Guardar</Button>
+          </DialogActions>
+        </AppDialog>
+
+        {/* Precio general de los materiales de la OCA (FLOWS.md §99) */}
+        <AppDialog open={materialsDialog.open} onClose={() => setMaterialsDialog(closedMaterialsDialog)} maxWidth="xs" fullWidth>
+          <DialogTitle>Precio de materiales</DialogTitle>
+          <DialogContent dividers>
+            <Stack spacing={2} sx={{ mt: 1 }}>
+              <Typography variant="body2" color="text.secondary">
+                Un solo precio para todos los materiales de la OCA, más un margen. En el presupuesto el cliente
+                ve la lista de materiales y el total con el margen ya sumado.
+              </Typography>
+              <Box>
+                <Typography variant="caption" color="text.secondary">Materiales de la OCA</Typography>
+                {(materialsDialog.oca?.materialItems || []).map((item) => (
+                  <Typography key={item.id} variant="body2">
+                    {item.description} — {Number(item.quantity).toLocaleString('es-AR')} {item.materialUnit?.label || ''}
+                  </Typography>
+                ))}
+              </Box>
+              <CurrencyInput
+                label="Precio de los materiales"
+                fullWidth
+                value={materialsDialog.cost === '' ? null : materialsDialog.cost}
+                onChange={(value) => setMaterialsDialog({ ...materialsDialog, cost: value === null ? '' : String(value) })}
+              />
+              <ToggleButtonGroup
+                exclusive
+                size="small"
+                fullWidth
+                value={materialsDialog.marginType}
+                onChange={(_, value) => {
+                  if (!value || value === materialsDialog.marginType) return;
+                  // Al cambiar de % a $ (o al revés) se pasa a lo equivalente, así no se pierde lo cargado.
+                  const preview = materialsPreview();
+                  setMaterialsDialog({
+                    ...materialsDialog,
+                    marginType: value,
+                    marginValue: String(value === 'amount' ? preview.margin : Math.round(preview.equivalentPercent * 100) / 100),
+                  });
+                }}
+              >
+                <ToggleButton value="percent">Margen en %</ToggleButton>
+                <ToggleButton value="amount">Margen en $</ToggleButton>
+              </ToggleButtonGroup>
+              {materialsDialog.marginType === 'percent' ? (
+                <TextField
+                  label="Margen %"
+                  type="number"
+                  fullWidth
+                  value={materialsDialog.marginValue}
+                  inputProps={{ min: 0, step: 'any' }}
+                  onChange={(e) => setMaterialsDialog({ ...materialsDialog, marginValue: e.target.value })}
+                />
+              ) : (
+                <CurrencyInput
+                  label="Margen en monto"
+                  fullWidth
+                  value={materialsDialog.marginValue === '' ? null : materialsDialog.marginValue}
+                  onChange={(value) => setMaterialsDialog({ ...materialsDialog, marginValue: value === null ? '' : String(value) })}
+                />
+              )}
+              <Box>
+                <Typography variant="body2" color="text.secondary">
+                  {materialsDialog.marginType === 'percent'
+                    ? `Margen: $${materialsPreview().margin.toLocaleString('es-AR', { minimumFractionDigits: 2 })}`
+                    : `Equivale a ${materialsPreview().equivalentPercent.toLocaleString('es-AR', { maximumFractionDigits: 2 })}% sobre el precio`}
+                </Typography>
+                <Typography variant="subtitle1" fontWeight="bold">
+                  Total con margen: ${materialsPreview().total.toLocaleString('es-AR', { minimumFractionDigits: 2 })}
+                </Typography>
+              </Box>
+            </Stack>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setMaterialsDialog(closedMaterialsDialog)}>Cancelar</Button>
+            <Button onClick={handleSubmitMaterials} variant="contained">Guardar</Button>
           </DialogActions>
         </AppDialog>
 
