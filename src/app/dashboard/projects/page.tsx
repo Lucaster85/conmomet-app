@@ -14,7 +14,7 @@ import ListFilters, { FilterSelect, FilterSwitch } from '../../../components/com
 import {
   AddOutlined as AddIcon, EditOutlined as EditIcon, DeleteOutlined as DeleteIcon, OpenInNewOutlined as DetailIcon,
   RefreshOutlined as RefreshIcon, GroupsOutlined as TeamIcon, CheckCircleOutlined as CompleteIcon,
-  RequestQuoteOutlined as BudgetIcon, AssignmentOutlined as TitleIcon,
+  AssignmentOutlined as TitleIcon,
 } from '@mui/icons-material';
 import {
   Project, ProjectService, Client, ClientService, Plant, PlantService, CreateProjectData,
@@ -22,6 +22,7 @@ import {
 } from '../../../utils/api';
 import { useAuth } from '../../../utils/auth';
 import QuoteRequestFilesButton from '../../../components/projects/QuoteRequestFilesButton';
+import ClientBudgetNumberLabel from '../../../components/budgets/ClientBudgetNumberLabel';
 
 const COMPLIANCE_CHIP: Record<string, { label: string; color: 'success' | 'warning' | 'error' }> = {
   compliant: { label: '🟢', color: 'success' },
@@ -417,9 +418,9 @@ export default function ProjectsPage() {
                 {hasBudgetsRead && (
                   <Box mt={1}>
                     {proj.budget ? (
-                      <Chip
-                        size="small" icon={<BudgetIcon />} label={proj.budget.number}
-                        color="primary" variant="outlined" clickable
+                      <ClientBudgetNumberLabel
+                        clientBudgetNumber={proj.budget.client_budget_number}
+                        number={proj.budget.number}
                         onClick={() => router.push(`/dashboard/budgets?view=${proj.budget!.id}`)}
                       />
                     ) : (
@@ -497,12 +498,14 @@ export default function ProjectsPage() {
                     {hasBudgetsRead && (
                       <TableCell>
                         {proj.budget ? (
-                          <Tooltip title="Ver / Imprimir presupuesto">
-                            <Chip
-                              size="small" icon={<BudgetIcon />} label={proj.budget.number}
-                              color="primary" variant="outlined" clickable
-                              onClick={() => router.push(`/dashboard/budgets?view=${proj.budget!.id}`)}
-                            />
+                          <Tooltip title="Ver / Imprimir presupuesto" placement="bottom-start">
+                            <Box display="inline-block">
+                              <ClientBudgetNumberLabel
+                                clientBudgetNumber={proj.budget.client_budget_number}
+                                number={proj.budget.number}
+                                onClick={() => router.push(`/dashboard/budgets?view=${proj.budget!.id}`)}
+                              />
+                            </Box>
                           </Tooltip>
                         ) : (
                           <Typography variant="caption" color="text.secondary">Sin presupuesto</Typography>

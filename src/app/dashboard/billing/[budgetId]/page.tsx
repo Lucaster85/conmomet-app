@@ -8,6 +8,7 @@ import {
 import { AddOutlined as AddIcon, ArrowBackOutlined as BackIcon } from '@mui/icons-material';
 import FeedbackModal from '../../../../components/FeedbackModal';
 import GearSpinner from '../../../../components/GearSpinner';
+import BudgetPreviewDialog from '../../../../components/budgets/BudgetPreviewDialog';
 import InvoiceList from '../../../../components/billing/InvoiceList';
 import InvoiceDialog from '../../../../components/billing/InvoiceDialog';
 import ExchangeDifferenceDialog from '../../../../components/billing/ExchangeDifferenceDialog';
@@ -18,7 +19,7 @@ import ProgressEntriesSection from '../../../../components/billing/ProgressEntri
 import BillingDocsSection from '../../../../components/billing/BillingDocsSection';
 import { CancelInvoiceDialog, DiscardInvoiceDialog, EmitInvoiceDialog, PayInvoiceDialog, VerifyInvoiceDialog } from '../../../../components/billing/InvoiceActionDialogs';
 import ProjectCodeLabel from '../../../../components/projects/ProjectCodeLabel';
-import { BudgetBillingDetail, BudgetCurrency, Invoice, InvoiceService } from '../../../../utils/api';
+import { Budget, BudgetBillingDetail, BudgetCurrency, BudgetService, Invoice, InvoiceService } from '../../../../utils/api';
 import { userHasPermission, useAuth } from '../../../../utils/auth';
 import {
   BILLING_STATUS_LABELS, CONCEPT_LABELS, formatDate, formatHours, formatMoney, formatPercent, ivaOf, NO_CLIENT_BUDGET_NUMBER,
@@ -46,6 +47,9 @@ export default function BillingDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  // Vista del presupuesto sin salir de Facturación (FLOWS.md §98).
+  const [previewBudget, setPreviewBudget] = useState<Budget | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
 
   const [newOpen, setNewOpen] = useState(false);
   const [editInvoice, setEditInvoice] = useState<Invoice | null>(null);
@@ -84,6 +88,18 @@ export default function BillingDetailPage() {
     setVerifyTarget(null);
     setDiscardTarget(null);
     load();
+  };
+
+  // El detalle de facturación no trae el presupuesto entero: se pide al abrir la vista.
+  const openBudgetPreview = async () => {
+    setLoadingPreview(true);
+    try {
+      setPreviewBudget(await BudgetService.getById(budgetId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al abrir el presupuesto');
+    } finally {
+      setLoadingPreview(false);
+    }
   };
 
   // Abre el diálogo de una nota sobre una factura emitida. Se vuelve a pedir la factura: trae lo que ya se acreditó de cada línea.
@@ -278,7 +294,10 @@ export default function BillingDetailPage() {
               <Typography variant="body2" color="text.secondary">Sin proyecto todavía</Typography>
             )}
             {canSeeBudgets && (
-              <MuiLink component="button" variant="body2" onClick={() => router.push(`/dashboard/budgets?view=${budget.id}`)}>Ver presupuesto</MuiLink>
+              <Box display="flex" alignItems="center" gap={0.5}>
+                <MuiLink component="button" variant="body2" disabled={loadingPreview} onClick={openBudgetPreview}>Ver presupuesto</MuiLink>
+                {loadingPreview && <GearSpinner size={14} />}
+              </Box>
             )}
           </Box>
         </Box>
@@ -381,6 +400,7 @@ export default function BillingDetailPage() {
       />
 
       <InvoiceViewDialog invoice={viewInvoice} onClose={() => setViewInvoice(null)} />
+      <BudgetPreviewDialog budget={previewBudget} onClose={() => setPreviewBudget(null)} onError={setError} readOnly />
       <PayInvoiceDialog invoice={payTarget} onClose={() => setPayTarget(null)} onDone={() => handleSaved('Factura marcada como cobrada')} />
       <CancelInvoiceDialog invoice={cancelTarget} onClose={() => setCancelTarget(null)} onDone={() => handleSaved('Factura anulada')} />
       <EmitInvoiceDialog invoice={emitTarget} onClose={() => setEmitTarget(null)} onRefresh={load} onDone={(inv) => handleSaved(`Factura emitida en ARCA${inv.number ? `: N° ${String(inv.number).padStart(8, '0')}` : ''}`)} />

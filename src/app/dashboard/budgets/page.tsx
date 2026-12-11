@@ -27,7 +27,7 @@ import {
   AddOutlined as AddIcon, EditOutlined as EditIcon, DeleteOutlined as DeleteIcon, RefreshOutlined as RefreshIcon,
   ContentCopyOutlined as DuplicateIcon, VisibilityOutlined as ViewIcon, PlayArrowOutlined as GenerateIcon,
   UploadFileOutlined as UploadIcon, SendOutlined as SendIcon, CheckCircleOutlined as ApproveIcon,
-  CancelOutlined as RejectIcon, PrintOutlined as PrintIcon, DescriptionOutlined as DocumentIcon, TableChartOutlined as ExcelIcon,
+  CancelOutlined as RejectIcon, DescriptionOutlined as DocumentIcon,
   AssignmentOutlined as ProjectIcon, DownloadOutlined as DownloadIcon, PercentOutlined as DiscountIcon,
   RequestQuoteOutlined as TitleIcon, AssignmentReturnOutlined as DeliverIcon, AttachFileOutlined as AttachIcon,
   InfoOutlined as InfoIcon, RequestPageOutlined as QuoteRequestIcon,
@@ -49,17 +49,9 @@ import { findPrice, materialCostStatus } from '../../../utils/materialPrices';
 import MaterialCostStatusLine from '../../../components/budgets/MaterialCostStatusLine';
 import { formatLaborQuantity, formatHours, hoursPerDayFor, laborLineHours, lineHoursPerDay } from '../../../utils/laborFormat';
 import { formatProjectCode } from '../../../utils/projectCode';
-import { BUDGET_TAGLINE, buildBudgetDocument, formatMoney, formatTotals } from '../../../utils/budgetDocument';
-import { exportBudgetExcel } from '../../../utils/budgetExcel';
-import { EnvironmentPrintNotice } from '../../../components/layout/EnvironmentBadge';
-import { useAppEnvironment } from '../../../components/EnvironmentProvider';
-
-const STATUS_LABELS: Record<string, { label: string; color: 'default' | 'info' | 'success' | 'error' }> = {
-  draft: { label: 'Borrador', color: 'default' },
-  sent: { label: 'Enviado', color: 'info' },
-  approved: { label: 'Aprobado', color: 'success' },
-  rejected: { label: 'Rechazado', color: 'error' },
-};
+import { formatMoney, formatTotals } from '../../../utils/budgetDocument';
+import { BUDGET_STATUS_LABELS } from '../../../utils/budgetStatus';
+import BudgetPreviewDialog from '../../../components/budgets/BudgetPreviewDialog';
 
 const emptyForm = () => ({
   title: '',
@@ -122,7 +114,7 @@ function assignedChip(qr: NonNullable<Budget['quoteRequest']>): { label: string;
 // Chip de estado. En "Enviado" lleva un tooltip con quién sigue la respuesta del cliente (quien lo
 // envió, FLOWS.md §51); tocable en mobile.
 function statusChip(b: Budget) {
-  const chip = <Chip label={STATUS_LABELS[b.status].label} color={STATUS_LABELS[b.status].color} size="small" />;
+  const chip = <Chip label={BUDGET_STATUS_LABELS[b.status].label} color={BUDGET_STATUS_LABELS[b.status].color} size="small" />;
   if (b.status !== 'sent' || !b.followupUser) return chip;
   return (
     <Tooltip enterTouchDelay={0} leaveTouchDelay={4000} title={`Seguimiento: ${b.followupUser.name} ${b.followupUser.lastname}`}>
@@ -140,7 +132,6 @@ export default function BudgetsPage() {
 }
 
 function BudgetsPageContent() {
-  const { appName, label: environmentLabel } = useAppEnvironment();
   const { fileLinkProps } = useFileViewer();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -231,11 +222,6 @@ function BudgetsPageContent() {
   const [statusDialogSupervisors, setStatusDialogSupervisors] = useState<ClientSupervisor[]>([]);
   const [importing, setImporting] = useState(false);
   const [printBudget, setPrintBudget] = useState<Budget | null>(null);
-  const [exporting, setExporting] = useState(false);
-  // "Unificar ítems" (FLOWS.md §97). Sin budgets_update no se guarda: vale mientras la vista esté abierta.
-  const [unifyOverride, setUnifyOverride] = useState<boolean | null>(null);
-  const [savingUnify, setSavingUnify] = useState(false);
-  useEffect(() => { setUnifyOverride(null); }, [printBudget?.id]);
   // Alta rápida de Material: a diferencia de Unidad, pide un dato más (la unidad del
   // material), así que no se puede crear "al toque" — abre este mini-diálogo.
   const [materialQuickAdd, setMaterialQuickAdd] = useState<{ open: boolean; lineIdx: number; description: string; materialUnitId: string; providerId: number | null; cost: string; currency: BudgetCurrency }>(
@@ -1357,64 +1343,15 @@ function BudgetsPageContent() {
 
   // Archivos externos (FLOWS.md §97): se guardan en el acto, así que solo se refresca la fila y la vista.
   // No se toca editingBudget: el formulario abierto no tiene que recargarse.
-  const handleAttachmentsChange = (budgetId: number, attachments: BudgetAttachment[]) => {
-    setBudgets((prev) => prev.map((b) => (b.id === budgetId ? { ...b, attachments } : b)));
-    setPrintBudget((prev) => (prev && prev.id === budgetId ? { ...prev, attachments } : prev));
+  const handleBudgetChange = (budgetId: number, patch: Partial<Budget>) => {
+    setBudgets((prev) => prev.map((b) => (b.id === budgetId ? { ...b, ...patch } : b)));
+    setPrintBudget((prev) => (prev && prev.id === budgetId ? { ...prev, ...patch } : prev));
   };
+  const handleAttachmentsChange = (budgetId: number, attachments: BudgetAttachment[]) => handleBudgetChange(budgetId, { attachments });
   const canManageAttachments = hasUpdatePermission && hasPricesRead;
   const attachmentsButton = (b: Budget) => (
     <FilesButton files={b.attachments} icon={<AttachIcon fontSize="small" />} label="Archivos" tooltip="Ver archivos del presupuesto" countSingle />
   );
-
-  // Lo que muestra Ver / Imprimir y lo que se exporta a Excel (FLOWS.md §97).
-  const unifyItems = unifyOverride ?? !!printBudget?.unify_print_items;
-  const printDoc = printBudget ? buildBudgetDocument(printBudget, { unify: unifyItems }) : null;
-
-  const handleUnifyChange = async (value: boolean) => {
-    if (!printBudget) return;
-    if (!hasUpdatePermission) { setUnifyOverride(value); return; }
-    const id = printBudget.id;
-    const apply = (unify: boolean) => {
-      setBudgets((prev) => prev.map((b) => (b.id === id ? { ...b, unify_print_items: unify } : b)));
-      setPrintBudget((prev) => (prev && prev.id === id ? { ...prev, unify_print_items: unify } : prev));
-    };
-    // Se ve en el acto; si falla, vuelve atrás.
-    apply(value);
-    setSavingUnify(true);
-    try {
-      await BudgetService.setPrintOptions(id, value);
-    } catch (err) {
-      apply(!value);
-      setError(err instanceof Error ? err.message : 'Error al guardar la opción de impresión');
-    } finally {
-      setSavingUnify(false);
-    }
-  };
-
-  const handleExportBudget = async () => {
-    if (!printDoc) return;
-    setExporting(true);
-    try {
-      await exportBudgetExcel(printDoc, { environmentLabel });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al exportar el presupuesto a Excel');
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  // Mismo patrón que OCAs/Liquidación: window.print() sobre un .print-area, sin librería de PDF.
-  const handlePrint = () => {
-    if (!printBudget) return;
-    const originalTitle = document.title;
-    document.title = printBudget.number;
-    const restoreTitle = () => {
-      document.title = originalTitle;
-      window.removeEventListener('afterprint', restoreTitle);
-    };
-    window.addEventListener('afterprint', restoreTitle);
-    window.print();
-  };
 
   if (loading && budgets.length === 0) {
     return (
@@ -1463,7 +1400,7 @@ function BudgetsPageContent() {
           value={filterStatus}
           onChange={setFilterStatus}
           emptyLabel="Todos los estados"
-          options={Object.entries(STATUS_LABELS).map(([value, { label }]) => ({ value, label }))}
+          options={Object.entries(BUDGET_STATUS_LABELS).map(([value, { label }]) => ({ value, label }))}
         />
         <FilterSwitch label="Ver terminados" checked={includeClosed} onChange={setIncludeClosed} />
       </ListFilters>
@@ -2345,231 +2282,14 @@ function BudgetsPageContent() {
         </DialogActions>
       </AppDialog>
 
-      {/* Vista Ver/Imprimir — mismo patrón que OCAs y Liquidación: window.print() sobre .print-area */}
-      <AppDialog open={!!printBudget} onClose={() => setPrintBudget(null)} maxWidth="md" fullWidth>
-        <DialogTitle>Presupuesto {printBudget?.number}</DialogTitle>
-        <DialogContent>
-          {printBudget && printDoc && (
-            <Box className="print-area" sx={{ bgcolor: 'white', color: 'black', p: 2, fontFamily: 'sans-serif' }}>
-              <EnvironmentPrintNotice />
-              <Box display="flex" justifyContent="space-between" alignItems="flex-start" borderBottom="2px solid black" pb={2} mb={2}>
-                <Box>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- documento imprimible, mismo criterio que el resto del print-area (evitar quirks de next/image al imprimir) */}
-                  <img src="/brand/logo.png" alt={appName} style={{ height: 50, objectFit: 'contain' }} />
-                  <Typography variant="caption" sx={{ color: 'black', display: 'block', mt: 0.5 }}>{BUDGET_TAGLINE}</Typography>
-                </Box>
-                <Box textAlign="right">
-                  <Typography variant="h6" fontWeight="bold" sx={{ color: 'black' }}>PRESUPUESTO</Typography>
-                  <Typography variant="subtitle1" fontWeight="bold" sx={{ fontFamily: 'monospace', color: 'black' }}>Nº: {printDoc.number}</Typography>
-                  <Chip label={printDoc.statusLabel} color={STATUS_LABELS[printBudget.status].color} size="small" sx={{ mt: 1 }} />
-                </Box>
-              </Box>
-              <Typography variant="h6" fontWeight="bold" sx={{ color: 'black', mb: 2 }}>{printDoc.title}</Typography>
-              <Grid container spacing={2} sx={{ mb: 2 }}>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  {printDoc.leftFields.map((f) => <Typography key={f.label} variant="body2"><strong>{f.label}:</strong> {f.value}</Typography>)}
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  {printDoc.rightFields.map((f) => <Typography key={f.label} variant="body2"><strong>{f.label}:</strong> {f.value}</Typography>)}
-                  {/* Dato interno: no sale en la copia impresa para el cliente ni en el Excel. */}
-                  {printBudget.followupUser && (
-                    <Typography variant="body2" className="no-print"><strong>Seguimiento:</strong> {printBudget.followupUser.name} {printBudget.followupUser.lastname}</Typography>
-                  )}
-                </Grid>
-              </Grid>
-              {printDoc.description && <Typography variant="body2" sx={{ mb: 2 }}>{printDoc.description}</Typography>}
-
-              {printDoc.unified && printDoc.unified.length > 0 && (
-                <TableContainer sx={{ mt: 2 }}>
-                  <Table size="small">
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>Concepto</TableCell>
-                        <TableCell align="right">Total</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {printDoc.unified.map((item) => (
-                        <TableRow key={item.concept} sx={{ verticalAlign: 'top' }}>
-                          <TableCell>
-                            <Typography variant="body2" fontWeight="bold">{item.concept}</Typography>
-                            {item.lines.map((text, i) => (
-                              <Typography key={i} variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{text}</Typography>
-                            ))}
-                          </TableCell>
-                          <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                            {!item.isLabor || hasPricesRead ? formatTotals(item.total) : '—'}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              )}
-
-              {printDoc.labor.length > 0 && (
-                <>
-                  <Typography variant="subtitle1" fontWeight="bold" sx={{ mt: 2 }}>Mano de Obra</Typography>
-                  <TableContainer>
-                    <Table size="small">
-                      <TableHead>
-                        <TableRow>
-                          <TableCell>Rubro</TableCell>
-                          <TableCell align="right">Cantidad</TableCell>
-                          {hasPricesRead && <TableCell align="right">Valor Unitario</TableCell>}
-                          {hasPricesRead && <TableCell align="right">Total</TableCell>}
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {printDoc.labor.map((line, i) => (
-                          <TableRow key={i}>
-                            <TableCell>{line.name}</TableCell>
-                            <TableCell align="right">{line.quantity}</TableCell>
-                            {hasPricesRead && <TableCell align="right">{formatMoney(line.unitPrice, line.currency)}</TableCell>}
-                            {hasPricesRead && <TableCell align="right">{formatMoney(line.total, line.currency)}</TableCell>}
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </TableContainer>
-                </>
-              )}
-
-              {printDoc.materials.length > 0 && (
-                <>
-                  <Typography variant="subtitle1" fontWeight="bold" sx={{ mt: 2 }}>Materiales</Typography>
-                  <TableContainer>
-                    <Table size="small">
-                      <TableHead>
-                        <TableRow>
-                          <TableCell>Descripción</TableCell>
-                          <TableCell align="right">Cantidad</TableCell>
-                          <TableCell align="right">Precio Unitario</TableCell>
-                          <TableCell align="right">Total</TableCell>
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {printDoc.materials.map((item, i) => (
-                          <TableRow key={i}>
-                            <TableCell>{item.name}</TableCell>
-                            <TableCell align="right">{item.quantity}</TableCell>
-                            <TableCell align="right">{formatMoney(item.unitPrice, item.currency)}</TableCell>
-                            <TableCell align="right">{formatMoney(item.total, item.currency)}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </TableContainer>
-                </>
-              )}
-
-              {(
-                <>
-                  <Divider sx={{ my: 2 }} />
-                  <Box textAlign="right">
-                    {hasPricesRead && (
-                      <>
-                        <Typography variant="body2">Mano de obra: {formatTotals(printDoc.laborSubtotal)}</Typography>
-                        {printDoc.laborDiscountPercent > 0 && (
-                          <Typography variant="body2" color="text.secondary">Bonificación mano de obra: {printDoc.laborDiscountPercent}%</Typography>
-                        )}
-                      </>
-                    )}
-                    <Typography variant="body2">Materiales: {formatTotals(printDoc.materialsSubtotal)}</Typography>
-                    {hasPricesRead && printDoc.materialDiscountPercent > 0 && (
-                      <Typography variant="body2" color="text.secondary">Bonificación material: {printDoc.materialDiscountPercent}%</Typography>
-                    )}
-                    {hasPricesRead && <Typography variant="h6" fontWeight="bold">Total: <TotalWithTax>{formatTotals(printDoc.total)}</TotalWithTax></Typography>}
-                  </Box>
-                </>
-              )}
-
-              {/* Detalle de mano de obra: una línea por cada línea de mano de obra, en su orden, sin precios. */}
-              {printDoc.laborDetail.length > 0 && (
-                <Box sx={{ mt: 2 }}>
-                  <Typography variant="subtitle1" fontWeight="bold">Detalle de mano de obra</Typography>
-                  <Stack spacing={0.75} sx={{ mt: 0.5 }}>
-                    {printDoc.laborDetail.map((text, i) => (
-                      <Typography key={i} variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{text}</Typography>
-                    ))}
-                  </Stack>
-                </Box>
-              )}
-
-              {printDoc.notes && (
-                <Box sx={{ mt: 2 }}>
-                  <Typography variant="body2" fontWeight="bold">Notas internas:</Typography>
-                  <Typography variant="body2">{printDoc.notes}</Typography>
-                </Box>
-              )}
-            </Box>
-          )}
-          {/* Fuera de .print-area Y con no-print a propósito: es historial interno, no va en
-              el documento que se imprime o se le muestra al cliente. El selector global de
-              impresión (globals.css) solo oculta lo que esté FUERA del portal que contiene
-              .print-area, no a los hermanos de .print-area dentro del mismo diálogo — por eso
-              hace falta la clase explícita, no alcanza con la ubicación. Visible aunque no se
-              tenga permiso de edición — es justo el caso de quien solo puede Ver (ver
-              FLOWS.md §35). */}
-          {printBudget && hasPricesRead && (
-            <Box className="no-print" sx={{ mt: 3 }}>
-              <BudgetAttachmentsSection
-                key={printBudget.id}
-                budgetId={printBudget.id}
-                isDraft={printBudget.status === 'draft'}
-                attachments={printBudget.attachments}
-                canManage={canManageAttachments}
-                onChange={(list) => handleAttachmentsChange(printBudget.id, list)}
-                onError={setError}
-              />
-            </Box>
-          )}
-          {printBudget && (
-            <Box className="no-print" sx={{ mt: 3 }}>
-              <Typography variant="subtitle2" fontWeight={700}>Historial</Typography>
-              <BudgetHistoryPanel budgetId={printBudget.id} />
-            </Box>
-          )}
-        </DialogContent>
-        <DialogActions sx={{ flexWrap: 'wrap', rowGap: 1 }}>
-          {hasPricesRead && printBudget && (
-            <Tooltip title={hasUpdatePermission ? 'Muestra la mano de obra y los materiales en un ítem cada uno. Se guarda en este presupuesto.' : 'Sin permiso para modificar presupuestos: vale solo para esta vez.'}>
-              <FormControlLabel
-                sx={{ mr: 'auto', ml: 0 }}
-                control={<Switch size="small" checked={unifyItems} disabled={savingUnify} onChange={(e) => handleUnifyChange(e.target.checked)} />}
-                label="Unificar ítems"
-              />
-            </Tooltip>
-          )}
-          {/* Atajo a la edición: al llegar por un acceso directo (?view=) lo habitual es querer editar, y
-              cerrar la vista deja al usuario en el listado completo sin saber cuál era el presupuesto.
-              Solo en borrador, igual que el ícono Editar del listado. */}
-          {printBudget?.status === 'draft' && (
-            <Button
-              variant="outlined" startIcon={<EditIcon />}
-              onClick={() => { const budget = printBudget; setPrintBudget(null); handleOpenEdit(budget); }}
-            >
-              Editar
-            </Button>
-          )}
-          {printBudget?.status === 'draft' && hasSendPermission && (
-            <Button
-              variant="outlined" color="info" startIcon={<SendIcon />}
-              onClick={() => { const budget = printBudget; setPrintBudget(null); handleOpenStatusDialog(budget, 'sent'); }}
-            >
-              Enviar
-            </Button>
-          )}
-          <Button onClick={() => setPrintBudget(null)}>Cerrar</Button>
-          {/* Sin budget_prices_read la vista no incluye la mano de obra: imprimirla daría un presupuesto incompleto. */}
-          {hasPricesRead && (
-            <Button onClick={handleExportBudget} variant="outlined" disabled={exporting} startIcon={exporting ? <GearSpinner size={16} /> : <ExcelIcon />}>
-              Exportar Excel
-            </Button>
-          )}
-          {hasPricesRead && <Button onClick={handlePrint} variant="contained" startIcon={<PrintIcon />}>Imprimir</Button>}
-        </DialogActions>
-      </AppDialog>
+      <BudgetPreviewDialog
+        budget={printBudget}
+        onClose={() => setPrintBudget(null)}
+        onError={setError}
+        onBudgetChange={handleBudgetChange}
+        onEdit={handleOpenEdit}
+        onSend={hasSendPermission ? (budget) => handleOpenStatusDialog(budget, 'sent') : undefined}
+      />
     </Box>
   );
 }
