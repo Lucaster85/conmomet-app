@@ -6163,6 +6163,8 @@ export interface BillableOca {
   budget_status: string | null;
   hourly_rate: number | null;
   hours: { regular: number; ot50: number; ot100: number; total: number };
+  // Total de los materiales con margen (FLOWS.md §99); ya está incluido en net_amount.
+  materials_total?: number;
   net_amount: number;
   // Motivos por los que todavía no se puede facturar (vacío = se puede).
   problems: string[];

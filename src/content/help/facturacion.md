@@ -463,8 +463,8 @@ Cosas para saber:
 
 Una **OCA aprobada** (horas hombre o de grúa) se puede facturar sin pasar por un presupuesto. Desde **Nueva factura** elegí el cliente y tildá las OCA que cobra la factura (también se pueden sumar desde el armado, con **Agregar una OCA del cliente**, y mezclarlas con presupuestos del mismo cliente).
 
-- **Se factura entera:** una línea por OCA, sin porcentajes. El **importe sale de las horas y del valor hora de la OCA** con la misma cuenta del presupuesto de la pantalla de OCAs: horas hombre = (simples + 1,5 × al 50% + 2 × al 100%) × valor hora; grúa = horas de cada vehículo × su valor hora. No se escribe a mano.
-- **Cuándo se puede:** la OCA tiene que estar **aprobada**; si necesita presupuesto, el **presupuesto aprobado** también; y con el **valor hora cargado**. Si falta algo, el listado lo dice.
+- **Se factura entera:** una línea por OCA, sin porcentajes. El **importe sale de las horas y del valor hora de la OCA** con la misma cuenta del presupuesto de la pantalla de OCAs: horas hombre = (simples + 1,5 × al 50% + 2 × al 100%) × valor hora **más el total de los materiales con su margen** (si la OCA tiene materiales); grúa = horas de cada vehículo × su valor hora. No se escribe a mano, y la factura queda con el mismo monto que el presupuesto presentado.
+- **Cuándo se puede:** la OCA tiene que estar **aprobada**; si necesita presupuesto, el **presupuesto aprobado** también; y con el **valor hora cargado** (y, si tiene materiales, el **precio de los materiales**). Si falta algo, el listado lo dice.
 - **En pesos:** las OCA se facturan en pesos.
 - **Descripción:** viene precargada como "Hora hombre OCA 0001" o "Servicio de grúa OCA 0001" y es editable: podés dejarla o reemplazarla por la que pida el cliente (por ejemplo, "Hora hombre, construcción 4773 OC 117242-104").
 - **Se factura una sola vez:** mientras la factura esté vigente, la OCA queda marcada **Facturada** (en Facturación y en el listado de OCAs) y no se puede volver a facturar. **Anular la factura libera la OCA.** Si se acredita con una nota de crédito, al quedar la factura anulada la OCA vuelve a estar disponible.
