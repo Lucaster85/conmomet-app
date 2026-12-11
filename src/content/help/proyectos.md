@@ -104,7 +104,15 @@ La barra busca por:
 - **N° de cotización del cliente**: el número con el que el cliente identificó su pedido, cargado en
   el **Pedido de Cotización** (PC) del presupuesto del proyecto;
 - **N° Pres. Cliente**: el número con el que el cliente identifica nuestro presupuesto (el que
-  traen sus órdenes de compra). Se busca, pero no tiene columna en el listado.
+  traen sus órdenes de compra). Se ve en la columna **Presupuesto** (ver abajo).
+
+## Columna Presupuesto
+
+El listado destaca el **N° de presupuesto del cliente**, igual que **Facturación**; debajo, más chico,
+va nuestro número de presupuesto. Si el presupuesto no tiene el número del cliente cargado, dice
+**«Sin N° de pres. cliente»** en gris. Tocando nuestro número se abre la vista **Ver / Imprimir** del
+presupuesto. Si el proyecto no tiene presupuesto, dice «Sin presupuesto». La columna solo la ve quien
+puede ver **Presupuestos**.
 
 ## N° de cotización del cliente
 
@@ -137,4 +145,4 @@ con el visor de Microsoft); **no se descarga**, salvo que toques **Descargar** e
 ícono y el botón no aparecen. Lo ve cualquiera con acceso a Proyectos, igual que el N° de cotización;
 para agregar o quitar archivos hay que ir a **Pedidos de Cotización**.
 
-<!-- ref: conmomet-app/src/components/projects/QuoteRequestFilesButton.tsx, conmomet-app/src/app/dashboard/additionals/page.tsx, conmomet-app/src/app/dashboard/projects/page.tsx, conmomet-app/src/app/dashboard/projects/[id]/page.tsx, conmomet-app/src/components/common/ListFilters.tsx, api_conmomet/controllers/projectController.js, api_conmomet/services/projectFactory.js, conmomet-app/src/components/budgets/TotalWithTax.tsx, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js -->
+<!-- ref: conmomet-app/src/components/projects/QuoteRequestFilesButton.tsx, conmomet-app/src/app/dashboard/additionals/page.tsx, conmomet-app/src/app/dashboard/projects/page.tsx, conmomet-app/src/app/dashboard/projects/[id]/page.tsx, conmomet-app/src/components/common/ListFilters.tsx, api_conmomet/controllers/projectController.js, api_conmomet/services/projectFactory.js, conmomet-app/src/components/budgets/TotalWithTax.tsx, conmomet-app/src/components/budgets/ClientBudgetNumberLabel.tsx, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js -->
