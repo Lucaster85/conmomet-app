@@ -6158,6 +6158,7 @@ export interface BillableOca {
   type: 'man_hours' | 'crane_hours';
   date: string;
   client_id: number;
+  client?: { id: number; razonSocial: string } | null;
   project: { id: number; code: string; name: string } | null;
   requires_budget: boolean;
   budget_status: string | null;
@@ -6480,6 +6481,17 @@ export class InvoiceService {
   static async getBillableOcas(clientId: number): Promise<BillableOca[]> {
     const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/invoices/billable-ocas?client_id=${clientId}`);
     return this.parse(response, 'Error al obtener las OCA para facturar');
+  }
+
+  // Pestaña "OCAs por facturar" (FLOWS.md §99): las OCA aprobadas de todos los clientes que todavía no tienen factura vigente, con filtros en el servidor.
+  static async getPendingOcas(filters: { client_id?: number; type?: 'man_hours' | 'crane_hours'; only_billable?: boolean; q?: string } = {}): Promise<BillableOca[]> {
+    const params = new URLSearchParams({ include_billed: 'false' });
+    if (filters.client_id) params.set('client_id', String(filters.client_id));
+    if (filters.type) params.set('type', filters.type);
+    if (filters.only_billable) params.set('only_billable', 'true');
+    if (filters.q) params.set('q', filters.q);
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/invoices/billable-ocas?${params.toString()}`);
+    return this.parse(response, 'Error al obtener las OCA por facturar');
   }
 
   static async getClientOptions(): Promise<InvoiceClientOption[]> {

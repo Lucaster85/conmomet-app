@@ -12,6 +12,7 @@ import FeedbackModal from '../../../components/FeedbackModal';
 import GearSpinner from '../../../components/GearSpinner';
 import DateField from '../../../components/DateField';
 import BillablesList from '../../../components/billing/BillablesList';
+import BillableOcasList from '../../../components/billing/BillableOcasList';
 import InvoiceList from '../../../components/billing/InvoiceList';
 import InvoiceDialog from '../../../components/billing/InvoiceDialog';
 import NewInvoiceStartDialog from '../../../components/billing/NewInvoiceStartDialog';
@@ -39,8 +40,11 @@ function BillingContent() {
   // Emitir es irreversible: además de poder cargar facturas hace falta invoices_emit.
   const canEmit = canWrite && userHasPermission(user, 'invoices_emit');
 
-  // 0 Por facturar · 1 Facturas · 2 FCE (seguimiento con ARCA, solo si ARCA está habilitado o ya hay alguna FCE emitida).
-  const [tab, setTab] = useState(searchParams.get('tab') === 'invoices' ? 1 : searchParams.get('tab') === 'fce' ? 2 : 0);
+  // Pestañas por nombre (no por posición) para que los links `?tab=` no se corran al sumar una: budgets = Presupuestos por facturar · ocas = OCAs por facturar ·
+  // invoices = Facturas · fce = seguimiento con ARCA (solo si ARCA está habilitado o ya hay alguna FCE emitida).
+  type TabKey = 'budgets' | 'ocas' | 'invoices' | 'fce';
+  const TAB_KEYS: TabKey[] = ['budgets', 'ocas', 'invoices', 'fce'];
+  const [tab, setTab] = useState<TabKey>(TAB_KEYS.includes(searchParams.get('tab') as TabKey) ? (searchParams.get('tab') as TabKey) : 'budgets');
   const [fceAvailable, setFceAvailable] = useState(false);
   const [fceRefresh, setFceRefresh] = useState(0);
   const [clients, setClients] = useState<InvoiceClientOption[]>([]);
@@ -56,6 +60,16 @@ function BillingContent() {
   const [pendingOnly, setPendingOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  // --- OCAs por facturar (FLOWS.md §99) ---
+  const [ocaRows, setOcaRows] = useState<BillableOca[]>([]);
+  const [loadingOcas, setLoadingOcas] = useState(true);
+  const [ocaClientFilter, setOcaClientFilter] = useState('');
+  const [ocaTypeFilter, setOcaTypeFilter] = useState<'man_hours' | 'crane_hours' | ''>('');
+  const [ocaOnlyBillable, setOcaOnlyBillable] = useState(false);
+  const [ocaSearch, setOcaSearch] = useState('');
+  const [debouncedOcaSearch, setDebouncedOcaSearch] = useState('');
+  const [selectedOcaIds, setSelectedOcaIds] = useState<number[]>([]);
 
   // --- Facturas (registro) ---
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -107,6 +121,11 @@ function BillingContent() {
     return () => clearTimeout(timer);
   }, [invSearch]);
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedOcaSearch(ocaSearch), ocaSearch ? 300 : 0);
+    return () => clearTimeout(timer);
+  }, [ocaSearch]);
+
   // Las respuestas pueden volver desordenadas si se cambian los filtros rápido: solo vale la última.
   const rowsRequest = useRef(0);
   const loadRows = useCallback(async () => {
@@ -128,6 +147,28 @@ function BillingContent() {
       if (request === rowsRequest.current) setLoadingRows(false);
     }
   }, [clientFilter, statusFilter, pendingOnly, debouncedSearch]);
+
+  const ocasRequest = useRef(0);
+  const loadOcas = useCallback(async () => {
+    const request = ++ocasRequest.current;
+    setLoadingOcas(true);
+    try {
+      const result = await InvoiceService.getPendingOcas({
+        client_id: ocaClientFilter ? Number(ocaClientFilter) : undefined,
+        type: ocaTypeFilter || undefined,
+        only_billable: ocaOnlyBillable || undefined,
+        q: debouncedOcaSearch.trim() || undefined,
+      });
+      if (request !== ocasRequest.current) return;
+      setOcaRows(result);
+      // Lo tildado que ya no está en la lista (se facturó o cambió el filtro) se destilda.
+      setSelectedOcaIds((prev) => prev.filter((id) => result.some((o) => o.id === id)));
+    } catch (err) {
+      if (request === ocasRequest.current) setError(err instanceof Error ? err.message : 'Error al cargar las OCA por facturar');
+    } finally {
+      if (request === ocasRequest.current) setLoadingOcas(false);
+    }
+  }, [ocaClientFilter, ocaTypeFilter, ocaOnlyBillable, debouncedOcaSearch]);
 
   const invoicesRequest = useRef(0);
   const loadInvoices = useCallback(async () => {
@@ -153,13 +194,24 @@ function BillingContent() {
 
   useEffect(() => { loadRows(); }, [loadRows]);
   useEffect(() => { loadInvoices(); }, [loadInvoices]);
+  useEffect(() => { loadOcas(); }, [loadOcas]);
+
+  const hasOcaFilters = !!(ocaSearch || ocaClientFilter || ocaTypeFilter || ocaOnlyBillable);
+  const clearOcaFilters = () => { setOcaSearch(''); setOcaClientFilter(''); setOcaTypeFilter(''); setOcaOnlyBillable(false); };
+  const toggleOca = (row: BillableOca) => setSelectedOcaIds((prev) => (prev.includes(row.id) ? prev.filter((id) => id !== row.id) : [...prev, row.id]));
+  // "Facturar" abre el diálogo de la factura con esas OCA ya cargadas (el diálogo ya sabe armar facturas solo de OCA).
+  const billOcas = (selected: BillableOca[]) => {
+    const client = clients.find((c) => c.id === selected[0].client_id);
+    if (!client) { setError('No se encontró el cliente de la OCA entre los clientes activos.'); return; }
+    setNewTarget({ detail: null, extra: [], ocas: selected, client });
+  };
 
   const hasInvoiceFilters = !!(invSearch || invClientFilter || invStatusFilter || invTypeFilter || dateFrom || dateTo || invIncludeClosed);
   const clearInvoiceFilters = () => {
     setInvSearch(''); setInvClientFilter(''); setInvStatusFilter(''); setInvTypeFilter(''); setDateFrom(''); setDateTo(''); setInvIncludeClosed(false);
   };
 
-  const refreshAll = () => { loadRows(); loadInvoices(); setFceRefresh((n) => n + 1); };
+  const refreshAll = () => { loadRows(); loadOcas(); loadInvoices(); setFceRefresh((n) => n + 1); };
 
   const handleSaved = (message: string) => {
     setSuccess(message);
@@ -172,6 +224,7 @@ function BillingContent() {
     setEmitTarget(null);
     setVerifyTarget(null);
     setDiscardTarget(null);
+    setSelectedOcaIds([]);
     refreshAll();
   };
 
@@ -258,7 +311,7 @@ function BillingContent() {
     }
   };
 
-  const tabChange = (_: React.SyntheticEvent, value: number) => setTab(value);
+  const tabChange = (_: React.SyntheticEvent, value: TabKey) => setTab(value);
 
   // Desde la pestaña FCE: ver la factura completa y emitir la nota de crédito de anulación de una rechazada.
   const viewFce = async (row: FceTrackingRow) => {
@@ -268,8 +321,8 @@ function BillingContent() {
       setError(err instanceof Error ? err.message : 'Error al abrir la factura');
     }
   };
-  // Si la pestaña no corresponde (ARCA apagado y sin FCE), se vuelve a "Por facturar".
-  const currentTab = tab === 2 && !fceAvailable ? 0 : tab;
+  // Si la pestaña no corresponde (ARCA apagado y sin FCE), se vuelve a "Presupuestos por facturar".
+  const currentTab: TabKey = tab === 'fce' && !fceAvailable ? 'budgets' : tab;
 
   return (
     <Box>
@@ -286,19 +339,20 @@ function BillingContent() {
           {canWrite && (
             <Button variant="contained" startIcon={<AddIcon />} onClick={() => setStartOpen(true)}>Nueva factura</Button>
           )}
-          {canWrite && currentTab === 1 && (
+          {canWrite && currentTab === 'invoices' && (
             <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setFreeDialogOpen(true)}>Factura libre</Button>
           )}
         </Stack>
       </Box>
 
       <Tabs value={currentTab} onChange={tabChange} sx={{ mb: 2 }} variant="scrollable" scrollButtons="auto">
-        <Tab label="Por facturar" />
-        <Tab label="Facturas" />
-        {fceAvailable && <Tab label="FCE" />}
+        <Tab value="budgets" label="Presupuestos por facturar" />
+        <Tab value="ocas" label="OCAs por facturar" />
+        <Tab value="invoices" label="Facturas" />
+        {fceAvailable && <Tab value="fce" label="FCE" />}
       </Tabs>
 
-      {currentTab === 0 && (
+      {currentTab === 'budgets' && (
         <>
           <Paper sx={{ p: 2, mb: 2 }}>
             <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }}>
@@ -331,7 +385,25 @@ function BillingContent() {
         </>
       )}
 
-      {currentTab === 1 && (
+      {currentTab === 'ocas' && (
+        <>
+          <ListFilters
+            search={ocaSearch} onSearchChange={setOcaSearch} searchPlaceholder="Buscar por N° de OCA, cliente o proyecto…"
+            onClear={clearOcaFilters} hasActiveFilters={hasOcaFilters}
+          >
+            <FilterSelect label="Cliente" value={ocaClientFilter} onChange={setOcaClientFilter} emptyLabel="Todos los clientes" options={clients.map((c) => ({ value: String(c.id), label: c.razonSocial }))} />
+            <FilterSelect label="Tipo" value={ocaTypeFilter} onChange={(v) => setOcaTypeFilter(v as 'man_hours' | 'crane_hours' | '')} emptyLabel="Todos los tipos" options={[{ value: 'man_hours', label: 'Horas hombre' }, { value: 'crane_hours', label: 'Grúa' }]} />
+            <FilterSwitch label="Solo listas para facturar" checked={ocaOnlyBillable} onChange={setOcaOnlyBillable} />
+          </ListFilters>
+          {loadingOcas ? (
+            <Box display="flex" justifyContent="center" py={6}><GearSpinner /></Box>
+          ) : (
+            <BillableOcasList rows={ocaRows} canWrite={canWrite} selected={selectedOcaIds} onToggle={toggleOca} onBill={billOcas} />
+          )}
+        </>
+      )}
+
+      {currentTab === 'invoices' && (
         <>
           <ListFilters
             search={invSearch} onSearchChange={setInvSearch}
@@ -358,7 +430,7 @@ function BillingContent() {
         </>
       )}
 
-      {currentTab === 2 && fceAvailable && (
+      {currentTab === 'fce' && fceAvailable && (
         <FceTrackingList
           clients={clients} canWrite={canWrite} refreshKey={fceRefresh} onView={viewFce}
           onAnnul={(row) => openNote({ id: row.id } as Invoice, 'credit_note', true)} onError={setError}

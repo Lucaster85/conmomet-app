@@ -4,6 +4,11 @@ Es el módulo donde administración ve **qué presupuestos aprobados se pueden f
 materiales y de mano de obra **queda por facturar**, y donde **registra las facturas** (parciales o
 totales) y sigue si se cobraron. Se ubica en **Facturación → Facturación**.
 
+El módulo tiene cuatro pestañas: **Presupuestos por facturar** (los presupuestos aprobados con su
+saldo), **OCAs por facturar** (las OCA aprobadas que todavía no se facturaron — ver "Facturar
+OCAs"), **Facturas** (el registro de lo emitido o cargado) y **FCE** (el seguimiento con ARCA, solo
+si corresponde).
+
 Una **Factura A** o una **Factura de Crédito Electrónica (FCE)** se pueden **emitir directamente desde la app contra
 ARCA** (ver "Emitir una factura por ARCA" y "Factura de Crédito Electrónica (FCE)"). También se puede seguir **cargando a mano** una factura que ya se hizo en la web de ARCA, con
 su número y, si se quiere, el PDF. Las dos formas conviven.
@@ -436,7 +441,7 @@ En el detalle de cada presupuesto, **Avance real de obra** registra cuánto avan
 - **Cargar avance:** fecha, porcentaje **acumulado** (por ejemplo, 40% de la obra hasta esa fecha) y el origen: **cargado a mano** o **certificado del cliente** (con su número y estado: presentado, aprobado o rechazado), con el certificado adjunto si lo tenés.
 - **El avance vigente** es la última medición que **cuenta**: las cargadas a mano y los certificados **aprobados**. Un certificado presentado todavía no cuenta y uno rechazado nunca.
 - **Es acumulado:** no puede ser menor que el de una medición anterior (ni mayor que el de una posterior).
-- **"Facturado > avance real"** es un aviso informativo: aparece cuando lo facturado de mano de obra supera el avance real vigente (también en el listado de Por facturar). No bloquea nada.
+- **"Facturado > avance real"** es un aviso informativo: aparece cuando lo facturado de mano de obra supera el avance real vigente (también en el listado de Presupuestos por facturar). No bloquea nada.
 - Al armar una factura, cada línea puede **asociarse al avance** que se factura (por ejemplo, el del certificado). Es solo informativo: no cambia el saldo. Un avance asociado a una factura no se puede eliminar.
 
 ## Ajustes de precio (IPC, UOCRA…)
@@ -461,7 +466,7 @@ Cosas para saber:
 
 ## Facturar OCAs
 
-Una **OCA aprobada** (horas hombre o de grúa) se puede facturar sin pasar por un presupuesto. Desde **Nueva factura** elegí el cliente y tildá las OCA que cobra la factura (también se pueden sumar desde el armado, con **Agregar una OCA del cliente**, y mezclarlas con presupuestos del mismo cliente).
+Una **OCA aprobada** (horas hombre o de grúa) se puede facturar sin pasar por un presupuesto. El camino principal es la pestaña **OCAs por facturar**: lista las OCA aprobadas de **todos los clientes** que todavía no tienen una factura vigente, con su importe, sus horas y, si falta algo para poder facturarla, el motivo (por ejemplo "el presupuesto de la OCA todavía no está aprobado" o "no tiene el valor hora cargado"). Se puede buscar por N° de OCA, cliente o proyecto, filtrar por cliente y tipo, y dejar solo las **listas para facturar**. El botón **Facturar** de cada fila abre la factura con esa OCA ya cargada; si tildás varias del **mismo cliente** (una factura es de un solo cliente), **Facturar N seleccionadas** las cobra juntas. Al guardar la factura, las OCA salen de la lista; si se anula la factura, vuelven a aparecer. La otra forma es **Nueva factura**: elegí el cliente y tildá las OCA que cobra la factura (también se pueden sumar desde el armado, con **Agregar una OCA del cliente**, y mezclarlas con presupuestos del mismo cliente).
 
 - **Se factura entera:** una línea por OCA, sin porcentajes. El **importe sale de las horas y del valor hora de la OCA** con la misma cuenta del presupuesto de la pantalla de OCAs: horas hombre = (simples + 1,5 × al 50% + 2 × al 100%) × valor hora **más el total de los materiales con su margen** (si la OCA tiene materiales); grúa = horas de cada vehículo × su valor hora. No se escribe a mano, y la factura queda con el mismo monto que el presupuesto presentado.
 - **Cuándo se puede:** la OCA tiene que estar **aprobada**; si necesita presupuesto, el **presupuesto aprobado** también; y con el **valor hora cargado** (y, si tiene materiales, el **precio de los materiales**). Si falta algo, el listado lo dice.
