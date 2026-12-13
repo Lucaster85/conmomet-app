@@ -19,6 +19,22 @@ horas que se cargan en **Carga de Horas** sin elegir rubro caen en una bolsa apa
 **"Generales"**, que también se muestra ahí. Abajo de las bolsas por rubro se ve el total propio
 y el total consolidado (propio + subproyectos).
 
+### Rubros que no suman al total
+
+Para el sistema una hora es una hora, sea del tipo que sea. Lo que se configura es si un rubro **cuenta o no en el
+total de horas del proyecto**. En **Configuración → Rubros de Presupuesto**, al crear o editar un rubro de horas o de
+días, el interruptor **"Suma al total de horas del proyecto"** viene prendido; apagalo para rubros que se miden aparte,
+como las **horas de grúa**. Un rubro apagado:
+
+- **conserva su propia barra** (presupuestado vs. cargado) en el Resumen del proyecto y del adicional, con la marca
+  **"No suma al total"**;
+- **no entra en los totales**: ni lo cargado ni lo presupuestado de ese rubro se suman al **total propio**, al
+  **consolidado**, a las horas del listado de adicionales ni al **avance de horas** de Facturación (que compara lo
+  cargado contra lo presupuestado: los dos lados dejan afuera ese rubro).
+
+Todos los rubros existentes siguen sumando hasta que se apague el interruptor. Las horas tienen que cargarse en
+**Carga de Horas** eligiendo ese rubro; las que se cargan sin rubro caen en **"Generales"**, que siempre suma.
+
 Lo **cargado** de cada rubro es la suma de las **horas de los empleados** (aprobadas, con las horas con recargo
 ponderadas: una hora al 50% cuenta 1,5 y una al 100% cuenta 2, así que 7 horas con 1 al 50% suman 7,5) y las **horas
 manuales** (ver más abajo). Cuando un rubro tiene horas manuales, debajo de su barra se ve el

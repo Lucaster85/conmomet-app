@@ -150,6 +150,10 @@ horas. Las 9 horas se guardan en cada línea: si más adelante cambia el tipo de
 presupuestos ya armados no se alteran. En un rubro por días la tarifa del cliente queda expresada
 **por día**, sin conversión.
 
+Un rubro también se puede configurar para que **no sume al total de horas del proyecto** (por ejemplo, las horas de
+grúa): ver "Rubros que no suman al total" en el tema **Proyectos**. No cambia nada en el presupuesto: solo cómo se
+cuentan las horas cargadas en el proyecto.
+
 ### Detalle de mano de obra
 
 Al final del formulario (después del total y antes de las notas internas) hay un apartado

@@ -391,11 +391,19 @@ export default function ProjectDetailPage() {
             <Stack spacing={2} sx={{ mb: 3 }}>
               {project.hour_buckets.map((bucket) => (
                 <Box key={bucket.budget_item_type_id ?? 'general'}>
-                  <Typography variant="body2" fontWeight="medium" sx={{ mb: 0.5 }}>{bucket.item_type_name}</Typography>
+                  <Typography variant="body2" fontWeight="medium" sx={{ mb: 0.5 }}>
+                    {bucket.item_type_name}
+                    {bucket.counts_in_total === false && <Chip size="small" variant="outlined" color="warning" label="No suma al total" sx={{ ml: 1 }} />}
+                  </Typography>
                   <HourProgress consumed={bucket.consumed_hours} budgeted={bucket.budgeted_hours} manual={bucket.consumed_hours_manual} />
                 </Box>
               ))}
             </Stack>
+          )}
+          {(project.hour_buckets || []).some((b) => b.counts_in_total === false) && (
+            <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1.5 }}>
+              Los rubros marcados «No suma al total» (por ejemplo, horas de grúa) tienen su propia barra, pero no están incluidos en los totales de abajo.
+            </Typography>
           )}
           <Grid container spacing={3}>
             <Grid size={{ xs: 12, md: 6 }}>

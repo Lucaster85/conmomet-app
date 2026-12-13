@@ -252,7 +252,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       'presupuesto', 'obra', 'completado', 'cancelado', 'terminado', 'terminados',
       'ver terminados', 'no aparece',
       'horas', 'carga de horas', 'cargar horas', 'horas manuales', 'hora manual', 'carga manual',
-      'carga manual de horas', 'horas sin empleado', 'horas por rubro', 'rubro', 'bolsa de horas',
+      'carga manual de horas', 'horas sin empleado', 'horas por rubro', 'rubro', 'bolsa de horas', 'no suma al total', 'horas de grúa', 'horas de grua',
       'horas consumidas', 'consumido', 'estimar horas', 'estimacion', 'estimación',
       'cuanto llevo', 'cuánto llevó', 'anular horas', 'adicionales',
     ],

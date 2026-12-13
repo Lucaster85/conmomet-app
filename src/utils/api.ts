@@ -848,6 +848,8 @@ export interface HourBucket {
   consumed_hours: number;
   // La parte manual de consumed_hours, para mostrar el desglose. Sin budgets_read el backend no manda budgeted_hours.
   consumed_hours_manual?: number;
+  // false = el rubro no suma al total de horas del proyecto (ni lo presupuestado ni lo consumido); sigue teniendo su barra. Ausente = suma.
+  counts_in_total?: boolean;
 }
 
 export interface Project {
@@ -1368,6 +1370,8 @@ export interface BudgetItemType {
   unit_label: string;
   display_order: number;
   is_active: boolean;
+  // false = las horas de este rubro tienen su propia barra pero NO suman al total de horas del proyecto (ej: grúa, FLOWS.md §101). Los rubros de siempre suman.
+  counts_in_project_total?: boolean;
 }
 
 export interface CreateBudgetItemTypeData {
@@ -1377,6 +1381,7 @@ export interface CreateBudgetItemTypeData {
   unit_label?: string;
   display_order?: number;
   is_active?: boolean;
+  counts_in_project_total?: boolean;
 }
 
 export class BudgetItemTypeService {
@@ -5865,7 +5870,7 @@ export interface BillableBudget {
 
 export interface IvaInfo { rates: number[]; default_rate: number }
 
-export interface HourBucket { budget_item_type_id: number | null; item_type_name: string; budgeted_hours: number; consumed_hours: number }
+export interface HourBucket { budget_item_type_id: number | null; item_type_name: string; budgeted_hours: number; consumed_hours: number; counts_in_total?: boolean }
 
 // OC del cliente, cauciones y documentos extra del presupuesto (FLOWS.md §69).
 export type PurchaseOrderConcept = 'materials' | 'labor' | 'all';

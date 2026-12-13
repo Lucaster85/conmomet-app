@@ -665,7 +665,10 @@ export default function AdditionalDetailPage() {
           <Stack spacing={2} sx={{ mt: 2 }}>
             {(additional.hour_buckets || []).map((bucket) => (
               <Box key={bucket.budget_item_type_id ?? 'general'}>
-                <Typography variant="body2" fontWeight="medium" sx={{ mb: 0.5 }}>{bucket.item_type_name}</Typography>
+                <Typography variant="body2" fontWeight="medium" sx={{ mb: 0.5 }}>
+                  {bucket.item_type_name}
+                  {bucket.counts_in_total === false && <Chip size="small" variant="outlined" color="warning" label="No suma al total" sx={{ ml: 1 }} />}
+                </Typography>
                 <HourProgress consumed={bucket.consumed_hours} budgeted={hasBudgetsRead ? bucket.budgeted_hours : undefined} manual={bucket.consumed_hours_manual} />
               </Box>
             ))}
