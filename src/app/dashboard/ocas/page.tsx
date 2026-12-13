@@ -1032,7 +1032,7 @@ export default function OcasPage() {
   const budgetCost = (oca: Oca) => laborCost(oca) + materialsTotal(oca);
 
   // Presupuesto de OCA de grúa: más simple que el de horas hombre — no hay recargos por hora
-  // extra, es horas totales de grúa (sin distinguir simples/50%/100%) por valor hora. A
+  // extra, es horas trabajadas de grúa (sin distinguir simples/50%/100%) por valor hora. A
   // diferencia de horas hombre, cada vehículo puede tener un precio distinto (ver
   // OcaLine.hourly_rate), así que se agrupa por día Y vehículo, no solo por día.
   type CraneBudgetDayRow = {
@@ -1068,7 +1068,8 @@ export default function OcasPage() {
             .map(l => (modifiedLines[l.id] !== undefined ? modifiedLines[l.id] : l.task) || '')
             .filter(t => t.trim() !== '')
         ));
-        const hours = groupLines.reduce((acc, l) => acc + Number(l.regular_hours || 0) + Number(l.overtime_50_hours || 0) + Number(l.overtime_100_hours || 0), 0);
+        // regular_hours ya es el total trabajado (los recargos están adentro, FLOWS.md §100): no se suman otra vez.
+        const hours = groupLines.reduce((acc, l) => acc + Number(l.regular_hours || 0), 0);
         const rate = Number(groupLines.find(l => l.hourly_rate)?.hourly_rate || 0);
         return {
           date: first.date,

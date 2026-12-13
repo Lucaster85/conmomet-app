@@ -48,7 +48,8 @@ export default function PortalTimeEntries() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const totalNormal = entries.reduce((acc, curr) => acc + (Number(curr.regular_hours) || 0), 0);
+  // regular_hours es el total trabajado y los recargos son un subconjunto: las normales son el total menos lo que lleva recargo (igual que cada fila).
+  const totalNormal = entries.reduce((acc, curr) => acc + (Number(curr.regular_hours) || 0) - (Number(curr.overtime_50_hours) || 0) - (Number(curr.overtime_100_hours) || 0), 0);
   const totalExtra = entries.reduce((acc, curr) => acc + (Number(curr.overtime_50_hours) || 0) + (Number(curr.overtime_100_hours) || 0), 0);
 
   return (

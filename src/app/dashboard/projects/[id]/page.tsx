@@ -84,6 +84,16 @@ function formatDateDisplay(dateStr: string): string {
   return `${d}/${m}/${y.slice(2)}`;
 }
 
+// Horas de un registro (FLOWS.md §100): `regular_hours` es el TOTAL trabajado (salida − entrada) y las horas al 50% / 100% son un SUBCONJUNTO de ese total que lleva
+// recargo, no horas de más. 11 hs con 2 al 50% son 9 simples + 2 al 50% — misma lógica que la gestión de horas de OCAs.
+function formatEntryHours(value: number | string | null | undefined) {
+  return (Number(value) || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+}
+
+function entrySimpleHours(entry: Pick<TimeEntry, 'regular_hours' | 'overtime_50_hours' | 'overtime_100_hours'>) {
+  return formatEntryHours(Math.max(0, Number(entry.regular_hours || 0) - Number(entry.overtime_50_hours || 0) - Number(entry.overtime_100_hours || 0)));
+}
+
 function renderProgress(consumed: number, budgeted: number) {
   if (!budgeted || budgeted <= 0) return <Typography variant="body2">{consumed.toFixed(1)} hs</Typography>;
   const percentage = Math.min((consumed / budgeted) * 100, 100);
@@ -528,9 +538,9 @@ export default function ProjectDetailPage() {
                         <Chip size="small" label={e.status} />
                       </Box>
                       <Stack direction="row" spacing={2} mt={1}>
-                        <Typography variant="body2">Reg.: <strong>{e.regular_hours}</strong></Typography>
-                        <Typography variant="body2">50%: <strong>{e.overtime_50_hours}</strong></Typography>
-                        <Typography variant="body2">100%: <strong>{e.overtime_100_hours}</strong></Typography>
+                        <Typography variant="body2">Simples: <strong>{entrySimpleHours(e)}</strong></Typography>
+                        <Typography variant="body2">50%: <strong>{formatEntryHours(e.overtime_50_hours)}</strong></Typography>
+                        <Typography variant="body2">100%: <strong>{formatEntryHours(e.overtime_100_hours)}</strong></Typography>
                       </Stack>
                       {e.notes && (
                         <Typography variant="body2" color="text.secondary" mt={1}>
@@ -550,7 +560,7 @@ export default function ProjectDetailPage() {
                         <TableCell><strong>Fecha</strong></TableCell>
                         <TableCell><strong>Empleado</strong></TableCell>
                         <TableCell><strong>Proyecto</strong></TableCell>
-                        <TableCell align="right"><strong>Reg.</strong></TableCell>
+                        <TableCell align="right"><strong>Simples</strong></TableCell>
                         <TableCell align="right"><strong>50%</strong></TableCell>
                         <TableCell align="right"><strong>100%</strong></TableCell>
                         <TableCell><strong>Tarea</strong></TableCell>
@@ -563,9 +573,9 @@ export default function ProjectDetailPage() {
                           <TableCell>{e.date}</TableCell>
                           <TableCell>{e.employee ? `${e.employee.lastname}, ${e.employee.name}` : '—'}</TableCell>
                           <TableCell>{e.project ? `${e.project.code}` : '—'}</TableCell>
-                          <TableCell align="right">{e.regular_hours}</TableCell>
-                          <TableCell align="right">{e.overtime_50_hours}</TableCell>
-                          <TableCell align="right">{e.overtime_100_hours}</TableCell>
+                          <TableCell align="right">{entrySimpleHours(e)}</TableCell>
+                          <TableCell align="right">{formatEntryHours(e.overtime_50_hours)}</TableCell>
+                          <TableCell align="right">{formatEntryHours(e.overtime_100_hours)}</TableCell>
                           <TableCell>{e.notes || '—'}</TableCell>
                           <TableCell>{e.status}</TableCell>
                         </TableRow>

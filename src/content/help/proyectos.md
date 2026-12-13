@@ -19,9 +19,14 @@ horas que se cargan en **Carga de Horas** sin elegir rubro caen en una bolsa apa
 **"Generales"**, que también se muestra ahí. Abajo de las bolsas por rubro se ve el total propio
 y el total consolidado (propio + subproyectos).
 
-Lo **cargado** de cada rubro es la suma de las **horas de los empleados** (aprobadas) y las **horas
+Lo **cargado** de cada rubro es la suma de las **horas de los empleados** (aprobadas, con las horas con recargo
+ponderadas: una hora al 50% cuenta 1,5 y una al 100% cuenta 2, así que 7 horas con 1 al 50% suman 7,5) y las **horas
 manuales** (ver más abajo). Cuando un rubro tiene horas manuales, debajo de su barra se ve el
 desglose, por ejemplo "20 hs empleados + 15 hs manuales".
+
+La lista **Horas Cargadas** de la pestaña Horas muestra cada registro en **Simples / 50% / 100%**: las horas con
+recargo están *dentro* de lo trabajado, así que 11 horas con 2 al 50% se ven como **9 simples + 2 al 50%** (la misma
+lógica que la gestión de horas de las OCAs).
 
 ## Horas manuales
 
