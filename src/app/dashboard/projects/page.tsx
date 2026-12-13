@@ -23,6 +23,11 @@ import {
 import { useAuth } from '../../../utils/auth';
 import QuoteRequestFilesButton from '../../../components/projects/QuoteRequestFilesButton';
 import ClientBudgetNumberLabel from '../../../components/budgets/ClientBudgetNumberLabel';
+import { peekListReturn, saveListReturn, useRestoreScroll } from '../../../utils/listReturn';
+
+// Lo que se recuerda al ir a un detalle y volver (FLOWS.md §103).
+interface ProjectsListFilters { search: string; clientId: string; plantId: string; status: string; includeClosed: boolean }
+const LIST_KEY = 'projects';
 
 const COMPLIANCE_CHIP: Record<string, { label: string; color: 'success' | 'warning' | 'error' }> = {
   compliant: { label: '🟢', color: 'success' },
@@ -45,22 +50,34 @@ export default function ProjectsPage() {
     ? ((user as unknown as Record<string, unknown>).permissions as string[])
     : [];
   const hasBudgetsRead = userPermissions.includes('admin_granted') || userPermissions.includes('budgets_read');
-  const [projects, setProjects] = useState<Project[]>([]);
+  // Al volver de un detalle el listado arranca con los filtros, las filas y el scroll de cuando se salió; las filas se actualizan en segundo plano (sin spinner).
+  const [saved] = useState(() => peekListReturn<ProjectsListFilters, Project[]>(LIST_KEY));
+  useRestoreScroll(LIST_KEY, saved);
+  const [projects, setProjects] = useState<Project[]>(saved ? saved.data : []);
   const [clients, setClients] = useState<Client[]>([]);
   const [plants, setPlants] = useState<Plant[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!saved);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
   // Filtros del listado — consultan al servidor (ver FLOWS.md flujo 39).
-  const [search, setSearch] = useState('');
-  const [filterClientId, setFilterClientId] = useState('');
-  const [filterPlantId, setFilterPlantId] = useState('');
-  const [filterStatus, setFilterStatus] = useState('');
-  const [includeClosed, setIncludeClosed] = useState(false);
+  const [search, setSearch] = useState(saved ? saved.filters.search : '');
+  const [filterClientId, setFilterClientId] = useState(saved ? saved.filters.clientId : '');
+  const [filterPlantId, setFilterPlantId] = useState(saved ? saved.filters.plantId : '');
+  const [filterStatus, setFilterStatus] = useState(saved ? saved.filters.status : '');
+  const [includeClosed, setIncludeClosed] = useState(saved ? saved.filters.includeClosed : false);
   const hasActiveFilters = !!(search || filterClientId || filterPlantId || filterStatus || includeClosed);
   const clearFilters = () => {
     setSearch(''); setFilterClientId(''); setFilterPlantId(''); setFilterStatus(''); setIncludeClosed(false);
+  };
+
+  // Sale del listado hacia otra pantalla (detalle del proyecto, presupuesto) recordando dónde se estaba para poder volver al mismo lugar.
+  const leaveTo = (path: string) => {
+    saveListReturn<ProjectsListFilters, Project[]>(LIST_KEY, {
+      filters: { search, clientId: filterClientId, plantId: filterPlantId, status: filterStatus, includeClosed },
+      data: projects,
+    });
+    router.push(path);
   };
 
   const [openDialog, setOpenDialog] = useState(false);
@@ -404,7 +421,7 @@ export default function ProjectsPage() {
                     </Typography>
                   </Box>
                   <Box>
-                    <IconButton size="small" color="secondary" onClick={() => router.push(`/dashboard/projects/${proj.id}`)}><DetailIcon fontSize="small" /></IconButton>
+                    <IconButton size="small" color="secondary" onClick={() => leaveTo(`/dashboard/projects/${proj.id}`)}><DetailIcon fontSize="small" /></IconButton>
                     <IconButton size="small" color="primary" onClick={() => handleOpenEdit(proj)}><EditIcon fontSize="small" /></IconButton>
                     <IconButton size="small" color="info" onClick={() => handleOpenTeam(proj)}><TeamIcon fontSize="small" /></IconButton>
                     <IconButton size="small" color="success" onClick={() => setCompleteDialog({ open: true, project: proj })} disabled={proj.status === 'completed' || proj.status === 'cancelled'}><CompleteIcon fontSize="small" /></IconButton>
@@ -421,7 +438,7 @@ export default function ProjectsPage() {
                       <ClientBudgetNumberLabel
                         clientBudgetNumber={proj.budget.client_budget_number}
                         number={proj.budget.number}
-                        onClick={() => router.push(`/dashboard/budgets?view=${proj.budget!.id}`)}
+                        onClick={() => leaveTo(`/dashboard/budgets?view=${proj.budget!.id}`)}
                       />
                     ) : (
                       <Typography variant="caption" color="text.secondary">Sin presupuesto</Typography>
@@ -503,7 +520,7 @@ export default function ProjectsPage() {
                               <ClientBudgetNumberLabel
                                 clientBudgetNumber={proj.budget.client_budget_number}
                                 number={proj.budget.number}
-                                onClick={() => router.push(`/dashboard/budgets?view=${proj.budget!.id}`)}
+                                onClick={() => leaveTo(`/dashboard/budgets?view=${proj.budget!.id}`)}
                               />
                             </Box>
                           </Tooltip>
@@ -513,7 +530,7 @@ export default function ProjectsPage() {
                       </TableCell>
                     )}
                     <TableCell align="center">
-                      <Tooltip title="Ver detalle"><IconButton size="small" color="secondary" onClick={() => router.push(`/dashboard/projects/${proj.id}`)}><DetailIcon fontSize="small" /></IconButton></Tooltip>
+                      <Tooltip title="Ver detalle"><IconButton size="small" color="secondary" onClick={() => leaveTo(`/dashboard/projects/${proj.id}`)}><DetailIcon fontSize="small" /></IconButton></Tooltip>
                       <Tooltip title="Editar"><IconButton size="small" color="primary" onClick={() => handleOpenEdit(proj)}><EditIcon fontSize="small" /></IconButton></Tooltip>
                       <Tooltip title="Equipo"><IconButton size="small" color="info" onClick={() => handleOpenTeam(proj)}><TeamIcon fontSize="small" /></IconButton></Tooltip>
                       <Tooltip title="Finalizar Proyecto">
