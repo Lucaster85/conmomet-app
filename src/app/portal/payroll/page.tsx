@@ -104,7 +104,10 @@ export default function PortalPayroll() {
                       <>
                         <Grid size={{ xs: 6 }}>
                           <Typography variant="caption" color="text.secondary">Horas Normales</Typography>
-                          <Typography variant="body2" fontWeight={500}>{payroll.total_regular_hours}</Typography>
+                          {/* total_regular_hours es el total trabajado y los recargos están adentro (FLOWS.md §100): normales = total − recargos, igual que la pantalla de liquidación. */}
+                          <Typography variant="body2" fontWeight={500}>
+                            {Math.max(0, Number(payroll.total_regular_hours || 0) - Number(payroll.total_overtime_50_hours || 0) - Number(payroll.total_overtime_100_hours || 0)).toLocaleString('es-AR', { maximumFractionDigits: 2 })}
+                          </Typography>
                         </Grid>
                         <Grid size={{ xs: 6 }}>
                           <Typography variant="caption" color="text.secondary">Horas Extras</Typography>
