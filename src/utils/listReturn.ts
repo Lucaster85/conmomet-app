@@ -32,29 +32,45 @@ export function peekListReturn<F, D>(key: string): SavedListState<F, D> | null {
   return saved as SavedListState<F, D>;
 }
 
-// El router de Next sube al tope de la página DESPUÉS de montar la nueva (en un efecto del layout, que corre luego de los de la página). Un solo scrollTo se pisaría, así que se
-// reintenta unos instantes; apenas la persona toca el scroll, el mouse o el teclado se deja de insistir.
-const RETRY_DELAYS_MS = [0, 50, 150, 300, 600];
+// El router de Next sube al tope de la página DESPUÉS de montar la nueva (en un efecto del layout, que corre luego de los de la página), el navegador puede intentar su propia
+// restauración al volver con "atrás", y el listado todavía puede estar acomodándose. Un solo scrollTo (o unos pocos reintentos fijos) se pisa, así que durante unos segundos se
+// vuelve a llevar el scroll a su lugar en cada cuadro mientras se aleje del objetivo. Apenas la persona toca la rueda, la pantalla, el mouse o el teclado se deja de insistir.
+const RESTORE_WINDOW_MS = 3000;
+const TOLERANCE_PX = 2;
 const USER_INPUT_EVENTS = ['wheel', 'touchstart', 'keydown', 'mousedown'];
 
 /** Lleva el scroll a donde estaba al salir del listado y, ya restaurado, descarta lo guardado. `saved` es lo que devolvió `peekListReturn` al montar. */
 export function useRestoreScroll(key: string, saved: { scrollY: number } | null): void {
   const targetY = saved ? saved.scrollY : null;
   useEffect(() => {
-    if (targetY === null) return undefined;
+    if (targetY === null) {
+      if (process.env.NODE_ENV !== 'production') console.info(`[listReturn] "${key}": no hay estado guardado, el listado arranca limpio`);
+      return undefined;
+    }
     let stopped = false;
-    const apply = () => {
-      if (!stopped) window.scrollTo({ top: targetY, behavior: 'instant' as ScrollBehavior });
-    };
+    let frame = 0;
+    const startedAt = performance.now();
+    // Mientras se restaura, el navegador no tiene que hacer su propia restauración del scroll (compite con esta).
+    const previousRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    if (process.env.NODE_ENV !== 'production') console.info(`[listReturn] restaurando "${key}" a scrollY=${targetY}`);
+
     const stop = () => { stopped = true; };
     USER_INPUT_EVENTS.forEach((name) => window.addEventListener(name, stop, { passive: true, once: true }));
-    apply();
-    const timers = RETRY_DELAYS_MS.map((delay) => setTimeout(apply, delay));
-    const discard = setTimeout(() => store.delete(key), 1000);
+
+    const tick = () => {
+      if (stopped) return;
+      if (Math.abs(window.scrollY - targetY) > TOLERANCE_PX) window.scrollTo({ top: targetY, behavior: 'instant' as ScrollBehavior });
+      if (performance.now() - startedAt < RESTORE_WINDOW_MS) frame = requestAnimationFrame(tick);
+    };
+    tick();
+    // Se descarta recién cuando terminó de restaurar: si el listado se vuelve a montar antes (por ejemplo, el modo estricto de desarrollo), todavía lo encuentra.
+    const discard = setTimeout(() => store.delete(key), RESTORE_WINDOW_MS + 500);
     return () => {
       stopped = true;
-      timers.forEach(clearTimeout);
+      cancelAnimationFrame(frame);
       clearTimeout(discard);
+      window.history.scrollRestoration = previousRestoration;
       USER_INPUT_EVENTS.forEach((name) => window.removeEventListener(name, stop));
     };
   }, [key, targetY]);
