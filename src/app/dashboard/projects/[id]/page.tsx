@@ -26,6 +26,7 @@ import HourProgress from '../../../../components/projects/HourProgress';
 import QuoteRequestFilesButton from '../../../../components/projects/QuoteRequestFilesButton';
 import IconTileGrid, { IconTileItem } from '../../../../components/common/IconTileGrid';
 import GearSpinner from '../../../../components/GearSpinner';
+import { useBudgetPreview } from '../../../../components/budgets/useBudgetPreview';
 import TotalWithTax from '../../../../components/budgets/TotalWithTax';
 import {
   Project, ProjectService, TimeEntry, TimeEntryService, BudgetCurrency, HourBucket,
@@ -150,6 +151,10 @@ export default function ProjectDetailPage() {
   const [focusedObsRow, setFocusedObsRow] = useState<number | null>(null);
 
   // Toast notification
+  // «Ver presupuesto» abre la vista del presupuesto acá mismo (FLOWS.md §104).
+  const { openBudgetPreview, openingBudgetPreview, budgetPreviewDialog } = useBudgetPreview({
+    onError: (message) => setSnackbar({ open: true, message, severity: 'error' }),
+  });
   const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' }>({
     open: false, message: '', severity: 'success',
   });
@@ -881,7 +886,10 @@ export default function ProjectDetailPage() {
             <Box>
               <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
                 <Typography variant="h6">Presupuesto {project.budget.number}</Typography>
-                <Button size="small" onClick={() => router.push('/dashboard/budgets')}>Ver en módulo de Presupuestos</Button>
+                <Box display="flex" gap={1}>
+                  <Button size="small" variant="outlined" disabled={openingBudgetPreview} onClick={() => openBudgetPreview(project.budget!.id)}>Ver presupuesto</Button>
+                  <Button size="small" onClick={() => router.push(`/dashboard/budgets?view=${project.budget!.id}`)}>Ver en módulo de Presupuestos</Button>
+                </Box>
               </Box>
               <Typography variant="body2" color="text.secondary">{project.budget.title}</Typography>
               {project.budget.work_order_number && (
@@ -1339,6 +1347,8 @@ export default function ProjectDetailPage() {
           {snackbar.message}
         </Alert>
       </Snackbar>
+
+      {budgetPreviewDialog}
     </Box>
   );
 }

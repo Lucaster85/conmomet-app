@@ -23,6 +23,7 @@ import {
 import { useAuth } from '../../../utils/auth';
 import QuoteRequestFilesButton from '../../../components/projects/QuoteRequestFilesButton';
 import ClientBudgetNumberLabel from '../../../components/budgets/ClientBudgetNumberLabel';
+import { useBudgetPreview } from '../../../components/budgets/useBudgetPreview';
 import { peekListReturn, saveListReturn, useRestoreScroll } from '../../../utils/listReturn';
 
 // Lo que se recuerda al ir a un detalle y volver (FLOWS.md §103).
@@ -79,6 +80,9 @@ export default function ProjectsPage() {
     });
     router.push(path);
   };
+
+  // El N° de presupuesto abre la vista del presupuesto acá mismo (FLOWS.md §104), sin ir al módulo de Presupuestos.
+  const { openBudgetPreview, budgetPreviewDialog } = useBudgetPreview({ onError: setError, navigate: leaveTo });
 
   const [openDialog, setOpenDialog] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
@@ -438,7 +442,7 @@ export default function ProjectsPage() {
                       <ClientBudgetNumberLabel
                         clientBudgetNumber={proj.budget.client_budget_number}
                         number={proj.budget.number}
-                        onClick={() => leaveTo(`/dashboard/budgets?view=${proj.budget!.id}`)}
+                        onClick={() => openBudgetPreview(proj.budget!.id)}
                       />
                     ) : (
                       <Typography variant="caption" color="text.secondary">Sin presupuesto</Typography>
@@ -520,7 +524,7 @@ export default function ProjectsPage() {
                               <ClientBudgetNumberLabel
                                 clientBudgetNumber={proj.budget.client_budget_number}
                                 number={proj.budget.number}
-                                onClick={() => leaveTo(`/dashboard/budgets?view=${proj.budget!.id}`)}
+                                onClick={() => openBudgetPreview(proj.budget!.id)}
                               />
                             </Box>
                           </Tooltip>
@@ -819,6 +823,8 @@ export default function ProjectsPage() {
           <Button onClick={() => setTeamDialog({ open: false, project: null })}>Cerrar</Button>
         </DialogActions>
       </AppDialog>
+
+      {budgetPreviewDialog}
     </Box>
   );
 }

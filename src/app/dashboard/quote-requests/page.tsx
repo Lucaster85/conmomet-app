@@ -28,6 +28,7 @@ import {
 } from '../../../utils/api';
 import { useAuth } from '../../../utils/auth';
 import { useListReturn } from '../../../utils/listReturn';
+import { useBudgetPreview } from '../../../components/budgets/useBudgetPreview';
 
 // Lo que se recuerda al ir a otra pantalla (presupuestos) y volver (FLOWS.md §103).
 interface QuoteRequestsListFilters { search: string; clientId: string; status: string; assigneeId: string; due: '' | 'overdue' | 'due_soon'; includeClosed: boolean }
@@ -150,6 +151,9 @@ function QuoteRequestsPageContent() {
     });
     router.push(path);
   };
+
+  // Los chips y el botón de presupuesto abren la vista del presupuesto acá mismo (FLOWS.md §104). Crear un presupuesto desde el PC sí sigue yendo al módulo.
+  const { openBudgetPreview, budgetPreviewDialog } = useBudgetPreview({ onError: setError, navigate: leaveTo });
 
   const [openDialog, setOpenDialog] = useState(false);
   const [editing, setEditing] = useState<QuoteRequest | null>(null);
@@ -426,7 +430,7 @@ function QuoteRequestsPageContent() {
             color={b.status === 'rejected' ? 'error' : 'default'}
             variant={b.status === 'rejected' ? 'outlined' : 'filled'}
             clickable
-            onClick={() => leaveTo(`/dashboard/budgets?view=${b.id}`)}
+            onClick={() => openBudgetPreview(b.id)}
           />
         </Tooltip>
       ))}
@@ -717,7 +721,7 @@ function QuoteRequestsPageContent() {
             <Button
               variant="outlined"
               startIcon={<BudgetIcon />}
-              onClick={() => leaveTo(`/dashboard/budgets?view=${editingLiveBudget.id}`)}
+              onClick={() => openBudgetPreview(editingLiveBudget.id)}
             >
               Ver Presupuesto
             </Button>
@@ -810,6 +814,8 @@ function QuoteRequestsPageContent() {
           </Button>
         </DialogActions>
       </AppDialog>
+
+      {budgetPreviewDialog}
     </Box>
   );
 }

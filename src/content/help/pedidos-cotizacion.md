@@ -253,6 +253,10 @@ que se carga al enviarlo o después desde el listado de Presupuestos), el chip l
 código, por ejemplo `PRES-2026-012 · Cli 4500-77`. **No es el N° de Cotización del Cliente** de arriba:
 ese identifica el pedido; el otro, cada presupuesto que sale de él.
 
+Tocar un chip de presupuesto (o **«Ver Presupuesto»**, dentro del pedido) abre la **vista del presupuesto en una
+ventana**, sin salir de Pedidos de Cotización. Es de solo lectura; el botón **«Abrir en Presupuestos»** lleva al módulo
+para editarlo, enviarlo o seguir su ciclo.
+
 ## Quién puede hacer qué
 
 - **Gerencia** (quien gestiona pedidos): carga el pedido, lo edita, elige y cambia

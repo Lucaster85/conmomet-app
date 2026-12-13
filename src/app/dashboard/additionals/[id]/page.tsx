@@ -28,6 +28,7 @@ import {
 } from '../../../../utils/api';
 import { useAuth } from '../../../../utils/auth';
 import { ConflictError } from '../../../../utils/apiErrors';
+import { useBudgetPreview } from '../../../../components/budgets/useBudgetPreview';
 import { findPrice } from '../../../../utils/materialPrices';
 import { formatMoney } from '../../../../utils/billing';
 import { BUDGET_STATUS_CHIP, PROJECT_STATUS_LABELS } from '../../../../utils/additionalStatus';
@@ -107,6 +108,8 @@ export default function AdditionalDetailPage() {
   const [savingMaterials, setSavingMaterials] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  // Los números de presupuesto abren la vista del presupuesto acá mismo (FLOWS.md §104), sin ir al módulo de Presupuestos.
+  const { openBudgetPreview, budgetPreviewDialog } = useBudgetPreview({ onError: setError });
   const [quickAdd, setQuickAdd] = useState<QuickAdd>(closedQuickAdd());
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [creatingBudget, setCreatingBudget] = useState(false);
@@ -473,7 +476,7 @@ export default function AdditionalDetailPage() {
             <Chip size="small" label={PROJECT_STATUS_LABELS[additional.status]} color={additional.status === 'active' ? 'success' : 'default'} />
             {budget && budgetChip && (hasBudgetsRead ? (
               <Chip size="small" icon={<BudgetIcon />} clickable label={`${budget.number} · ${budgetChip.label}`} color={budgetChip.color}
-                onClick={() => router.push(`/dashboard/budgets?view=${budget.id}`)} />
+                onClick={() => openBudgetPreview(budget.id)} />
             ) : (
               <Chip size="small" label={`${budget.number} · ${budgetChip.label}`} color={budgetChip.color} />
             ))}
@@ -716,7 +719,7 @@ export default function AdditionalDetailPage() {
                   <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
                     <Box display="flex" alignItems="center" gap={1} flexWrap="wrap">
                       {hasBudgetsRead
-                        ? <Link component="button" underline="hover" variant="body2" fontWeight={600} onClick={() => router.push(`/dashboard/budgets?view=${b.id}`)}>{b.number}</Link>
+                        ? <Link component="button" underline="hover" variant="body2" fontWeight={600} onClick={() => openBudgetPreview(b.id)}>{b.number}</Link>
                         : <Typography variant="body2" fontWeight={600}>{b.number}</Typography>}
                       <Chip size="small" label={cfg.label} color={cfg.color} />
                     </Box>
@@ -792,6 +795,8 @@ export default function AdditionalDetailPage() {
           <Button onClick={handleDelete} color="error" variant="contained">Eliminar</Button>
         </DialogActions>
       </AppDialog>
+
+      {budgetPreviewDialog}
     </Box>
   );
 }

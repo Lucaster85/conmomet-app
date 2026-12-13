@@ -147,8 +147,10 @@ La barra busca por:
 El listado destaca el **N° de presupuesto del cliente**, igual que **Facturación**; debajo, más chico,
 va nuestro número de presupuesto. Si el presupuesto no tiene el número del cliente cargado, dice
 **«Sin N° de pres. cliente»** en gris. Tocando nuestro número se abre la vista **Ver / Imprimir** del
-presupuesto. Si el proyecto no tiene presupuesto, dice «Sin presupuesto». La columna solo la ve quien
-puede ver **Presupuestos**.
+presupuesto **en una ventana, sin salir de Proyectos** (es de solo lectura; trae el botón **«Abrir en
+Presupuestos»** para seguir en el módulo, donde se edita o se envía). Lo mismo en la ficha del proyecto,
+pestaña **Presupuesto**, con el botón **«Ver presupuesto»**. Si el proyecto no tiene presupuesto, dice
+«Sin presupuesto». La columna solo la ve quien puede ver **Presupuestos**.
 
 ## N° de cotización del cliente
 
