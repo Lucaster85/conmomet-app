@@ -19,9 +19,45 @@ horas que se cargan en **Carga de Horas** sin elegir rubro caen en una bolsa apa
 **"Generales"**, que también se muestra ahí. Abajo de las bolsas por rubro se ve el total propio
 y el total consolidado (propio + subproyectos).
 
-Lo **cargado** de cada rubro es la suma de las **horas de los empleados** (aprobadas) y las **horas
+### Cómo leer cada barra: simples, al 50% y al 100%
+
+Dentro de cada barra, lo **cargado** se pinta en tres colores según el tipo de hora, sobre el fondo verde claro de lo
+presupuestado:
+
+- **Verde**: horas **simples** (también las horas manuales).
+- **Ámbar**: horas con **recargo del 50%**.
+- **Violeta**: horas con **recargo del 100%**.
+
+Abajo de la barra, una leyenda cuenta las **horas reales** de cada tipo, por ejemplo "30 hs simples · 10 hs al 50% · 5 hs
+al 100%". Ojo con el largo de cada tramo: en lo cargado del proyecto una hora al 50% **pesa 1,5** y una al 100% **pesa 2**,
+así que ese ejemplo ocupa 30 + 15 + 10 = **55 hs** de la bolsa (es lo que dice el número de la barra). Si no hay horas con
+recargo, la barra es toda verde y no hay leyenda. Si lo cargado supera lo presupuestado, el número se ve en rojo y la barra
+queda con borde rojo. Los totales (propio y consolidado) se leen igual, sumando solo los rubros que cuentan.
+
+### Rubros que no suman al total
+
+Para el sistema una hora es una hora, sea del tipo que sea. Lo que se configura es si un rubro **cuenta o no en el
+total de horas del proyecto**. En **Configuración → Rubros de Presupuesto**, al crear o editar un rubro de horas o de
+días, el interruptor **"Suma al total de horas del proyecto"** viene prendido; apagalo para rubros que se miden aparte,
+como las **horas de grúa**. Un rubro apagado:
+
+- **conserva su propia barra** (presupuestado vs. cargado) en el Resumen del proyecto y del adicional, con la marca
+  **"No suma al total"**;
+- **no entra en los totales**: ni lo cargado ni lo presupuestado de ese rubro se suman al **total propio**, al
+  **consolidado**, a las horas del listado de adicionales ni al **avance de horas** de Facturación (que compara lo
+  cargado contra lo presupuestado: los dos lados dejan afuera ese rubro).
+
+Todos los rubros existentes siguen sumando hasta que se apague el interruptor. Las horas tienen que cargarse en
+**Carga de Horas** eligiendo ese rubro; las que se cargan sin rubro caen en **"Generales"**, que siempre suma.
+
+Lo **cargado** de cada rubro es la suma de las **horas de los empleados** (aprobadas, con las horas con recargo
+ponderadas: una hora al 50% cuenta 1,5 y una al 100% cuenta 2, así que 7 horas con 1 al 50% suman 7,5) y las **horas
 manuales** (ver más abajo). Cuando un rubro tiene horas manuales, debajo de su barra se ve el
 desglose, por ejemplo "20 hs empleados + 15 hs manuales".
+
+La lista **Horas Cargadas** de la pestaña Horas muestra cada registro en **Simples / 50% / 100%**: las horas con
+recargo están *dentro* de lo trabajado, así que 11 horas con 2 al 50% se ven como **9 simples + 2 al 50%** (la misma
+lógica que la gestión de horas de las OCAs).
 
 ## Horas manuales
 
@@ -111,8 +147,10 @@ La barra busca por:
 El listado destaca el **N° de presupuesto del cliente**, igual que **Facturación**; debajo, más chico,
 va nuestro número de presupuesto. Si el presupuesto no tiene el número del cliente cargado, dice
 **«Sin N° de pres. cliente»** en gris. Tocando nuestro número se abre la vista **Ver / Imprimir** del
-presupuesto. Si el proyecto no tiene presupuesto, dice «Sin presupuesto». La columna solo la ve quien
-puede ver **Presupuestos**.
+presupuesto **en una ventana, sin salir de Proyectos** (es de solo lectura; trae el botón **«Abrir en
+Presupuestos»** para seguir en el módulo, donde se edita o se envía). Lo mismo en la ficha del proyecto,
+pestaña **Presupuesto**, con el botón **«Ver presupuesto»**. Si el proyecto no tiene presupuesto, dice
+«Sin presupuesto». La columna solo la ve quien puede ver **Presupuestos**.
 
 ## N° de cotización del cliente
 

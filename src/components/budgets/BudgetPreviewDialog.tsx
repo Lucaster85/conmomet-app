@@ -5,7 +5,7 @@ import {
   TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography,
 } from '@mui/material';
 import {
-  EditOutlined as EditIcon, PrintOutlined as PrintIcon, SendOutlined as SendIcon, TableChartOutlined as ExcelIcon,
+  EditOutlined as EditIcon, OpenInNewOutlined as OpenIcon, PrintOutlined as PrintIcon, SendOutlined as SendIcon, TableChartOutlined as ExcelIcon,
 } from '@mui/icons-material';
 import AppDialog from '../common/AppDialog';
 import GearSpinner from '../GearSpinner';
@@ -32,11 +32,13 @@ interface BudgetPreviewDialogProps {
   onSend?: (budget: Budget) => void;
   // Solo ver (desde Facturación, FLOWS.md §98): no guarda "Unificar ítems" ni deja tocar los archivos.
   readOnly?: boolean;
+  // Si se pasa, aparece «Abrir en Presupuestos» (FLOWS.md §104): quien llegó a la vista desde otra pantalla puede seguir en el módulo, donde se edita, se envía o se sigue el ciclo.
+  onOpenInBudgets?: (budget: Budget) => void;
 }
 
 // Vista Ver / Imprimir del presupuesto — mismo patrón que OCAs y Liquidación: window.print() sobre .print-area.
 export default function BudgetPreviewDialog({
-  budget, onClose, onError, onBudgetChange, onEdit, onSend, readOnly = false,
+  budget, onClose, onError, onBudgetChange, onEdit, onSend, readOnly = false, onOpenInBudgets,
 }: BudgetPreviewDialogProps) {
   const { appName, label: environmentLabel } = useAppEnvironment();
   const { user } = useAuth();
@@ -318,6 +320,9 @@ export default function BudgetPreviewDialog({
           >
             Enviar
           </Button>
+        )}
+        {onOpenInBudgets && printBudget && (
+          <Button variant="outlined" startIcon={<OpenIcon />} onClick={() => onOpenInBudgets(printBudget)}>Abrir en Presupuestos</Button>
         )}
         <Button onClick={onClose}>Cerrar</Button>
         {/* Sin budget_prices_read la vista no incluye la mano de obra: imprimirla daría un presupuesto incompleto. */}

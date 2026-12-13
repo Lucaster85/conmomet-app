@@ -12,7 +12,7 @@ import { AddOutlined as AddIcon, EditOutlined as EditIcon, DeleteOutlined as Del
 import { BudgetItemType, BudgetItemTypeService, CreateBudgetItemTypeData } from '../../../utils/api';
 import { HOURS_PER_DAY } from '../../../utils/laborFormat';
 
-const emptyForm = (): CreateBudgetItemTypeData => ({ name: '', unit_type: 'hours', unit_label: 'hs', display_order: 0, is_active: true });
+const emptyForm = (): CreateBudgetItemTypeData => ({ name: '', unit_type: 'hours', unit_label: 'hs', display_order: 0, is_active: true, counts_in_project_total: true });
 
 export default function BudgetItemTypesPage() {
   const [items, setItems] = useState<BudgetItemType[]>([]);
@@ -49,7 +49,7 @@ export default function BudgetItemTypesPage() {
 
   const handleOpenEdit = (item: BudgetItemType) => {
     setEditingItem(item);
-    setForm({ name: item.name, unit_type: item.unit_type, unit_label: item.unit_label, display_order: item.display_order, is_active: item.is_active });
+    setForm({ name: item.name, unit_type: item.unit_type, unit_label: item.unit_label, display_order: item.display_order, is_active: item.is_active, counts_in_project_total: item.counts_in_project_total !== false });
     setOpenDialog(true);
   };
 
@@ -136,7 +136,14 @@ export default function BudgetItemTypesPage() {
             ) : (
               items.map((item) => (
                 <TableRow key={item.id} hover>
-                  <TableCell><Typography fontWeight="medium">{item.name}</Typography></TableCell>
+                  <TableCell>
+                    <Typography fontWeight="medium">{item.name}</Typography>
+                    {item.counts_in_project_total === false && (
+                      <Tooltip title="Sus horas tienen su propia barra, pero no suman al total de horas del proyecto">
+                        <Chip size="small" variant="outlined" color="warning" label="No suma al total del proyecto" sx={{ mt: 0.5 }} />
+                      </Tooltip>
+                    )}
+                  </TableCell>
                   <TableCell>{item.unit_type === 'hours' ? 'Horas' : item.unit_type === 'days' ? 'Días' : 'Unidades'}</TableCell>
                   <TableCell>{item.unit_label}</TableCell>
                   <TableCell>{item.display_order}</TableCell>
@@ -173,6 +180,17 @@ export default function BudgetItemTypesPage() {
             <TextField label="Etiqueta visible" fullWidth value={form.unit_label} onChange={(e) => setForm({ ...form, unit_label: e.target.value })} helperText='Ej: "hs", "u", "viajes"' />
             <TextField label="Orden" type="number" fullWidth value={form.display_order} onChange={(e) => setForm({ ...form, display_order: Number(e.target.value) })} />
             <FormControlLabel control={<Switch checked={!!form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />} label="Activo" />
+            {form.unit_type !== 'units' && (
+              <Box>
+                <FormControlLabel
+                  control={<Switch checked={form.counts_in_project_total !== false} onChange={(e) => setForm({ ...form, counts_in_project_total: e.target.checked })} />}
+                  label="Suma al total de horas del proyecto"
+                />
+                <Typography variant="caption" color="text.secondary" display="block">
+                  Apagalo para rubros que se miden aparte, como las horas de grúa: siguen teniendo su propia barra (presupuestado vs. cargado) pero no entran en el total del proyecto.
+                </Typography>
+              </Box>
+            )}
           </Stack>
         </DialogContent>
         <DialogActions>

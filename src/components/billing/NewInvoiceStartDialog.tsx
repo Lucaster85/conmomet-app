@@ -119,7 +119,7 @@ export default function NewInvoiceStartDialog({ open, onClose, clients, onStart 
                         <Box>
                           <Typography variant="subtitle2" fontWeight={700}>OCA {o.number} · {o.type === 'man_hours' ? 'Horas hombre' : 'Grúa'} · {formatMoney(o.net_amount, 'ARS')}</Typography>
                           <Typography variant="caption" color="text.secondary" display="block">
-                            {o.hours.total} hs{o.project ? ` · ${o.project.code}` : ''}
+                            {o.hours.total} hs{o.materials_total ? ` · incluye materiales ${formatMoney(o.materials_total, 'ARS')}` : ''}{o.project ? ` · ${o.project.code}` : ''}
                             {o.invoice ? ' · ya está facturada' : o.problems.length > 0 ? ` · ${o.problems.join(' ')}` : ''}
                           </Typography>
                         </Box>

@@ -23,6 +23,11 @@ import {
 import { useAuth } from '../../../utils/auth';
 import { ADDITIONAL_TABS, BUDGET_STATUS_CHIP, PROJECT_STATUS_LABELS, toAdditionalStage, todayLocal } from '../../../utils/additionalStatus';
 import { assigneesLabel, canAssign, canNotifyFinish, isFinishNotified } from '../../../utils/additionalFinish';
+import { useListReturn } from '../../../utils/listReturn';
+
+// Lo que se recuerda al ir a un detalle y volver (FLOWS.md §103).
+interface AdditionalsListFilters { tab: AdditionalStage; search: string; clientId: string; parent: '' | 'true' | 'false'; assignedToMe: boolean }
+interface AdditionalsListData { items: Additional[]; counts: Record<AdditionalStage, number> | null }
 
 interface CreateForm {
   name: string;
@@ -57,25 +62,34 @@ function AdditionalsContent() {
   const tabConfig = ADDITIONAL_TABS.find((t) => t.key === tab)!;
   const changeTab = (value: AdditionalStage) => router.replace(`/dashboard/additionals?tab=${value}`, { scroll: false });
 
+  // Al volver de un detalle el listado arranca con los filtros, las filas y el scroll de cuando se salió (solo si es la misma pestaña) y se actualiza en segundo plano (FLOWS.md §103).
+  const { saved, leave } = useListReturn<AdditionalsListFilters, AdditionalsListData>('additionals', (s) => s.filters.tab === tab);
+
   // Se guarda de qué pestaña son las filas: las columnas cambian y no se muestran las de otra.
-  const [result, setResult] = useState<{ tab: AdditionalStage; items: Additional[] }>({ tab, items: [] });
-  const [counts, setCounts] = useState<Record<AdditionalStage, number> | null>(null);
+  const [result, setResult] = useState<{ tab: AdditionalStage; items: Additional[] }>({ tab, items: saved ? saved.data.items : [] });
+  const [counts, setCounts] = useState<Record<AdditionalStage, number> | null>(saved ? saved.data.counts : null);
   const items = result.tab === tab ? result.items : [];
   // Descarta respuestas viejas al cambiar rápido de pestaña o de filtro.
   const requestRef = useRef(0);
   const [clients, setClients] = useState<AdditionalClientOption[]>([]);
   const [plants, setPlants] = useState<AdditionalPlantOption[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!saved);
   const [error, setError] = useState('');
 
   // Filtros — consultan al servidor (ver FLOWS.md §52).
-  const [search, setSearch] = useState('');
-  const [filterClientId, setFilterClientId] = useState('');
-  const [filterParent, setFilterParent] = useState<'' | 'true' | 'false'>('');
-  const [assignedToMe, setAssignedToMe] = useState(false);
+  const [search, setSearch] = useState(saved ? saved.filters.search : '');
+  const [filterClientId, setFilterClientId] = useState(saved ? saved.filters.clientId : '');
+  const [filterParent, setFilterParent] = useState<'' | 'true' | 'false'>(saved ? saved.filters.parent : '');
+  const [assignedToMe, setAssignedToMe] = useState(saved ? saved.filters.assignedToMe : false);
   const hasActiveFilters = !!(search || filterClientId || filterParent || assignedToMe);
   const clearFilters = () => {
     setSearch(''); setFilterClientId(''); setFilterParent(''); setAssignedToMe(false);
+  };
+
+  // Sale del listado hacia un detalle recordando dónde se estaba para poder volver al mismo lugar.
+  const leaveTo = (path: string) => {
+    leave({ filters: { tab, search, clientId: filterClientId, parent: filterParent, assignedToMe }, data: { items: result.items, counts } });
+    router.push(path);
   };
 
   // Alta
@@ -204,7 +218,7 @@ function AdditionalsContent() {
         } : {}),
       });
       setOpenDialog(false);
-      router.push(`/dashboard/additionals/${created.id}`);
+      leaveTo(`/dashboard/additionals/${created.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al crear el adicional');
     } finally {
@@ -226,7 +240,7 @@ function AdditionalsContent() {
     return (
       <Box display="flex" gap={0.5} justifyContent={{ xs: 'flex-start', md: 'flex-end' }}>
         <Tooltip title="Ver">
-          <IconButton size="small" onClick={(e) => { e.stopPropagation(); router.push(`/dashboard/additionals/${item.id}`); }}>
+          <IconButton size="small" onClick={(e) => { e.stopPropagation(); leaveTo(`/dashboard/additionals/${item.id}`); }}>
             <ViewIcon fontSize="small" />
           </IconButton>
         </Tooltip>
@@ -328,7 +342,7 @@ function AdditionalsContent() {
             ) : (
               <Stack spacing={2}>
                 {items.map((item) => (
-                  <Card key={item.id} sx={{ p: 2, borderRadius: 2, cursor: 'pointer' }} onClick={() => router.push(`/dashboard/additionals/${item.id}`)}>
+                  <Card key={item.id} sx={{ p: 2, borderRadius: 2, cursor: 'pointer' }} onClick={() => leaveTo(`/dashboard/additionals/${item.id}`)}>
                     <ProjectCodeLabel project={item} />
                     <Typography variant="subtitle1" fontWeight="bold">{item.name}</Typography>
                     <Typography variant="body2" color="text.secondary">
@@ -376,7 +390,7 @@ function AdditionalsContent() {
                       </TableCell>
                     </TableRow>
                   ) : items.map((item) => (
-                    <TableRow key={item.id} hover sx={{ cursor: 'pointer' }} onClick={() => router.push(`/dashboard/additionals/${item.id}`)}>
+                    <TableRow key={item.id} hover sx={{ cursor: 'pointer' }} onClick={() => leaveTo(`/dashboard/additionals/${item.id}`)}>
                       <TableCell><ProjectCodeLabel project={item} /></TableCell>
                       <TableCell><Typography fontWeight="medium">{item.name}</Typography></TableCell>
                       <TableCell>

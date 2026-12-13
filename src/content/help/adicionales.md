@@ -17,6 +17,9 @@ El listado está separado según el punto en que está cada adicional. Cada pest
 - **Aprobados**: terminados y con el presupuesto aprobado. Esté o no facturado: eso se ve en **Facturación**.
 - **Cancelados**: los que se dieron de baja.
 
+En la ficha de un adicional, el chip del presupuesto y los números de la lista de presupuestos abren la **vista del
+presupuesto en una ventana**, sin salir de la ficha. Es de solo lectura; **«Abrir en Presupuestos»** lleva al módulo.
+
 Un adicional **pasa solo** de una pestaña a otra: no hay que marcar nada. Cambia cuando se completa (con
 **"Notificar finalización"** o desde **Datos generales**) y cuando su presupuesto se envía, se aprueba o se
 rechaza.

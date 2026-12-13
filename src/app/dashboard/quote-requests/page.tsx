@@ -27,6 +27,11 @@ import {
   Client, ClientService, Plant, PlantService, User, UserService, Permission,
 } from '../../../utils/api';
 import { useAuth } from '../../../utils/auth';
+import { useListReturn } from '../../../utils/listReturn';
+import { useBudgetPreview } from '../../../components/budgets/useBudgetPreview';
+
+// Lo que se recuerda al ir a otra pantalla (presupuestos) y volver (FLOWS.md §103).
+interface QuoteRequestsListFilters { search: string; clientId: string; status: string; assigneeId: string; due: '' | 'overdue' | 'due_soon'; includeClosed: boolean }
 
 const STATUS_LABELS: Record<QuoteRequest['status'], { label: string; color: 'default' | 'info' | 'warning' | 'success' | 'error' }> = {
   pending: { label: 'Pendiente', color: 'default' },
@@ -114,26 +119,41 @@ function QuoteRequestsPageContent() {
   // Responsable: única acción sobre el PC es entregarlo a gerencia (ver FLOWS.md flujo 27d).
   const hasDeliverPermission = hasAssignPermission || perms.includes('quote_requests_deliver');
 
-  const [quoteRequests, setQuoteRequests] = useState<QuoteRequest[]>([]);
+  // Al volver de otra pantalla el listado arranca con sus filtros, sus filas y el scroll de cuando se salió, y se actualiza en segundo plano. Solo si se llega sin parámetros: un `?view=`
+  // es un acceso directo al detalle de un PC.
+  const { saved, leave } = useListReturn<QuoteRequestsListFilters, QuoteRequest[]>('quote-requests', () => searchParams.toString() === '');
+  const [quoteRequests, setQuoteRequests] = useState<QuoteRequest[]>(saved ? saved.data : []);
   const [clients, setClients] = useState<Client[]>([]);
   const [plants, setPlants] = useState<Plant[]>([]);
   const [users, setUsers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!saved);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [processing, setProcessing] = useState(false);
 
   // Filtros del listado — consultan al servidor (ver FLOWS.md flujo 39).
-  const [search, setSearch] = useState('');
-  const [filterClientId, setFilterClientId] = useState('');
-  const [filterStatus, setFilterStatus] = useState('');
-  const [filterAssigneeId, setFilterAssigneeId] = useState('');
-  const [filterDue, setFilterDue] = useState<'' | 'overdue' | 'due_soon'>('');
-  const [includeClosed, setIncludeClosed] = useState(false);
+  const [search, setSearch] = useState(saved ? saved.filters.search : '');
+  const [filterClientId, setFilterClientId] = useState(saved ? saved.filters.clientId : '');
+  const [filterStatus, setFilterStatus] = useState(saved ? saved.filters.status : '');
+  const [filterAssigneeId, setFilterAssigneeId] = useState(saved ? saved.filters.assigneeId : '');
+  const [filterDue, setFilterDue] = useState<'' | 'overdue' | 'due_soon'>(saved ? saved.filters.due : '');
+  const [includeClosed, setIncludeClosed] = useState(saved ? saved.filters.includeClosed : false);
   const hasActiveFilters = !!(search || filterClientId || filterStatus || filterAssigneeId || filterDue || includeClosed);
   const clearFilters = () => {
     setSearch(''); setFilterClientId(''); setFilterStatus(''); setFilterAssigneeId(''); setFilterDue(''); setIncludeClosed(false);
   };
+
+  // Sale del listado hacia otra pantalla recordando dónde se estaba para poder volver al mismo lugar.
+  const leaveTo = (path: string) => {
+    leave({
+      filters: { search, clientId: filterClientId, status: filterStatus, assigneeId: filterAssigneeId, due: filterDue, includeClosed },
+      data: quoteRequests,
+    });
+    router.push(path);
+  };
+
+  // Los chips y el botón de presupuesto abren la vista del presupuesto acá mismo (FLOWS.md §104). Crear un presupuesto desde el PC sí sigue yendo al módulo.
+  const { openBudgetPreview, budgetPreviewDialog } = useBudgetPreview({ onError: setError, navigate: leaveTo });
 
   const [openDialog, setOpenDialog] = useState(false);
   const [editing, setEditing] = useState<QuoteRequest | null>(null);
@@ -396,7 +416,7 @@ function QuoteRequestsPageContent() {
       )}
       {(qr.status === 'pending' || qr.status === 'in_progress' || qr.status === 'pending_review') && !hasLiveBudget(qr) && (
         <Tooltip title="Crear presupuesto">
-          <IconButton size="small" color="primary" onClick={() => router.push(`/dashboard/budgets?quote_request_id=${qr.id}`)}>
+          <IconButton size="small" color="primary" onClick={() => leaveTo(`/dashboard/budgets?quote_request_id=${qr.id}`)}>
             <BudgetIcon fontSize="small" />
           </IconButton>
         </Tooltip>
@@ -410,7 +430,7 @@ function QuoteRequestsPageContent() {
             color={b.status === 'rejected' ? 'error' : 'default'}
             variant={b.status === 'rejected' ? 'outlined' : 'filled'}
             clickable
-            onClick={() => router.push(`/dashboard/budgets?view=${b.id}`)}
+            onClick={() => openBudgetPreview(b.id)}
           />
         </Tooltip>
       ))}
@@ -701,7 +721,7 @@ function QuoteRequestsPageContent() {
             <Button
               variant="outlined"
               startIcon={<BudgetIcon />}
-              onClick={() => router.push(`/dashboard/budgets?view=${editingLiveBudget.id}`)}
+              onClick={() => openBudgetPreview(editingLiveBudget.id)}
             >
               Ver Presupuesto
             </Button>
@@ -711,7 +731,7 @@ function QuoteRequestsPageContent() {
               variant="outlined"
               color="primary"
               startIcon={<BudgetIcon />}
-              onClick={() => router.push(`/dashboard/budgets?quote_request_id=${editing!.id}`)}
+              onClick={() => leaveTo(`/dashboard/budgets?quote_request_id=${editing!.id}`)}
             >
               Crear Presupuesto
             </Button>
@@ -794,6 +814,8 @@ function QuoteRequestsPageContent() {
           </Button>
         </DialogActions>
       </AppDialog>
+
+      {budgetPreviewDialog}
     </Box>
   );
 }
