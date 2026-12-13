@@ -848,6 +848,10 @@ export interface HourBucket {
   consumed_hours: number;
   // La parte manual de consumed_hours, para mostrar el desglose. Sin budgets_read el backend no manda budgeted_hours.
   consumed_hours_manual?: number;
+  // Desglose de las horas de EMPLEADOS en horas reales (FLOWS.md §102): simples, al 50% y al 100% (las manuales no entran). consumed_hours las pondera: simples + 1,5 x 50% + 2 x 100%.
+  consumed_hours_simple?: number;
+  consumed_hours_ot50?: number;
+  consumed_hours_ot100?: number;
   // false = el rubro no suma al total de horas del proyecto (ni lo presupuestado ni lo consumido); sigue teniendo su barra. Ausente = suma.
   counts_in_total?: boolean;
 }

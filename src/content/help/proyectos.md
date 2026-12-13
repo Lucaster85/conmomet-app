@@ -19,6 +19,21 @@ horas que se cargan en **Carga de Horas** sin elegir rubro caen en una bolsa apa
 **"Generales"**, que también se muestra ahí. Abajo de las bolsas por rubro se ve el total propio
 y el total consolidado (propio + subproyectos).
 
+### Cómo leer cada barra: simples, al 50% y al 100%
+
+Dentro de cada barra, lo **cargado** se pinta en tres colores según el tipo de hora, sobre el fondo verde claro de lo
+presupuestado:
+
+- **Verde**: horas **simples** (también las horas manuales).
+- **Ámbar**: horas con **recargo del 50%**.
+- **Violeta**: horas con **recargo del 100%**.
+
+Abajo de la barra, una leyenda cuenta las **horas reales** de cada tipo, por ejemplo "30 hs simples · 10 hs al 50% · 5 hs
+al 100%". Ojo con el largo de cada tramo: en lo cargado del proyecto una hora al 50% **pesa 1,5** y una al 100% **pesa 2**,
+así que ese ejemplo ocupa 30 + 15 + 10 = **55 hs** de la bolsa (es lo que dice el número de la barra). Si no hay horas con
+recargo, la barra es toda verde y no hay leyenda. Si lo cargado supera lo presupuestado, el número se ve en rojo y la barra
+queda con borde rojo. Los totales (propio y consolidado) se leen igual, sumando solo los rubros que cuentan.
+
 ### Rubros que no suman al total
 
 Para el sistema una hora es una hora, sea del tipo que sea. Lo que se configura es si un rubro **cuenta o no en el

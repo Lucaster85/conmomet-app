@@ -669,7 +669,7 @@ export default function AdditionalDetailPage() {
                   {bucket.item_type_name}
                   {bucket.counts_in_total === false && <Chip size="small" variant="outlined" color="warning" label="No suma al total" sx={{ ml: 1 }} />}
                 </Typography>
-                <HourProgress consumed={bucket.consumed_hours} budgeted={hasBudgetsRead ? bucket.budgeted_hours : undefined} manual={bucket.consumed_hours_manual} />
+                <HourProgress consumed={bucket.consumed_hours} budgeted={hasBudgetsRead ? bucket.budgeted_hours : undefined} manual={bucket.consumed_hours_manual} simple={bucket.consumed_hours_simple} ot50={bucket.consumed_hours_ot50} ot100={bucket.consumed_hours_ot100} />
               </Box>
             ))}
           </Stack>

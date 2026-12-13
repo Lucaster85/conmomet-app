@@ -28,7 +28,7 @@ import IconTileGrid, { IconTileItem } from '../../../../components/common/IconTi
 import GearSpinner from '../../../../components/GearSpinner';
 import TotalWithTax from '../../../../components/budgets/TotalWithTax';
 import {
-  Project, ProjectService, TimeEntry, TimeEntryService, BudgetCurrency,
+  Project, ProjectService, TimeEntry, TimeEntryService, BudgetCurrency, HourBucket,
   WorkDayLog, WorkDayLogWeek, AssetAssignment, AssetAssignmentService, AssetAssignmentStatus,
 } from '../../../../utils/api';
 
@@ -92,6 +92,15 @@ function formatEntryHours(value: number | string | null | undefined) {
 
 function entrySimpleHours(entry: Pick<TimeEntry, 'regular_hours' | 'overtime_50_hours' | 'overtime_100_hours'>) {
   return formatEntryHours(Math.max(0, Number(entry.regular_hours || 0) - Number(entry.overtime_50_hours || 0) - Number(entry.overtime_100_hours || 0)));
+}
+
+// Desglose en horas reales (simples / al 50% / al 100%) de lo que suma al total del proyecto: solo los rubros que cuentan (FLOWS.md §101), de las bolsas indicadas.
+// Sin bolsas (sin budgets_read el backend no las manda) no hay desglose y la barra queda como una sola.
+function totalBreakdown(...bucketLists: (HourBucket[] | undefined)[]) {
+  if (bucketLists.every((list) => !list)) return undefined;
+  const counted = bucketLists.flatMap((list) => list || []).filter((bucket) => bucket.counts_in_total !== false);
+  const sum = (pick: (bucket: HourBucket) => number | undefined) => counted.reduce((acc, bucket) => acc + (pick(bucket) || 0), 0);
+  return { simple: sum((b) => b.consumed_hours_simple), ot50: sum((b) => b.consumed_hours_ot50), ot100: sum((b) => b.consumed_hours_ot100) };
 }
 
 function renderProgress(consumed: number, budgeted: number) {
@@ -395,7 +404,7 @@ export default function ProjectDetailPage() {
                     {bucket.item_type_name}
                     {bucket.counts_in_total === false && <Chip size="small" variant="outlined" color="warning" label="No suma al total" sx={{ ml: 1 }} />}
                   </Typography>
-                  <HourProgress consumed={bucket.consumed_hours} budgeted={bucket.budgeted_hours} manual={bucket.consumed_hours_manual} />
+                  <HourProgress consumed={bucket.consumed_hours} budgeted={bucket.budgeted_hours} manual={bucket.consumed_hours_manual} simple={bucket.consumed_hours_simple} ot50={bucket.consumed_hours_ot50} ot100={bucket.consumed_hours_ot100} />
                 </Box>
               ))}
             </Stack>
@@ -408,11 +417,14 @@ export default function ProjectDetailPage() {
           <Grid container spacing={3}>
             <Grid size={{ xs: 12, md: 6 }}>
               <Typography variant="subtitle2" color="text.secondary">Total propio</Typography>
-              {renderProgress(project.consumed_hours_own || 0, project.budgeted_hours_own || 0)}
+              <HourProgress consumed={project.consumed_hours_own || 0} budgeted={project.budgeted_hours_own || 0} {...totalBreakdown(project.hour_buckets)} />
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>
               <Typography variant="subtitle2" color="text.secondary">Total consolidado (propias + adicionales)</Typography>
-              {renderProgress(project.consumed_hours_total || 0, project.budgeted_hours_total || 0)}
+              <HourProgress
+                consumed={project.consumed_hours_total || 0} budgeted={project.budgeted_hours_total || 0}
+                {...totalBreakdown(project.hour_buckets, ...(project.subprojects || []).map((sp) => sp.hour_buckets))}
+              />
             </Grid>
           </Grid>
           <Divider sx={{ my: 3 }} />
