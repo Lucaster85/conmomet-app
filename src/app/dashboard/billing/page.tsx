@@ -28,6 +28,10 @@ import {
 } from '../../../utils/api';
 import { userHasPermission, useAuth } from '../../../utils/auth';
 import { BILLING_STATUS_LABELS, INVOICE_STATUS_LABELS, ivaInfoFromRates, VOUCHER_TYPE_OPTIONS } from '../../../utils/billing';
+import { useListReturn } from '../../../utils/listReturn';
+
+// Lo que se recuerda al abrir el detalle de un presupuesto y volver (FLOWS.md §103): el listado de Presupuestos por facturar, que es el único que sale hacia un detalle.
+interface BillingBudgetsFilters { clientFilter: string; statusFilter: BillingStatus | ''; pendingOnly: boolean; search: string }
 
 function BillingContent() {
   const router = useRouter();
@@ -39,6 +43,15 @@ function BillingContent() {
   const canUnofficial = userHasPermission(user, 'invoices_unofficial');
   // Emitir es irreversible: además de poder cargar facturas hace falta invoices_emit.
   const canEmit = canWrite && userHasPermission(user, 'invoices_emit');
+
+  // Al volver del detalle de un presupuesto, el listado arranca con sus filtros, sus filas y el scroll de cuando se salió, y se actualiza en segundo plano. Solo aplica si se vuelve a
+  // la pestaña de presupuestos (sin `?tab=` o con `?tab=budgets`).
+  const { saved, leave } = useListReturn<BillingBudgetsFilters, BillableBudget[]>('billing', () => {
+    const requested = searchParams.get('tab');
+    return !requested || requested === 'budgets';
+  });
+  // La primera recarga de un listado restaurado no muestra el spinner de página (taparía las filas y se perdería el scroll).
+  const firstLoadSilent = useRef(!!saved);
 
   // Pestañas por nombre (no por posición) para que los links `?tab=` no se corran al sumar una: budgets = Presupuestos por facturar · ocas = OCAs por facturar ·
   // invoices = Facturas · fce = seguimiento con ARCA (solo si ARCA está habilitado o ya hay alguna FCE emitida).
@@ -53,13 +66,14 @@ function BillingContent() {
   const [success, setSuccess] = useState('');
 
   // --- Por facturar ---
-  const [rows, setRows] = useState<BillableBudget[]>([]);
-  const [loadingRows, setLoadingRows] = useState(true);
-  const [clientFilter, setClientFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState<BillingStatus | ''>('');
-  const [pendingOnly, setPendingOnly] = useState(false);
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [rows, setRows] = useState<BillableBudget[]>(saved ? saved.data : []);
+  const [loadingRows, setLoadingRows] = useState(!saved);
+  const [clientFilter, setClientFilter] = useState(saved ? saved.filters.clientFilter : '');
+  const [statusFilter, setStatusFilter] = useState<BillingStatus | ''>(saved ? saved.filters.statusFilter : '');
+  const [pendingOnly, setPendingOnly] = useState(saved ? saved.filters.pendingOnly : false);
+  const [search, setSearch] = useState(saved ? saved.filters.search : '');
+  // Arranca igual que `search`: si no, la primera consulta iría sin la búsqueda y taparía las filas restauradas con las sin filtrar.
+  const [debouncedSearch, setDebouncedSearch] = useState(saved ? saved.filters.search : '');
 
   // --- OCAs por facturar (FLOWS.md §99) ---
   const [ocaRows, setOcaRows] = useState<BillableOca[]>([]);
@@ -130,7 +144,7 @@ function BillingContent() {
   const rowsRequest = useRef(0);
   const loadRows = useCallback(async () => {
     const request = ++rowsRequest.current;
-    setLoadingRows(true);
+    if (!firstLoadSilent.current) setLoadingRows(true);
     try {
       const result = await InvoiceService.getBillables({
         client_id: clientFilter ? Number(clientFilter) : undefined,
@@ -144,7 +158,7 @@ function BillingContent() {
     } catch (err) {
       if (request === rowsRequest.current) setError(err instanceof Error ? err.message : 'Error al cargar los presupuestos');
     } finally {
-      if (request === rowsRequest.current) setLoadingRows(false);
+      if (request === rowsRequest.current) { firstLoadSilent.current = false; setLoadingRows(false); }
     }
   }, [clientFilter, statusFilter, pendingOnly, debouncedSearch]);
 
@@ -380,7 +394,10 @@ function BillingContent() {
           {loadingRows ? (
             <Box display="flex" justifyContent="center" py={6}><GearSpinner /></Box>
           ) : (
-            <BillablesList rows={rows} ivaRate={iva.default_rate} onOpen={(row) => router.push(`/dashboard/billing/${row.id}`)} />
+            <BillablesList rows={rows} ivaRate={iva.default_rate} onOpen={(row) => {
+              leave({ filters: { clientFilter, statusFilter, pendingOnly, search }, data: rows });
+              router.push(`/dashboard/billing/${row.id}`);
+            }} />
           )}
         </>
       )}

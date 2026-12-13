@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 // Volver a un listado donde se estaba (FLOWS.md §103). Cuando se sale de un listado hacia un detalle se guarda en memoria el estado del listado (filtros, filas ya cargadas
 // y la posición del scroll); al volver, el listado arranca con eso: se ve al instante en el mismo lugar, sin spinner, y se actualiza en segundo plano.
@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 // Es memoria del módulo, no storage: sobrevive a las navegaciones del sitio pero no a recargar la pestaña (ahí el listado arranca limpio, como corresponde). Vence a los
 // 30 minutos y se descarta apenas se usa, así que entrar a la sección por el menú después de haber vuelto arranca sin filtros y arriba de todo.
 
-interface SavedListState<F, D> {
+export interface SavedListState<F, D> {
   filters: F;
   data: D;
   scrollY: number;
@@ -74,4 +74,18 @@ export function useRestoreScroll(key: string, saved: { scrollY: number } | null)
       USER_INPUT_EVENTS.forEach((name) => window.removeEventListener(name, stop));
     };
   }, [key, targetY]);
+}
+
+/**
+ * Todo junto para un listado: devuelve lo guardado (o null) para armar el estado inicial y `leave(estado)` para guardarlo antes de navegar a otra pantalla. Restaura el scroll solo.
+ * `accept` decide si lo guardado sirve para esta visita (por ejemplo, que sea de la misma pestaña, o que no se llegue con un `?view=` en la URL): si devuelve false el listado arranca limpio.
+ */
+export function useListReturn<F, D>(key: string, accept?: (saved: SavedListState<F, D>) => boolean) {
+  const [saved] = useState(() => {
+    const found = peekListReturn<F, D>(key);
+    return found && (!accept || accept(found)) ? found : null;
+  });
+  useRestoreScroll(key, saved);
+  const leave = useCallback((state: { filters: F; data: D }) => saveListReturn<F, D>(key, state), [key]);
+  return { saved, leave };
 }
