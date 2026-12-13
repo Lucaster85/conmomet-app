@@ -25,7 +25,12 @@ Al abrir **"Nuevo Registro"** hay dos modos:
   hace falta cargarlas a mano.
 - **Recargo 50% / Recargo 100%**: a diferencia de las horas regulares, estos **sí se cargan a
   mano** — son la parte de lo trabajado que corresponde pagar con recargo. Para empleados por
-  hora, no pueden sumar más que las horas regulares del bloque.
+  hora, no pueden sumar más que las horas regulares del bloque. **No son horas de más**: están
+  *dentro* de lo trabajado. Por ejemplo, de 10:00 a 17:00 son **7 horas**; si cargás 1 hora con
+  Recargo 50%, son **6 simples + 1 al 50%** (no 7 + 1). Así se ven en las listas de horas de los
+  proyectos y de las OCAs, y así cuentan: **en el proyecto esas 7 horas consumen 7,5** (la hora al
+  50% pesa 1,5 y la del 100% pesa 2), y en la liquidación se pagan las 7 horas a tarifa normal más
+  el recargo de la que lo lleva.
 - **Concepto** (opcional): si el empleado tiene una tarifa especial configurada para ese
   concepto, ese bloque se paga con esa tarifa en vez de la general. Si el concepto es de
   **horas de grúa**, se habilita (y se vuelve obligatorio) elegir la **Grúa / Vehículo**

@@ -848,6 +848,12 @@ export interface HourBucket {
   consumed_hours: number;
   // La parte manual de consumed_hours, para mostrar el desglose. Sin budgets_read el backend no manda budgeted_hours.
   consumed_hours_manual?: number;
+  // Desglose de las horas de EMPLEADOS en horas reales (FLOWS.md §102): simples, al 50% y al 100% (las manuales no entran). consumed_hours las pondera: simples + 1,5 x 50% + 2 x 100%.
+  consumed_hours_simple?: number;
+  consumed_hours_ot50?: number;
+  consumed_hours_ot100?: number;
+  // false = el rubro no suma al total de horas del proyecto (ni lo presupuestado ni lo consumido); sigue teniendo su barra. Ausente = suma.
+  counts_in_total?: boolean;
 }
 
 export interface Project {
@@ -1368,6 +1374,8 @@ export interface BudgetItemType {
   unit_label: string;
   display_order: number;
   is_active: boolean;
+  // false = las horas de este rubro tienen su propia barra pero NO suman al total de horas del proyecto (ej: grúa, FLOWS.md §101). Los rubros de siempre suman.
+  counts_in_project_total?: boolean;
 }
 
 export interface CreateBudgetItemTypeData {
@@ -1377,6 +1385,7 @@ export interface CreateBudgetItemTypeData {
   unit_label?: string;
   display_order?: number;
   is_active?: boolean;
+  counts_in_project_total?: boolean;
 }
 
 export class BudgetItemTypeService {
@@ -5865,7 +5874,7 @@ export interface BillableBudget {
 
 export interface IvaInfo { rates: number[]; default_rate: number }
 
-export interface HourBucket { budget_item_type_id: number | null; item_type_name: string; budgeted_hours: number; consumed_hours: number }
+export interface HourBucket { budget_item_type_id: number | null; item_type_name: string; budgeted_hours: number; consumed_hours: number; counts_in_total?: boolean }
 
 // OC del cliente, cauciones y documentos extra del presupuesto (FLOWS.md §69).
 export type PurchaseOrderConcept = 'materials' | 'labor' | 'all';
@@ -6158,11 +6167,14 @@ export interface BillableOca {
   type: 'man_hours' | 'crane_hours';
   date: string;
   client_id: number;
+  client?: { id: number; razonSocial: string } | null;
   project: { id: number; code: string; name: string } | null;
   requires_budget: boolean;
   budget_status: string | null;
   hourly_rate: number | null;
   hours: { regular: number; ot50: number; ot100: number; total: number };
+  // Total de los materiales con margen (FLOWS.md §99); ya está incluido en net_amount.
+  materials_total?: number;
   net_amount: number;
   // Motivos por los que todavía no se puede facturar (vacío = se puede).
   problems: string[];
@@ -6478,6 +6490,17 @@ export class InvoiceService {
   static async getBillableOcas(clientId: number): Promise<BillableOca[]> {
     const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/invoices/billable-ocas?client_id=${clientId}`);
     return this.parse(response, 'Error al obtener las OCA para facturar');
+  }
+
+  // Pestaña "OCAs por facturar" (FLOWS.md §99): las OCA aprobadas de todos los clientes que todavía no tienen factura vigente, con filtros en el servidor.
+  static async getPendingOcas(filters: { client_id?: number; type?: 'man_hours' | 'crane_hours'; only_billable?: boolean; q?: string } = {}): Promise<BillableOca[]> {
+    const params = new URLSearchParams({ include_billed: 'false' });
+    if (filters.client_id) params.set('client_id', String(filters.client_id));
+    if (filters.type) params.set('type', filters.type);
+    if (filters.only_billable) params.set('only_billable', 'true');
+    if (filters.q) params.set('q', filters.q);
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/invoices/billable-ocas?${params.toString()}`);
+    return this.parse(response, 'Error al obtener las OCA por facturar');
   }
 
   static async getClientOptions(): Promise<InvoiceClientOption[]> {
@@ -6910,8 +6933,9 @@ export interface OcaLine {
   project?: { id: number; name: string; code: string; plant?: { id: number; name: string } };
 }
 
-// Material cargado a una OCA de horas hombre — sin precio, es un registro tipo remito
-// (material + cantidad) que se imprime como sección aparte al final de "Imprimir Remito".
+// Material cargado a una OCA de horas hombre — sin precio por ítem, es un registro tipo remito
+// (material + cantidad) que se imprime como sección aparte al final de "Imprimir Remito". El
+// precio de los materiales es uno general y vive en la OCA (materials_cost + margen).
 export interface OcaMaterialItem {
   id: number;
   oca_id: number;
@@ -6954,6 +6978,13 @@ export interface Oca {
   rejection_reason?: string;
   notes?: string;
   hourly_rate?: number | null;
+  // Precio general de los materiales (FLOWS.md §99). Solo llegan con budget_prices_read; materials_margin y
+  // materials_total vienen calculados por el servidor (solo en el listado y al guardar el precio).
+  materials_cost?: number | string | null;
+  materials_margin_type?: 'percent' | 'amount' | null;
+  materials_margin_value?: number | string | null;
+  materials_margin?: number;
+  materials_total?: number;
   requires_budget: boolean;
   budget_status?: 'pendiente' | 'presentado' | 'aprobado' | null;
   // La factura vigente que cobra esta OCA (FLOWS.md §74): mientras exista, la OCA no se modifica ni se vuelve a facturar.
@@ -7417,6 +7448,20 @@ export class OcaService {
     if (!response.ok) {
       const error = await response.json();
       throw new Error(error.error || 'Error al guardar el valor de referencia');
+    }
+    const data = await response.json();
+    return data.data || data;
+  }
+
+  // Precio general de los materiales de la OCA, con margen en porcentaje o en monto (FLOWS.md §99).
+  static async setMaterialsPrice(id: number, payload: { materials_cost: number; margin_type: 'percent' | 'amount'; margin_value: number }): Promise<Oca> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/ocas/${id}/materials-price`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Error al guardar el precio de los materiales');
     }
     const data = await response.json();
     return data.data || data;

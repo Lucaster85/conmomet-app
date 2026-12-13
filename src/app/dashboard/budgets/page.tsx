@@ -41,6 +41,10 @@ import {
   QuoteRequestService,
 } from '../../../utils/api';
 import { useAuth } from '../../../utils/auth';
+import { useListReturn } from '../../../utils/listReturn';
+
+// Lo que se recuerda al ir a otra pantalla y volver (FLOWS.md §103).
+interface BudgetsListFilters { search: string; clientId: string; status: string; includeClosed: boolean }
 import { ConflictError } from '../../../utils/apiErrors';
 import ProviderPriceAutocomplete from '../../../components/materials/ProviderPriceAutocomplete';
 import MaterialSelect from '../../../components/materials/MaterialSelect';
@@ -163,7 +167,10 @@ function BudgetsPageContent() {
   const autoOpenedFromParent = useRef(false);
   const autoViewedBudget = useRef(false);
   const autoOpenedFromQuoteRequest = useRef(false);
-  const [budgets, setBudgets] = useState<Budget[]>([]);
+  // Al volver de otra pantalla (facturación, proyecto, pedido de cotización) el listado arranca con sus filtros, sus filas y el scroll de cuando se salió, y se actualiza en segundo plano
+  // (FLOWS.md §103). Solo si se llega sin parámetros: un `?view=` o `?quote_request_id=` es un acceso directo a otra cosa.
+  const { saved, leave } = useListReturn<BudgetsListFilters, Budget[]>('budgets', () => searchParams.toString() === '');
+  const [budgets, setBudgets] = useState<Budget[]>(saved ? saved.data : []);
   const [itemTypes, setItemTypes] = useState<BudgetItemType[]>([]);
   const [materialUnits, setMaterialUnits] = useState<MaterialUnit[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
@@ -171,18 +178,24 @@ function BudgetsPageContent() {
   const [clients, setClients] = useState<Client[]>([]);
   const [plants, setPlants] = useState<Plant[]>([]);
   const [projectsWithoutBudget, setProjectsWithoutBudget] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!saved);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
   // Filtros del listado — consultan al servidor (ver FLOWS.md flujo 39).
-  const [search, setSearch] = useState('');
-  const [filterClientId, setFilterClientId] = useState('');
-  const [filterStatus, setFilterStatus] = useState('');
-  const [includeClosed, setIncludeClosed] = useState(false);
+  const [search, setSearch] = useState(saved ? saved.filters.search : '');
+  const [filterClientId, setFilterClientId] = useState(saved ? saved.filters.clientId : '');
+  const [filterStatus, setFilterStatus] = useState(saved ? saved.filters.status : '');
+  const [includeClosed, setIncludeClosed] = useState(saved ? saved.filters.includeClosed : false);
   const hasActiveFilters = !!(search || filterClientId || filterStatus || includeClosed);
   const clearFilters = () => {
     setSearch(''); setFilterClientId(''); setFilterStatus(''); setIncludeClosed(false);
+  };
+
+  // Sale del listado hacia otra pantalla recordando dónde se estaba para poder volver al mismo lugar.
+  const leaveTo = (path: string) => {
+    leave({ filters: { search, clientId: filterClientId, status: filterStatus, includeClosed }, data: budgets });
+    router.push(path);
   };
 
   const [openDialog, setOpenDialog] = useState(false);
@@ -1443,14 +1456,14 @@ function BudgetsPageContent() {
                           label={BILLING_STATUS_LABELS[b.billing_status.status].label}
                           color={BILLING_STATUS_LABELS[b.billing_status.status].color}
                           size="small" variant="outlined" sx={{ ml: 0.5 }} clickable
-                          onClick={() => router.push(`/dashboard/billing/${b.id}`)}
+                          onClick={() => leaveTo(`/dashboard/billing/${b.id}`)}
                         />
                       )}
                       {b.quoteRequest && (
                         <QuoteRequestDueChip
                           quoteRequest={b.quoteRequest} budget={b} prefix={b.quoteRequest.number}
                           variant="outlined" sx={{ ml: 0.5 }} clickable
-                          onClick={() => router.push(`/dashboard/quote-requests?view=${b.quoteRequest!.id}`)}
+                          onClick={() => leaveTo(`/dashboard/quote-requests?view=${b.quoteRequest!.id}`)}
                         />
                       )}
                       {b.quoteRequest && assignedChip(b.quoteRequest) && (
@@ -1485,7 +1498,7 @@ function BudgetsPageContent() {
                       <Chip
                         size="small" icon={<ProjectIcon />} label={`${b.project.code} - ${b.project.name}`}
                         color="primary" variant="outlined" clickable
-                        onClick={() => router.push(`/dashboard/projects/${b.project!.id}`)}
+                        onClick={() => leaveTo(`/dashboard/projects/${b.project!.id}`)}
                         sx={{ alignSelf: 'flex-start' }}
                       />
                     )}
@@ -1494,7 +1507,7 @@ function BudgetsPageContent() {
                       {attachmentsButton(b)}
                       <Tooltip title={hasPricesRead ? 'Ver / Imprimir' : 'Ver'}><IconButton size="small" color="secondary" onClick={() => setPrintBudget(b)}><ViewIcon fontSize="small" /></IconButton></Tooltip>
                       {b.quoteRequest && (
-                        <Tooltip title={`Ver pedido de cotización ${b.quoteRequest.number}`}><IconButton size="small" color="secondary" onClick={() => router.push(`/dashboard/quote-requests?view=${b.quoteRequest!.id}`)}><QuoteRequestIcon fontSize="small" /></IconButton></Tooltip>
+                        <Tooltip title={`Ver pedido de cotización ${b.quoteRequest.number}`}><IconButton size="small" color="secondary" onClick={() => leaveTo(`/dashboard/quote-requests?view=${b.quoteRequest!.id}`)}><QuoteRequestIcon fontSize="small" /></IconButton></Tooltip>
                       )}
                       {b.status === 'draft' && (
                         <>
@@ -1573,14 +1586,14 @@ function BudgetsPageContent() {
                             label={BILLING_STATUS_LABELS[b.billing_status.status].label}
                             color={BILLING_STATUS_LABELS[b.billing_status.status].color}
                             size="small" variant="outlined" sx={{ ml: 0.5 }} clickable
-                            onClick={() => router.push(`/dashboard/billing/${b.id}`)}
+                            onClick={() => leaveTo(`/dashboard/billing/${b.id}`)}
                           />
                         )}
                         {b.quoteRequest && (
                           <QuoteRequestDueChip
                             quoteRequest={b.quoteRequest} budget={b} prefix={b.quoteRequest.number}
                             variant="outlined" sx={{ ml: 0.5 }} clickable
-                            onClick={() => router.push(`/dashboard/quote-requests?view=${b.quoteRequest!.id}`)}
+                            onClick={() => leaveTo(`/dashboard/quote-requests?view=${b.quoteRequest!.id}`)}
                           />
                         )}
                         {b.quoteRequest && assignedChip(b.quoteRequest) && (
@@ -1615,7 +1628,7 @@ function BudgetsPageContent() {
                             <Chip
                               size="small" icon={<ProjectIcon />} label={`${b.project.code} - ${b.project.name}`}
                               color="primary" variant="outlined" clickable sx={{ maxWidth: 220 }}
-                              onClick={() => router.push(`/dashboard/projects/${b.project!.id}`)}
+                              onClick={() => leaveTo(`/dashboard/projects/${b.project!.id}`)}
                             />
                           </Tooltip>
                         ) : '—'}
@@ -1624,7 +1637,7 @@ function BudgetsPageContent() {
                         {attachmentsButton(b)}
                         <Tooltip title={hasPricesRead ? 'Ver / Imprimir' : 'Ver'}><IconButton size="small" color="secondary" onClick={() => setPrintBudget(b)}><ViewIcon fontSize="small" /></IconButton></Tooltip>
                         {b.quoteRequest && (
-                          <Tooltip title={`Ver pedido de cotización ${b.quoteRequest.number}`}><IconButton size="small" color="secondary" onClick={() => router.push(`/dashboard/quote-requests?view=${b.quoteRequest!.id}`)}><QuoteRequestIcon fontSize="small" /></IconButton></Tooltip>
+                          <Tooltip title={`Ver pedido de cotización ${b.quoteRequest.number}`}><IconButton size="small" color="secondary" onClick={() => leaveTo(`/dashboard/quote-requests?view=${b.quoteRequest!.id}`)}><QuoteRequestIcon fontSize="small" /></IconButton></Tooltip>
                         )}
                         {b.status === 'draft' && (
                           <>
@@ -1754,7 +1767,7 @@ function BudgetsPageContent() {
                 {hasAdditionalsRead ? (
                   <Tooltip title="Ir al adicional">
                     <Chip size="small" clickable color="info" variant="outlined" label={`Adicional ${formatProjectCode(additionalProject)}`}
-                      onClick={() => router.push(`/dashboard/additionals/${additionalProject.id}`)} />
+                      onClick={() => leaveTo(`/dashboard/additionals/${additionalProject.id}`)} />
                   </Tooltip>
                 ) : (
                   <Chip size="small" color="info" variant="outlined" label={`Adicional ${formatProjectCode(additionalProject)}`} />

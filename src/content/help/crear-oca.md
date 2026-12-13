@@ -69,14 +69,15 @@ Con la OCA todavía en **Pendiente** se puede seguir ajustando antes de mandarla
 
 En una OCA de **Horas Hombre** en estado **Pendiente**, el botón **"Agregar Material"** permite
 sumar materiales entregados junto con las horas — por ejemplo, insumos que se le dejaron al
-cliente en la obra. Es un dato **sin precio**: solo material, cantidad y unidad (más una nota
-opcional), igual que un remito de materiales común. Se puede elegir un material ya cargado en el
-catálogo (autocompleta descripción y unidad) o escribir uno libre.
+cliente en la obra. Cada material es un dato **sin precio propio**: solo material, cantidad y
+unidad (más una nota opcional), igual que un remito de materiales común. Se puede elegir un
+material ya cargado en el catálogo (autocompleta descripción y unidad) o escribir uno libre.
 
 Los materiales cargados aparecen como una **sección nueva al final del documento**, después de
-la tabla de horas, tanto en la ficha de la OCA como en **"Imprimir Remito"**. No aparecen en
-**"Imprimir Presupuesto"** (ese documento es solo de horas con costo) ni en las OCAs de **Horas
-Grúa / Equipos**. Mientras la OCA siga Pendiente se pueden seguir agregando o quitando.
+la tabla de horas, tanto en la ficha de la OCA como en **"Imprimir Remito"** (sin precio). En
+**"Imprimir Presupuesto"** también se listan, con **un precio general** para todos ellos (ver
+"Precio de materiales" más abajo). No existen en las OCAs de **Horas Grúa / Equipos**. Mientras la
+OCA siga Pendiente se pueden seguir agregando o quitando.
 
 ## Presentar, aprobar o rechazar
 
@@ -116,12 +117,28 @@ horas hombre y otra de horas de grúa al mismo tiempo, sin pisarse.
     no se carga, el remito común sigue funcionando igual. **Importante**: este valor es
     independiente del que se usa en el módulo de Presupuestos de obra — son dos conceptos de
     precio distintos que no se mezclan.
+- **"Cargar Precio de Materiales"** (solo **Horas Hombre**, y solo si la OCA tiene materiales
+  cargados): define **un solo precio para todos los materiales** de la OCA, que se carga a mano
+  (no sale del catálogo), más un **margen**. El margen se puede cargar como **porcentaje** (igual
+  que el margen de los materiales de Presupuestos) o como **monto en pesos**; el diálogo muestra
+  el equivalente (el monto de un % o el % de un monto) y el **total con margen**. Cada uno puede
+  ser 0. Si la OCA tiene materiales, **este precio es obligatorio** para presentar el
+  presupuesto, y mientras falte el botón "Imprimir Presupuesto" queda deshabilitado. Una vez que
+  el presupuesto está **presentado o aprobado** ya no se puede cambiar (hay que rechazarlo
+  primero).
 - **"Imprimir Presupuesto"**: genera el mismo tipo de documento que el Remito, pero **agrupado
   por día**. Queda deshabilitado hasta que se cargue el precio (en Grúa, hasta que **todos** los
-  vehículos de la OCA tengan su valor). El cálculo difiere según el tipo:
-  - **Horas Hombre**: una fila por fecha con la entrada más temprana, la salida más tardía, y
-    las horas simples/50%/100% sumadas entre todos los empleados que trabajaron ese día, más la
-    cantidad de personas. El valor de la hora (y sus derivados al 50%/100%) se muestra aparte.
+  vehículos de la OCA tengan su valor; en Horas Hombre con materiales, también el precio de los
+  materiales). El cálculo difiere según el tipo:
+  - **Horas Hombre**: una fila por **fecha y horario**: se juntan en una misma fila solo los
+    empleados que ese día **entraron y salieron a la misma hora**, con sus horas
+    simples/50%/100% sumadas y la cantidad de personas. Si en un mismo día hay horarios distintos
+    — por ejemplo, 3 empleados de 7:30 a 17:00 y 1 de 9:30 a 17:00 — salen **dos filas** para ese
+    día, cada una con su entrada y salida. El valor de la hora (y sus derivados al 50%/100%) se
+    muestra aparte. Si la OCA tiene materiales, debajo de las horas se listan (material,
+    cantidad y unidad) con el **total de materiales con el margen ya aplicado** — el costo y el
+    margen por separado **no se muestran** al cliente — y el costo total suma mano de obra más
+    materiales.
   - **Grúa**: una fila por **día y por vehículo** (no se mezclan vehículos distintos en una
     misma fila, porque cada uno puede tener su propio precio), con el detalle de la tarea
     realizada, las horas totales de ese día (sin distinguir simples/extra — la grúa no tiene
@@ -130,7 +147,11 @@ horas hombre y otra de horas de grúa al mismo tiempo, sin pisarse.
 
 El precio de una OCA queda **congelado** en el momento de cargarlo — si más adelante se actualiza
 el valor de referencia del cliente (o de un vehículo puntual, en Grúa), los presupuestos ya
-generados no cambian.
+generados no cambian. El precio de los materiales es siempre el de esa OCA puntual: no se guarda
+por cliente ni se sugiere.
+
+Al **"Corregir y Duplicar"** una OCA rechazada, la OCA nueva no copia los materiales ni su precio
+(tampoco el valor de la hora): hay que volver a cargarlos.
 
 ## Presentar el presupuesto a administración del cliente
 
@@ -179,5 +200,5 @@ recomendado.
 
 ## Facturar una OCA
 
-Una OCA **aprobada** (con su presupuesto aprobado, si lo pidió, y el valor hora cargado) se factura desde **Facturación → Nueva factura**: el importe sale de sus horas y de su valor hora, y se cobra **entera** (ver el tema **Facturación**, "Facturar OCAs"). Una OCA ya facturada muestra el cartel **Facturada** con el número de la factura y **no se puede anular, rechazar ni modificar** (ni sus horas ni su valor hora) hasta que se anule esa factura en Facturación: así la OCA y la factura no quedan diciendo cosas distintas ni se factura dos veces lo mismo.
+Una OCA **aprobada** (con su presupuesto aprobado, si lo pidió, y el valor hora cargado) se factura desde **Facturación → OCAs por facturar** (botón **Facturar** en su fila) o desde **Nueva factura**: el importe sale de sus horas y de su valor hora, **más el total de sus materiales con margen** si los tiene (por eso, con materiales cargados, también hace falta su precio), y se cobra **entera** (ver el tema **Facturación**, "Facturar OCAs"). Una OCA ya facturada muestra el cartel **Facturada** con el número de la factura y **no se puede anular, rechazar ni modificar** (ni sus horas ni su valor hora) hasta que se anule esa factura en Facturación: así la OCA y la factura no quedan diciendo cosas distintas ni se factura dos veces lo mismo.
 
