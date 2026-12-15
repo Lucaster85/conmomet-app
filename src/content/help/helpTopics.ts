@@ -96,6 +96,18 @@ export const HELP_TOPICS: HelpTopic[] = [
     file: 'carga-horas.md',
   },
   {
+    id: 'presentismo',
+    category: 'Personal',
+    title: 'Presentismo, faltas y licencias',
+    keywords: [
+      'presentismo', 'asistencia', 'asistencias', 'falta', 'faltas', 'ausencia', 'ausente', 'injustificada',
+      'justificada', 'certificado', 'justificativo', 'llegada tarde', 'llego tarde', 'llegó tarde', 'tardanza',
+      'parcial', 'descuento', 'licencia', 'licencia especial', 'matrimonio', 'fallecimiento', 'nacimiento',
+      'examen', 'quincena cerrada', 'eliminar falta', 'borrar falta',
+    ],
+    file: 'presentismo.md',
+  },
+  {
     id: 'vacaciones',
     category: 'Personal',
     title: 'Días de vacaciones y saldo',

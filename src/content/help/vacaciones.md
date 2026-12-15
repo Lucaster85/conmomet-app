@@ -31,8 +31,9 @@ trabajados y los que hacían falta.
   *lunes a viernes*. Los **domingos no cuentan**, aunque se trabajen como extra.
 - Los **feriados** cuentan como trabajados, igual que las **licencias, vacaciones y enfermedad**
   (art. 152).
-- Las **faltas injustificadas** cargadas en Asistencias **no cuentan** y restan días trabajados.
-  Solo se tienen en cuenta para quien ingresó este año.
+- Las **faltas injustificadas** de **día completo** cargadas en Presentismo **no cuentan** y restan
+  días trabajados. Solo se tienen en cuenta para quien ingresó este año. Una falta **parcial**
+  (llegada tarde) no resta: ese día la persona trabajó.
 - Como la ley evalúa al cierre del año, los días trabajados se cuentan **hasta el 31 de diciembre**.
   Por eso el resultado de un empleado nuevo no cambia de un día para otro: queda fijo mientras no
   cambien sus faltas ni la semana laboral.
