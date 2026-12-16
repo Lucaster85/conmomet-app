@@ -1,0 +1,8 @@
+Plus Jakarta Sans (plus-jakarta-sans-latin.woff2) - Copyright 2020 The Plus Jakarta Sans Project Authors
+https://github.com/tokotype/PlusJakartaSans
+
+Montserrat (montserrat-latin.woff2) - Copyright 2024 The Montserrat.Git Project Authors
+https://github.com/JulietaUla/Montserrat
+
+Ambas bajo SIL Open Font License, Version 1.1: https://openfontlicense.org
+Subconjunto latin, tal como lo sirve Google Fonts (fuentes variables).
