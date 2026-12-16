@@ -39,7 +39,8 @@ function describeItem(item: TerminationCalculationItem): string {
     return b.note || period;
   }
   if (item.key === 'sac_proportional') {
-    return `Mejor mes ${b.best_month ? MONTHS[b.best_month - 1] : '—'} ${money(b.best_amount)} ÷ 2 × ${b.computable_days}/${b.semester_days} días del semestre.`;
+    const base = `Mejor mes ${b.best_month ? MONTHS[b.best_month - 1] : '—'} ${money(b.best_amount)} ÷ 2 × ${b.computable_days}/${b.semester_days} días del semestre`;
+    return b.liquidated > 0 ? `${base} = ${money(b.proportional)} − aguinaldo ya liquidado ${money(b.liquidated)}.` : `${base}.`;
   }
   if (item.key.startsWith('sac_previous_')) {
     return b.kind === 'difference'

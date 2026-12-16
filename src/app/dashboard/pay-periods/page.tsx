@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import {
   Box, Typography, Button, Paper, Card, DialogTitle, DialogContent,
   DialogActions, TextField, Stack,
-  Chip, Grid
+  Chip, Grid, Tooltip
 } from '@mui/material';
 import Alert from '@mui/material/Alert';
 import AppDialog from '@/components/common/AppDialog';
@@ -17,7 +17,7 @@ import {
 } from '@mui/icons-material';
 import PulsingDot from '@/components/common/PulsingDot';
 import { PayPeriod, PayPeriodService, UsdRatePreview } from '../../../utils/api';
-import { isSacPeriod, sacPeriodLabel, sacDueNotice, sacSemester, isFinalPeriod, finalPeriodLabel, MONTH_NAMES } from '../../../utils/payPeriods';
+import { isSacPeriod, sacPeriodLabel, sacDueNotice, sacSemester, sacPaymentLockedHint, isFinalPeriod, finalPeriodLabel, MONTH_NAMES } from '../../../utils/payPeriods';
 import { useRouter } from 'next/navigation';
 
 const STATUS_CONFIG: Record<string, { label: string; color: 'success' | 'warning' | 'info' }> = {
@@ -61,6 +61,12 @@ export default function PayPeriodsPage() {
   };
 
   useEffect(() => { loadPeriods(); }, []);
+
+  const [openSacDialog, setOpenSacDialog] = useState(false);
+  const [sacForm, setSacForm] = useState<{ year: number; semester: 1 | 2 }>({
+    year: currentDate.getFullYear(),
+    semester: sacSemester(currentDate.getMonth() + 1),
+  });
 
   const handleCreate = async () => {
     if (processing) return;
@@ -166,20 +172,17 @@ export default function PayPeriodsPage() {
     return `${typeLabel} - ${monthLabel} ${p.year}`;
   };
 
-  // 2Q de junio/diciembre creada antes de que el aguinaldo se generara solo: ofrece crearlo.
-  const missingSac = (p: PayPeriod) =>
-    p.type === 'second_half' && (p.month === 6 || p.month === 12)
-    && !periods.some((o) => isSacPeriod(o) && o.year === p.year && o.month === p.month);
-
-  const handleCreateSac = async (p: PayPeriod) => {
+  // Apertura manual del aguinaldo, para estimarlo antes de abrir las quincenas de junio/diciembre.
+  const handleCreateSac = async () => {
     if (processing) return;
     setProcessing(true);
     try {
-      await PayPeriodService.createSac(p.year, sacSemester(p.month));
-      setSuccess('Aguinaldo creado');
+      await PayPeriodService.createSac(Number(sacForm.year), sacForm.semester);
+      setSuccess('Aguinaldo abierto');
+      setOpenSacDialog(false);
       loadPeriods();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al crear el aguinaldo');
+      setError(err instanceof Error ? err.message : 'Error al abrir el aguinaldo');
     } finally {
       setProcessing(false);
     }
@@ -209,6 +212,7 @@ export default function PayPeriodsPage() {
               Liquidaciones finales
             </Button>
           )}
+          <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setOpenSacDialog(true)} size="small">Abrir aguinaldo</Button>
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setOpenDialog(true)} size="small">Abrir Quincena</Button>
         </Box>
       </Box>
@@ -257,16 +261,14 @@ export default function PayPeriodsPage() {
                   Liquidación
                 </Button>
                 
-                {missingSac(p) && (
-                  <Button variant="outlined" size="small" fullWidth onClick={() => handleCreateSac(p)} disabled={processing}>
-                    Crear aguinaldo
-                  </Button>
-                )}
-
                 {p.status === 'open' && (
-                  <Button variant="contained" color="warning" size="small" fullWidth onClick={() => handleOpenClose(p)} startIcon={<ConfirmIcon />}>
-                    Cerrar
-                  </Button>
+                  <Tooltip title={sacPaymentLockedHint(p)}>
+                    <Box component="span" width="100%">
+                      <Button variant="contained" color="warning" size="small" fullWidth onClick={() => handleOpenClose(p)} startIcon={<ConfirmIcon />} disabled={!!sacPaymentLockedHint(p)}>
+                        Cerrar
+                      </Button>
+                    </Box>
+                  </Tooltip>
                 )}
                 
                 {p.status === 'closed' && (
@@ -310,6 +312,29 @@ export default function PayPeriodsPage() {
           <Button onClick={() => setOpenDialog(false)}>Cancelar</Button>
           <Button onClick={handleCreate} variant="contained" disabled={processing}>
             {processing ? <GearSpinner size={20} /> : 'Abrir Quincena'}
+          </Button>
+        </DialogActions>
+      </AppDialog>
+
+      <AppDialog open={openSacDialog} onClose={() => setOpenSacDialog(false)} maxWidth="xs" fullWidth>
+        <DialogTitle>Abrir Aguinaldo</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <Typography variant="body2" color="text.secondary">
+              Para ir estimando el aguinaldo: se puede generar en cualquier momento y volver a generar mientras esté en borrador.
+            </Typography>
+            <TextField label="Semestre" select fullWidth value={sacForm.semester} onChange={(e) => setSacForm({ ...sacForm, semester: Number(e.target.value) as 1 | 2 })}
+              SelectProps={{ native: true }} InputLabelProps={{ shrink: true }}>
+              <option value={1}>1er semestre (enero a junio)</option>
+              <option value={2}>2do semestre (julio a diciembre)</option>
+            </TextField>
+            <TextField label="Año" type="number" fullWidth value={sacForm.year} onChange={(e) => setSacForm({ ...sacForm, year: Number(e.target.value) })} />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOpenSacDialog(false)}>Cancelar</Button>
+          <Button onClick={handleCreateSac} variant="contained" disabled={processing}>
+            {processing ? <GearSpinner size={20} /> : 'Abrir Aguinaldo'}
           </Button>
         </DialogActions>
       </AppDialog>

@@ -3147,8 +3147,8 @@ export class PayPeriodService {
     return data.data;
   }
 
-  // Fallback: crea el aguinaldo de un semestre cuya 2Q de junio/diciembre ya existía (los nuevos se
-  // crean solos junto con esa 2Q).
+  // Apertura manual del aguinaldo de un semestre ya empezado (también se crea solo al abrir una
+  // quincena de junio/diciembre).
   static async createSac(year: number, semester: 1 | 2): Promise<PayPeriod> {
     const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/pay-periods/sac`, {
       method: 'POST',
@@ -4170,6 +4170,8 @@ export interface EmployeeTermination {
 export interface TerminationDraftEntryToDiscard {
   entry_id: number;
   pay_period_id: number;
+  // 'sac' = aguinaldo en borrador; period_label ya viene como "SAC 2do semestre 2026".
+  period_type: PayPeriod['type'];
   period_label: string;
   start_date: string;
   end_date: string;
