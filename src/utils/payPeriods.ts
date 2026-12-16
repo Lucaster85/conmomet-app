@@ -26,9 +26,17 @@ export const sacDueNotice = (month: number): string =>
     ? 'Vencimiento legal: 30/06, más 4 días hábiles de gracia.'
     : 'Vencimiento legal: 18/12, más 4 días hábiles de gracia (hasta ~22/12).';
 
-/** Fecha desde la que se puede generar el aguinaldo: inicio de la 2Q del mes de cierre (día 16). */
-export const sacGenerateFrom = (p: { month: number; year: number }): string =>
+/** Desde cuándo se puede confirmar, cerrar y pagar el aguinaldo: el 16 del mes de cierre. */
+export const sacPaymentFrom = (p: { month: number; year: number }): string =>
   `${p.year}-${String(p.month).padStart(2, '0')}-16`;
+
+/** Texto para el botón deshabilitado; '' si ya se puede (o si no es un aguinaldo). Lo valida el backend. */
+export const sacPaymentLockedHint = (p?: PeriodLike | null): string => {
+  if (!p || !isSacPeriod(p)) return '';
+  const todayArgentina = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const from = sacPaymentFrom(p);
+  return todayArgentina < from ? `Se puede confirmar y pagar desde el ${from.split('-').reverse().join('/')}.` : '';
+};
 
 // La liquidación final de los egresos (PLAN_EGRESOS.md §6.1) también es un PayPeriod, de tipo `final`:
 // uno por mes, con una entry por cada empleado que egresó ese mes. No se genera, cierra ni paga en

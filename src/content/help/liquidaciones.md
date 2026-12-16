@@ -155,12 +155,24 @@ El **Sueldo Anual Complementario** se paga dos veces por año, por semestre (ene
 julio–diciembre). Se liquida como una card más en **Quincenas y Pagos**, llamada **"Aguinaldo
 (SAC) 1er/2do semestre"**, al lado de las quincenas.
 
-**Cuándo aparece:** sola, en el momento en que se abre la **2ª quincena de junio o de diciembre**.
-Si esa 2ª quincena ya estaba abierta de antes, la card de la quincena muestra un botón **Crear
-aguinaldo**. El botón **Generar Aguinaldo** se habilita recién desde el **día 16** (cuando empieza
-esa 2ª quincena). Se genera, se regenera mientras esté en borrador, se confirma y se paga igual
-que una quincena. La card avisa el vencimiento legal (30/06 y 18/12, más 4 días hábiles), solo
-como recordatorio: no bloquea nada.
+**Cuándo aparece:** sola, al abrir **cualquiera de las dos quincenas de junio o de diciembre**.
+Si querés verlo antes, en **Quincenas y Pagos** tenés el botón **Abrir aguinaldo**: elegís el
+semestre y el año y se crea la card, sin necesidad de tener abiertas esas quincenas. Solo se pueden
+abrir semestres que ya empezaron.
+
+**Cuándo se genera:** en cualquier momento, con **Generar Aguinaldo**, y se regenera mientras esté
+en borrador. La card avisa el vencimiento legal (30/06 y 18/12, más 4 días hábiles), solo como
+recordatorio: no bloquea nada.
+
+**Cuándo se confirma y se paga:** recién desde el **16 de junio o de diciembre**. Antes de esa fecha
+queda siempre en borrador y los botones de confirmar, pagar y cerrar aparecen deshabilitados. A
+partir del 16 se maneja igual que una quincena.
+
+**Para estimar antes de fin de semestre:** el cálculo usa solo las quincenas confirmadas o pagadas,
+así que generado antes de tiempo es un **aproximado** de lo que vas a tener que pagar. Mientras la
+2ª quincena de junio o diciembre no esté cerrada, la pantalla muestra el aviso **Estimación**.
+Pasado el 16, conviene volver a generar cuando esa quincena esté confirmada y recién ahí confirmar
+el aguinaldo. Los empleados sin ninguna liquidación confirmada en el semestre todavía no aparecen.
 
 **Cómo se calcula:**
 

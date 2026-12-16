@@ -50,6 +50,8 @@ interface Props {
   onPay: (id: number) => void;
   onSign: (entry: SacEntry) => void;
   isMobile: boolean;
+  /** Si viene, confirmar y pagar quedan deshabilitados y el tooltip lo explica. */
+  lockedHint?: string;
 }
 
 const STATUS_LABEL: Record<string, string> = { draft: 'Borrador', confirmed: 'Confirmado', paid: 'Pagado' };
@@ -60,7 +62,7 @@ const sumByType = (adjustments: PayrollAdjustment[] | undefined, type: PayrollAd
 
 const excludedBonuses = (b?: SacBreakdown) => (b?.bonuses || []).filter((x) => !x.is_remunerative);
 
-export default function SacEntries({ entries, formatCurrency, onView, onEdit, onConfirm, onPay, onSign, isMobile }: Props) {
+export default function SacEntries({ entries, formatCurrency, onView, onEdit, onConfirm, onPay, onSign, isMobile, lockedHint }: Props) {
   const [breakdownEntry, setBreakdownEntry] = useState<SacEntry | null>(null);
 
   const bestMonthLabel = (b?: SacBreakdown) => (b?.best_month ? `${MONTHS[b.best_month - 1]} ${formatCurrency(b.best_amount)}` : '—');
@@ -109,14 +111,18 @@ export default function SacEntries({ entries, formatCurrency, onView, onEdit, on
           <Tooltip title="Ajustes">
             <IconButton size="small" color="primary" onClick={() => onEdit(e)}><EditIcon fontSize="small" /></IconButton>
           </Tooltip>
-          <Tooltip title="Confirmar">
-            <IconButton size="small" color="success" onClick={() => onConfirm(e.id)}><ConfirmIcon fontSize="small" /></IconButton>
+          <Tooltip title={lockedHint || 'Confirmar'}>
+            <span>
+              <IconButton size="small" color="success" disabled={!!lockedHint} onClick={() => onConfirm(e.id)}><ConfirmIcon fontSize="small" /></IconButton>
+            </span>
           </Tooltip>
         </>
       )}
       {e.status === 'confirmed' && (
-        <Tooltip title="Pagar">
-          <IconButton size="small" color="info" onClick={() => onPay(e.id)}><PaymentIcon fontSize="small" /></IconButton>
+        <Tooltip title={lockedHint || 'Pagar'}>
+          <span>
+            <IconButton size="small" color="info" disabled={!!lockedHint} onClick={() => onPay(e.id)}><PaymentIcon fontSize="small" /></IconButton>
+          </span>
         </Tooltip>
       )}
       {e.status === 'paid' && (

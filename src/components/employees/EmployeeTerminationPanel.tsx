@@ -182,8 +182,17 @@ export default function EmployeeTerminationPanel({
       {isDraft && blockers.map((b) => <Alert key={b} severity="info">{b}</Alert>)}
       {isDraft && draftEntries.map((d) => (
         <Alert key={d.entry_id} severity="warning">
-          Tiene una liquidación en borrador en la quincena {d.period_label}. Al confirmar la baja se elimina y sus
-          haberes hasta el {fmt(t.termination_date)} se pagan en la liquidación final.
+          {d.period_type === 'sac' ? (
+            <>
+              Tiene el aguinaldo en borrador ({d.period_label}). Al confirmar la baja se elimina: el aguinaldo se paga en
+              la liquidación final.
+            </>
+          ) : (
+            <>
+              Tiene una liquidación en borrador en la quincena {d.period_label}. Al confirmar la baja se elimina y sus
+              haberes hasta el {fmt(t.termination_date)} se pagan en la liquidación final.
+            </>
+          )}
         </Alert>
       ))}
       {warnings.map((w) => <Alert key={w.code} severity="warning">{w.message}</Alert>)}
@@ -342,7 +351,7 @@ export default function EmployeeTerminationPanel({
                 {draftEntries.map((d) => (
                   <Box key={d.entry_id}>
                     <Typography variant="body2">
-                      Quincena {d.period_label}
+                      {d.period_type === 'sac' ? `Aguinaldo (${d.period_label})` : `Quincena ${d.period_label}`}
                       {canSeeAmounts && d.gross_amount != null ? ` — bruto $${Number(d.gross_amount).toLocaleString('es-AR')}` : ''}
                     </Typography>
                     {(d.has_adjustments || d.loan_installments > 0) && (
@@ -357,7 +366,7 @@ export default function EmployeeTerminationPanel({
                 ))}
               </Stack>
               <Typography variant="body2">
-                Los haberes hasta el {fmt(t.termination_date)} se pagan en la liquidación final.
+                Los haberes hasta el {fmt(t.termination_date)} y el aguinaldo se pagan en la liquidación final.
               </Typography>
             </>
           )}
