@@ -68,6 +68,7 @@ export default function PortalAttendance() {
       case 'vacation': return <Chip size="small" icon={<VacationIcon />} label="Vacaciones" color="primary" variant="outlined" />;
       case 'medical_leave': return <Chip size="small" icon={<MedicalIcon />} label="Lic. Médica" color="error" variant="outlined" />;
       case 'justified': return <Chip size="small" icon={<JustifiedIcon />} label="Justificada" color="warning" variant="outlined" />;
+      case 'other': return <Chip size="small" label="Lic. Especial" variant="outlined" />;
       case 'absent': return <Chip size="small" icon={<AbsentIcon />} label="Ausente" color="error" variant="filled" />;
       default: return <Chip size="small" label={type} variant="outlined" />;
     }

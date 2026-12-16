@@ -4,8 +4,9 @@ import {
   Box, Typography, Button, Paper, Card, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, IconButton, DialogTitle, DialogContent,
   DialogActions, Tooltip, TextField, Stack,
-  Chip, Link, Grid, useTheme, useMediaQuery
+  Chip, Link, Grid, ToggleButton, ToggleButtonGroup, useTheme, useMediaQuery
 } from '@mui/material';
+import NextLink from 'next/link';
 import { useFileViewer } from '@/components/common/FileViewer';
 import AppDialog from '@/components/common/AppDialog';
 import dayjs from 'dayjs';
@@ -13,13 +14,15 @@ import FeedbackModal from '../../../components/FeedbackModal';
 import GearSpinner from '../../../components/GearSpinner';
 import {
   AddOutlined as AddIcon, EditOutlined as EditIcon,
-  RefreshOutlined as RefreshIcon,
+  RefreshOutlined as RefreshIcon, DeleteOutlined as DeleteIcon,
   AttachFileOutlined as AttachFileIcon, OpenInNewOutlined as OpenIcon,
   EventAvailableOutlined as TitleIcon,
 } from '@mui/icons-material';
 import DateField from '../../../components/DateField';
 import { Attendance, AttendanceService, Employee, EmployeeService } from '../../../utils/api';
 import { isFixedSalaryPayType } from '../../../utils/payType';
+import { MINUTE_STEP, partialTimeToHours, splitHours } from '../../../utils/partialHours';
+import PartialHoursFields from '@/components/common/PartialHoursFields';
 
 const STATUS_CONFIG: Record<string, { label: string; color: 'error' | 'warning' | 'info' | 'success' }> = {
   absent: { label: 'Injustificada', color: 'error' },
@@ -27,6 +30,18 @@ const STATUS_CONFIG: Record<string, { label: string; color: 'error' | 'warning' 
   vacation: { label: 'Vacaciones', color: 'info' },
   medical_leave: { label: 'Licencia Médica', color: 'warning' },
 };
+
+// En Presentismo solo se cargan faltas; vacaciones y licencias vienen de Licencias y vacaciones.
+const ABSENCE_STATUSES = ['absent', 'justified'];
+
+const statusLabel = (att: Attendance) => {
+  const base = STATUS_CONFIG[att.status]?.label || att.status;
+  if (att.hours == null) return base;
+  const { h, m } = splitHours(Number(att.hours));
+  return `${base} · ${[h ? `${h} h` : '', m ? `${m} min` : ''].filter(Boolean).join(' ')}`;
+};
+
+const EMPTY_FORM = { employee_id: '', date: '', status: 'absent', partial: false, hours: '0', minutes: '0', notes: '' };
 
 export default function AttendancePage() {
   const { fileLinkProps } = useFileViewer();
@@ -119,7 +134,8 @@ export default function AttendancePage() {
   };
 
   // Form
-  const [form, setForm] = useState({ employee_id: '', date: '', status: 'absent', hours: '', notes: '' });
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [deletingAttendance, setDeletingAttendance] = useState<Attendance | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -157,18 +173,24 @@ export default function AttendancePage() {
 
   const handleOpenCreate = () => {
     setEditingAttendance(null);
-    setForm({ employee_id: '', date: new Date().toISOString().split('T')[0], status: 'absent', hours: '', notes: '' });
+    setForm({ ...EMPTY_FORM, date: new Date().toISOString().split('T')[0] });
     setFile(null);
     setOpenDialog(true);
   };
 
   const handleOpenEdit = (att: Attendance) => {
     setEditingAttendance(att);
+    // Un parcial viejo con minutos sueltos se redondea a la fracción más cercana para poder elegirlo.
+    const partial = att.hours != null
+      ? splitHours(Math.round((Number(att.hours) * 60) / MINUTE_STEP) * MINUTE_STEP / 60)
+      : null;
     setForm({
       employee_id: String(att.employee_id),
       date: att.date,
       status: att.status,
-      hours: att.hours != null ? String(att.hours) : '',
+      partial: !!partial,
+      hours: String(partial?.h ?? 0),
+      minutes: String(partial?.m ?? 0),
       notes: att.notes || ''
     });
     setFile(null);
@@ -176,18 +198,22 @@ export default function AttendancePage() {
   };
 
   const selectedEmployeeIsFixedSalary = isFixedSalaryPayType(employees.find(e => String(e.id) === form.employee_id)?.pay_type);
-  const showPartialHours = selectedEmployeeIsFixedSalary && (form.status === 'absent' || form.status === 'medical_leave');
+  const showPartialHours = selectedEmployeeIsFixedSalary;
 
   const handleSubmit = async () => {
     if (!form.employee_id || !form.date || !form.status) {
       setError('Empleado, fecha y estado son obligatorios');
       return;
     }
-    if (form.hours && (Number(form.hours) <= 0 || Number(form.hours) > 8)) {
-      setError('Las horas parciales deben estar entre 0 y 8');
-      return;
+    let hours: number | null = null;
+    if (showPartialHours && form.partial) {
+      const total = partialTimeToHours(form);
+      if (total === null) {
+        setError('Indicá cuánto tiempo faltó: entre 15 minutos y 8 horas');
+        return;
+      }
+      hours = total;
     }
-    const hours = showPartialHours && form.hours ? Number(form.hours) : null;
     if (processing) return;
     setProcessing(true);
     try {
@@ -219,6 +245,37 @@ export default function AttendancePage() {
     }
   };
 
+  const handleDelete = async () => {
+    if (!deletingAttendance || processing) return;
+    setProcessing(true);
+    try {
+      await AttendanceService.remove(deletingAttendance.id);
+      setSuccess('Registro eliminado');
+      loadAttendances();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al eliminar');
+    } finally {
+      setDeletingAttendance(null);
+      setProcessing(false);
+    }
+  };
+
+  // Lo que viene de una solicitud se corrige desde Licencias. Las vacaciones o licencias cargadas
+  // directo acá (registros viejos) no se editan, pero sí se pueden eliminar.
+  const renderActions = (att: Attendance) => {
+    if (att.from_leave_request) {
+      return <Typography variant="caption" color="text.secondary">Desde Licencias</Typography>;
+    }
+    return (
+      <Box display="flex" justifyContent="center">
+        {ABSENCE_STATUSES.includes(att.status) && (
+          <Tooltip title="Editar"><IconButton size="small" color="primary" onClick={() => handleOpenEdit(att)}><EditIcon fontSize="small" /></IconButton></Tooltip>
+        )}
+        <Tooltip title="Eliminar"><IconButton size="small" color="error" onClick={() => setDeletingAttendance(att)}><DeleteIcon fontSize="small" /></IconButton></Tooltip>
+      </Box>
+    );
+  };
+
   const formatDate = (d: string) => {
     return new Date(d + 'T12:00:00').toLocaleDateString('es-AR');
   };
@@ -240,6 +297,11 @@ export default function AttendancePage() {
 
       <FeedbackModal open={!!error} onClose={() => setError('')} message={error} type="error" />
       <FeedbackModal open={!!success} onClose={() => setSuccess('')} message={success} type="success" />
+
+      <Typography variant="body2" color="text.secondary" mb={2}>
+        Acá se cargan las faltas. Las vacaciones y licencias médicas se cargan en{' '}
+        <Link component={NextLink} href="/dashboard/leave-requests">Licencias y vacaciones</Link>.
+      </Typography>
 
       {/* Filters */}
       <Paper sx={{ p: 2, mb: 2 }}>
@@ -319,7 +381,7 @@ export default function AttendancePage() {
                   <Box>
                     <Typography variant="subtitle1" fontWeight="bold">{att.employee?.lastname}, {att.employee?.name}</Typography>
                     <Typography variant="body2">{formatDate(att.date)}</Typography>
-                    <Chip label={STATUS_CONFIG[att.status]?.label || att.status} color={STATUS_CONFIG[att.status]?.color || 'default'} size="small" sx={{ mt: 1, mb: 1 }} />
+                    <Chip label={statusLabel(att)} color={STATUS_CONFIG[att.status]?.color || 'default'} size="small" sx={{ mt: 1, mb: 1 }} />
                     {att.notes && <Typography variant="body2" color="text.secondary">Notas: {att.notes}</Typography>}
                     {att.document_url && (
                       <Link {...fileLinkProps(att.document_url, att.document_name)} variant="body2" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 1 }}>
@@ -327,7 +389,7 @@ export default function AttendancePage() {
                       </Link>
                     )}
                   </Box>
-                  <IconButton size="small" color="primary" onClick={() => handleOpenEdit(att)}><EditIcon fontSize="small" /></IconButton>
+                  {renderActions(att)}
                 </Box>
               </Card>
             ))}
@@ -357,7 +419,7 @@ export default function AttendancePage() {
                   <TableRow key={att.id} hover>
                     <TableCell>{formatDate(att.date)}</TableCell>
                     <TableCell><Typography fontWeight="medium">{att.employee?.lastname}, {att.employee?.name}</Typography></TableCell>
-                    <TableCell><Chip label={STATUS_CONFIG[att.status]?.label || att.status} color={STATUS_CONFIG[att.status]?.color || 'default'} size="small" /></TableCell>
+                    <TableCell><Chip label={statusLabel(att)} color={STATUS_CONFIG[att.status]?.color || 'default'} size="small" /></TableCell>
                     <TableCell>
                       {att.document_url ? (
                         <Tooltip title="Ver documento adjunto">
@@ -368,9 +430,7 @@ export default function AttendancePage() {
                       ) : '—'}
                     </TableCell>
                     <TableCell>{att.notes || '—'}</TableCell>
-                    <TableCell align="center">
-                      <Tooltip title="Editar"><IconButton size="small" color="primary" onClick={() => handleOpenEdit(att)}><EditIcon fontSize="small" /></IconButton></Tooltip>
-                    </TableCell>
+                    <TableCell align="center">{renderActions(att)}</TableCell>
                   </TableRow>
                 ))
               )}
@@ -396,27 +456,28 @@ export default function AttendancePage() {
               SelectProps={{ native: true }} InputLabelProps={{ shrink: true }}>
               <option value="absent">Falta Injustificada</option>
               <option value="justified">Falta Justificada</option>
-              <option value="medical_leave">Licencia Médica</option>
-              <option value="vacation">Vacaciones</option>
             </TextField>
 
             {showPartialHours && (
-              <TextField
-                label="Horas (dejar vacío = día completo)"
-                type="number"
-                fullWidth
-                value={form.hours}
-                onChange={(e) => setForm({ ...form, hours: e.target.value })}
-                inputProps={{ min: 0.5, max: 8, step: 0.5 }}
-                helperText="Para una ausencia/licencia parcial (ej: llegó 3hs tarde). Vacío = se descuenta/paga el día completo (8hs)."
-              />
+              <Box>
+                <ToggleButtonGroup exclusive size="small" color="primary" value={form.partial ? 'partial' : 'full'}
+                  onChange={(_, v) => v && setForm({ ...form, partial: v === 'partial' })}>
+                  <ToggleButton value="full">Día completo</ToggleButton>
+                  <ToggleButton value="partial">Parcial (llegada tarde o salida temprana)</ToggleButton>
+                </ToggleButtonGroup>
+                {form.partial && (
+                  <Box mt={2}>
+                    <PartialHoursFields value={form} onChange={(time) => setForm({ ...form, ...time })} />
+                  </Box>
+                )}
+              </Box>
             )}
 
             <TextField label="Notas" fullWidth multiline rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
 
             <Box>
               <Typography variant="body2" color="text.secondary" mb={1}>
-                {editingAttendance?.document_url ? 'Actualizar justificativo (Opcional)' : 'Adjuntar justificativo (Opcional, foto o PDF)'}
+                {editingAttendance?.document_url ? 'Actualizar certificado o justificativo (opcional)' : 'Certificado o justificativo (opcional, foto o PDF)'}
               </Typography>
               <Button variant="outlined" component="label" startIcon={<AttachFileIcon />}>
                 Seleccionar Archivo
@@ -429,6 +490,21 @@ export default function AttendancePage() {
         <DialogActions>
           <Button onClick={() => setOpenDialog(false)}>Cancelar</Button>
           <Button onClick={handleSubmit} variant="contained" disabled={processing}>{processing ? <GearSpinner size={20} /> : (editingAttendance ? 'Guardar' : 'Registrar')}</Button>
+        </DialogActions>
+      </AppDialog>
+
+      <AppDialog open={!!deletingAttendance} onClose={() => setDeletingAttendance(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Eliminar registro</DialogTitle>
+        <DialogContent>
+          {deletingAttendance && (
+            <Typography variant="body2">
+              ¿Eliminar {statusLabel(deletingAttendance).toLowerCase()} de {deletingAttendance.employee?.lastname}, {deletingAttendance.employee?.name} del {formatDate(deletingAttendance.date)}?
+            </Typography>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeletingAttendance(null)}>Cancelar</Button>
+          <Button onClick={handleDelete} variant="contained" color="error" disabled={processing}>{processing ? <GearSpinner size={20} /> : 'Eliminar'}</Button>
         </DialogActions>
       </AppDialog>
     </Box>

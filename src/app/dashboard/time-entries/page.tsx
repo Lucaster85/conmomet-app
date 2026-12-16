@@ -26,6 +26,9 @@ import {
 } from '../../../utils/api';
 import { formatProjectOptionLabel } from '../../../utils/projectCode';
 import { isFixedSalaryPayType } from '../../../utils/payType';
+import { EMPTY_PARTIAL_TIME, partialTimeToHours } from '../../../utils/partialHours';
+import PartialHoursFields from '@/components/common/PartialHoursFields';
+import { TokenManager, userHasPermission } from '../../../utils/auth';
 
 const STATUS_COLORS: Record<string, 'success' | 'error' | 'warning' | 'default'> = {
   approved: 'success',
@@ -158,6 +161,12 @@ export default function TimeEntriesPage() {
   const [selectedEmployees, setSelectedEmployees] = useState<Employee[]>([]);
   const [formDate, setFormDate] = useState(new Date().toISOString().split('T')[0]);
   const [isLate, setIsLate] = useState(false);
+  // Llegada tarde que además se registra en Presentismo (solo fijos, modo individual).
+  const [registerLate, setRegisterLate] = useState(false);
+  const [lateTime, setLateTime] = useState(EMPTY_PARTIAL_TIME);
+  const [lateJustified, setLateJustified] = useState(false);
+  // Empleado cuyo registro anulado (al corregirlo) ya estaba marcado como llegada tarde.
+  const [copiedLateEmployeeId, setCopiedLateEmployeeId] = useState<number | null>(null);
   
   // Masivo state
   const [massiveBlock, setMassiveBlock] = useState<TimeBlock>({
@@ -347,10 +356,21 @@ export default function TimeEntriesPage() {
     return Math.max(0, Math.round(hours * 100) / 100);
   };
 
+  const lateEmployee = entryMode === 'individual' && selectedEmployees.length === 1 ? selectedEmployees[0] : null;
+  const canRegisterLate = !!lateEmployee && isFixedSalaryPayType(lateEmployee.pay_type)
+    && userHasPermission(TokenManager.getUser(), 'attendance_write');
+  const copiedLate = canRegisterLate && copiedLateEmployeeId === lateEmployee?.id;
+
   const handleCreate = async () => {
     if (selectedEmployees.length === 0) { setError('Seleccioná al menos un empleado'); return; }
     if (!formDate) { setError('Fecha obligatoria'); return; }
     if (processing) return;
+
+    const lateHours = canRegisterLate && registerLate ? partialTimeToHours(lateTime) : null;
+    if (canRegisterLate && registerLate && lateHours === null) {
+      setError('Indicá cuánto tarde llegó: entre 15 minutos y 8 horas');
+      return;
+    }
 
     setProcessing(true);
     try {
@@ -409,7 +429,9 @@ export default function TimeEntriesPage() {
             concept_id: block.concept_id ? Number(block.concept_id) : undefined,
             overtime_50_hours: block.overtime_50_hours || 0,
             overtime_100_hours: block.overtime_100_hours || 0,
-            is_late: isLate,
+            is_late: canRegisterLate ? lateHours !== null || copiedLate : isLate,
+            // La falta se registra una sola vez, con el primer bloque.
+            ...(lateHours !== null && payloads.length === 0 ? { late_hours: lateHours, late_justified: lateJustified } : {}),
             notes: block.notes,
             plant_id: block.plant_id ? Number(block.plant_id) : undefined,
             project_id: block.project_id ? Number(block.project_id) : undefined,
@@ -427,8 +449,17 @@ export default function TimeEntriesPage() {
       let totalErrors = 0;
       const errorMsgs: string[] = [];
 
+      let lateRegistered = false;
       for (const payload of payloads) {
         const result = await TimeEntryService.create(payload);
+        if (payload.late_hours) {
+          // Sin la hora del primer bloque no hay falta: no se carga nada más y el formulario queda abierto.
+          if (!result.data?.length) {
+            setError(result.errors?.map((e: { error: string }) => e.error).join(', ') || 'No se pudo cargar');
+            return;
+          }
+          lateRegistered = true;
+        }
         totalCreated += result.data?.length || 0;
         if (result.errors?.length) {
           totalErrors += result.errors.length;
@@ -437,6 +468,7 @@ export default function TimeEntriesPage() {
       }
 
       let msg = `${totalCreated} registro(s) creado(s)`;
+      if (lateRegistered) msg += ' y se registró la llegada tarde en Presentismo';
       if (totalErrors > 0) msg += `. ${totalErrors} error(es): ${errorMsgs.join(', ')}`;
       setSuccess(msg);
 
@@ -454,6 +486,10 @@ export default function TimeEntriesPage() {
     setSelectedEmployees([]);
     setFormDate(new Date().toISOString().split('T')[0]);
     setIsLate(false);
+    setRegisterLate(false);
+    setLateTime(EMPTY_PARTIAL_TIME);
+    setLateJustified(false);
+    setCopiedLateEmployeeId(null);
     setMassiveBlock({
       id: 'massive', check_in: null, check_out: null, concept_id: '', overtime_50_hours: 0, overtime_100_hours: 0, plant_id: '', project_id: '', notes: '',
       is_plant_hours: false, generates_oca: false, supervisor_id: '', vehicle_id: '', budget_item_type_id: ''
@@ -495,6 +531,10 @@ export default function TimeEntriesPage() {
       setEntryMode('individual');
       setFormDate(entryToCopy.date);
       setIsLate(entryToCopy.is_late || false);
+      setRegisterLate(false);
+      setLateTime(EMPTY_PARTIAL_TIME);
+      setLateJustified(false);
+      setCopiedLateEmployeeId(entryToCopy.is_late ? entryToCopy.employee_id : null);
       
       if (emp) {
         setSelectedEmployees([emp]);
@@ -807,11 +847,46 @@ export default function TimeEntriesPage() {
                 }
                 label={entryMode === 'massive' ? 'Carga Masiva / Único Bloque' : 'Carga Individual / Multi-bloque'}
               />
-              <FormControlLabel
-                control={<Checkbox checked={isLate} onChange={(e) => setIsLate(e.target.checked)} />}
-                label="Llegada tarde (General)"
-              />
+              {canRegisterLate ? (
+                <FormControlLabel
+                  control={<Switch color="warning" checked={registerLate} onChange={(e) => setRegisterLate(e.target.checked)} />}
+                  label="Llegó tarde"
+                />
+              ) : (
+                <FormControlLabel
+                  control={<Checkbox checked={isLate} onChange={(e) => setIsLate(e.target.checked)} />}
+                  label="Llegada tarde (General)"
+                />
+              )}
             </Box>
+
+            {canRegisterLate && registerLate && (
+              <Box>
+                <Typography variant="body2" fontWeight={600} mb={1.5}>¿Cuánto tarde?</Typography>
+                <Box display="flex" gap={2} flexDirection={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'center' }}>
+                  <Box flex={1}><PartialHoursFields value={lateTime} onChange={setLateTime} /></Box>
+                  <FormControlLabel
+                    control={<Checkbox checked={lateJustified} onChange={(e) => setLateJustified(e.target.checked)} />}
+                    label="Justificada"
+                  />
+                </Box>
+                <Typography variant="caption" color="text.secondary">
+                  Se registra en Presentismo como falta {lateJustified ? 'justificada: no se descuenta.' : 'injustificada: se descuenta del sueldo.'}
+                </Typography>
+              </Box>
+            )}
+            {copiedLate && (
+              <Alert severity="info">
+                El registro anulado estaba marcado como llegada tarde. Lo que haya en Presentismo no cambió:
+                activá «Llegó tarde» solo si todavía no está cargada.
+              </Alert>
+            )}
+            {entryMode === 'massive' && isLate && selectedEmployees.some(e => isFixedSalaryPayType(e.pay_type)) && (
+              <Alert severity="info">
+                En carga masiva la marca es solo informativa. Para descontar una llegada tarde, cargala en modo
+                individual o en Presentismo.
+              </Alert>
+            )}
 
             <Divider />
 
@@ -1285,6 +1360,11 @@ export default function TimeEntriesPage() {
           <Typography sx={{ mb: 2 }}>
             Anular el registro de <strong>{voidDialog.entry?.employee?.name} {voidDialog.entry?.employee?.lastname}</strong> del {voidDialog.entry?.date}
           </Typography>
+          {voidDialog.entry?.is_late && isFixedSalaryPayType(voidDialog.entry.employee?.pay_type) && (
+            <Alert severity="info" sx={{ mb: 2 }}>
+              Anular las horas no toca la llegada tarde cargada en Presentismo: si hace falta, corregila ahí.
+            </Alert>
+          )}
           {voidDialog.entry?.oca_id && (
             <Alert severity="warning" sx={{ mb: 2 }}>
               Esta hora está vinculada al remito OCA #{voidDialog.entry.oca?.number || voidDialog.entry.oca_id}

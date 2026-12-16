@@ -139,8 +139,9 @@ neto de la quincena, pero **no cuenta para el aguinaldo (SAC)**. El caso típico
 
     En los quincenales, el **sueldo ÷ 25** se calcula sobre el sueldo del mes (dos quincenas).
 - **Licencia médica**: se descuenta del sueldo (o de las horas) y se paga aparte, en su propia línea.
-- **Faltas injustificadas**: se descuentan. Las faltas **justificadas** solo aplican a
-  jornalizados (un mensualizado o quincenal ya está cubierto por su sueldo fijo).
+- **Faltas injustificadas**: se descuentan, el día completo o las horas que se hayan cargado (por
+  ejemplo, una llegada tarde). Las faltas **justificadas** solo aplican a jornalizados (un
+  mensualizado o quincenal ya está cubierto por su sueldo fijo). Se cargan en Presentismo.
 - **Aguinaldo (SAC)**: no es parte de ninguna quincena, se liquida aparte (ver abajo).
 
 Cada uno de estos ítems se calcula distinto según el empleado sea jornalizado, mensualizado o
