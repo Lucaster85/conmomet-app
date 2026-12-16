@@ -24,6 +24,12 @@ Para **mensualizados y quincenales** se elige además:
 
 Para los **jornalizados** no hay parciales: se les cargan las horas que trabajaron en Carga de horas.
 
+## Llegadas tarde cargadas desde Carga de horas
+
+Al cargar las horas de un mensualizado o quincenal se puede marcar **"Llegó tarde"** y cuánto. Eso
+crea acá la falta parcial, con la nota "Llegada tarde — cargada desde Carga de horas". Se edita o se
+elimina como cualquier otra falta.
+
 ## Cómo impacta en la liquidación
 
 - **Falta injustificada:** a mensualizados y quincenales se les descuentan las horas (8 por día, o las

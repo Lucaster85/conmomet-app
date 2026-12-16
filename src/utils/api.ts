@@ -1092,6 +1092,9 @@ export interface CreateTimeEntryData {
   overtime_50_hours?: number;
   overtime_100_hours?: number;
   is_late?: boolean;
+  // Llegada tarde de un mensualizado o quincenal: además crea la falta parcial en Presentismo.
+  late_hours?: number;
+  late_justified?: boolean;
   notes?: string;
   is_plant_hours?: boolean;
   generates_oca?: boolean;

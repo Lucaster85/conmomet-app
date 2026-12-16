@@ -21,6 +21,8 @@ import {
 import DateField from '../../../components/DateField';
 import { Attendance, AttendanceService, Employee, EmployeeService } from '../../../utils/api';
 import { isFixedSalaryPayType } from '../../../utils/payType';
+import { MINUTE_STEP, partialTimeToHours, splitHours } from '../../../utils/partialHours';
+import PartialHoursFields from '@/components/common/PartialHoursFields';
 
 const STATUS_CONFIG: Record<string, { label: string; color: 'error' | 'warning' | 'info' | 'success' }> = {
   absent: { label: 'Injustificada', color: 'error' },
@@ -31,16 +33,6 @@ const STATUS_CONFIG: Record<string, { label: string; color: 'error' | 'warning' 
 
 // En Presentismo solo se cargan faltas; vacaciones y licencias vienen de Licencias y vacaciones.
 const ABSENCE_STATUSES = ['absent', 'justified'];
-
-// Los parciales se cargan en fracciones de 15 minutos (la API valida lo mismo).
-const MINUTE_STEP = 15;
-const MINUTE_OPTIONS = [0, 15, 30, 45];
-const HOUR_OPTIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-
-const splitHours = (hours: number) => {
-  const totalMinutes = Math.round(hours * 60);
-  return { h: Math.floor(totalMinutes / 60), m: totalMinutes % 60 };
-};
 
 const statusLabel = (att: Attendance) => {
   const base = STATUS_CONFIG[att.status]?.label || att.status;
@@ -215,8 +207,8 @@ export default function AttendancePage() {
     }
     let hours: number | null = null;
     if (showPartialHours && form.partial) {
-      const total = Number(form.hours) + Number(form.minutes) / 60;
-      if (total <= 0 || total > 8) {
+      const total = partialTimeToHours(form);
+      if (total === null) {
         setError('Indicá cuánto tiempo faltó: entre 15 minutos y 8 horas');
         return;
       }
@@ -474,17 +466,8 @@ export default function AttendancePage() {
                   <ToggleButton value="partial">Parcial (llegada tarde)</ToggleButton>
                 </ToggleButtonGroup>
                 {form.partial && (
-                  <Box display="flex" gap={2} mt={2}>
-                    <TextField label="Horas" select fullWidth value={form.hours}
-                      onChange={(e) => setForm({ ...form, hours: e.target.value })}
-                      SelectProps={{ native: true }} InputLabelProps={{ shrink: true }}>
-                      {HOUR_OPTIONS.map((h) => <option key={h} value={h}>{h} h</option>)}
-                    </TextField>
-                    <TextField label="Minutos" select fullWidth value={form.minutes}
-                      onChange={(e) => setForm({ ...form, minutes: e.target.value })}
-                      SelectProps={{ native: true }} InputLabelProps={{ shrink: true }}>
-                      {MINUTE_OPTIONS.map((m) => <option key={m} value={m}>{m} min</option>)}
-                    </TextField>
+                  <Box mt={2}>
+                    <PartialHoursFields value={form} onChange={(time) => setForm({ ...form, ...time })} />
                   </Box>
                 )}
               </Box>
