@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans, Montserrat } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
@@ -13,17 +13,21 @@ import { getEnvironmentConfig } from "../config/environment";
 // Fuerza renderizado dinámico por request, para que process.env se lea en runtime
 export const dynamic = 'force-dynamic';
 
-const plusJakartaSans = Plus_Jakarta_Sans({
+// Las fuentes viven en ./fonts y no se bajan de Google en el build: una respuesta rara de Google Fonts
+// llegó a cortar un deploy. Son variables (un archivo cubre todos los pesos), subconjunto latin.
+const plusJakartaSans = localFont({
+  src: "./fonts/plus-jakarta-sans-latin.woff2",
   variable: "--font-plus-jakarta",
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
+  weight: "300 800",
+  display: "swap",
 });
 
 // Tipografía display de la web pública (titulares); el cuerpo usa Plus Jakarta Sans.
-const montserrat = Montserrat({
+const montserrat = localFont({
+  src: "./fonts/montserrat-latin.woff2",
   variable: "--font-montserrat",
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  weight: "600 800",
+  display: "swap",
 });
 
 // generateMetadata y no un `metadata` fijo: el título lleva el prefijo del ambiente ("[TEST] Conmomet
