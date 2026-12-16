@@ -61,6 +61,10 @@ const formatAdvanceLabel = (adv: { payment_method?: string; date: string }) => {
   return method ? `${date}, ${method}` : date;
 };
 
+// Cantidad de horas o días de una línea, con hasta 2 decimales: con 1, 1,25 h se veía como "1.3".
+const formatQuantity = (value: number | string | null | undefined) =>
+  Number(value || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+
 export default function PayrollPage() {
   const params = useParams();
   const router = useRouter();
@@ -1165,16 +1169,16 @@ export default function PayrollPage() {
                                 <TableRow>
                                   <TableCell sx={{ py: 0.25, px: 1 }}><Typography variant="body2" fontWeight="medium">PEP (Total)</Typography></TableCell>
                                   <TableCell align="right" sx={{ py: 0.25, px: 1 }}>
-                                    <Typography variant="body2">{totalSimples.toFixed(1)}h</Typography>
+                                    <Typography variant="body2">{formatQuantity(totalSimples)}h</Typography>
                                   </TableCell>
                                   <TableCell align="right" sx={{ py: 0.25, px: 1 }}>
-                                    <Typography variant="body2">{total50.toFixed(1)}h</Typography>
+                                    <Typography variant="body2">{formatQuantity(total50)}h</Typography>
                                   </TableCell>
                                   <TableCell align="right" sx={{ py: 0.25, px: 1 }}>
-                                    <Typography variant="body2">{total100.toFixed(1)}h</Typography>
+                                    <Typography variant="body2">{formatQuantity(total100)}h</Typography>
                                   </TableCell>
                                   <TableCell align="right" sx={{ py: 0.25, px: 1 }}>
-                                    <Typography variant="body2" fontWeight="bold">{totalPep.toFixed(1)}h</Typography>
+                                    <Typography variant="body2" fontWeight="bold">{formatQuantity(totalPep)}h</Typography>
                                   </TableCell>
                                 </TableRow>
                               );
@@ -1235,7 +1239,7 @@ export default function PayrollPage() {
                                       </Typography>
                                     )}
                                   </TableCell>
-                                  <TableCell align="right"><Typography variant="body2">{Number(line.quantity).toFixed(1)}</Typography></TableCell>
+                                  <TableCell align="right"><Typography variant="body2">{formatQuantity(line.quantity)}</Typography></TableCell>
                                   <TableCell align="right"><Typography variant="body2">{formatCurrency(line.rate)}</Typography></TableCell>
                                   <TableCell align="right"><Typography variant="body2">{formatCurrency(line.subtotal)}</Typography></TableCell>
                                 </TableRow>
@@ -1269,7 +1273,7 @@ export default function PayrollPage() {
                                 </TableCell>
                                 <TableCell align="right">
                                   <Typography variant="body2" fontWeight={600}>
-                                    {isFixedSalary ? '—' : Number(totalHours).toFixed(1)}
+                                    {isFixedSalary ? '—' : formatQuantity(totalHours)}
                                   </Typography>
                                 </TableCell>
                                 <TableCell align="right">
@@ -1597,10 +1601,10 @@ export default function PayrollPage() {
                           return (
                             <TableRow>
                               <TableCell sx={{ py: 0.25, px: 1 }}><Typography variant="caption">PEP (Total)</Typography></TableCell>
-                              <TableCell align="right" sx={{ py: 0.25, px: 1 }}><Typography variant="caption">{totalSimples.toFixed(1)}h</Typography></TableCell>
-                              <TableCell align="right" sx={{ py: 0.25, px: 1 }}><Typography variant="caption">{total50.toFixed(1)}h</Typography></TableCell>
-                              <TableCell align="right" sx={{ py: 0.25, px: 1 }}><Typography variant="caption">{total100.toFixed(1)}h</Typography></TableCell>
-                              <TableCell align="right" sx={{ py: 0.25, px: 1 }}><Typography variant="caption" fontWeight="bold">{totalPep.toFixed(1)}h</Typography></TableCell>
+                              <TableCell align="right" sx={{ py: 0.25, px: 1 }}><Typography variant="caption">{formatQuantity(totalSimples)}h</Typography></TableCell>
+                              <TableCell align="right" sx={{ py: 0.25, px: 1 }}><Typography variant="caption">{formatQuantity(total50)}h</Typography></TableCell>
+                              <TableCell align="right" sx={{ py: 0.25, px: 1 }}><Typography variant="caption">{formatQuantity(total100)}h</Typography></TableCell>
+                              <TableCell align="right" sx={{ py: 0.25, px: 1 }}><Typography variant="caption" fontWeight="bold">{formatQuantity(totalPep)}h</Typography></TableCell>
                             </TableRow>
                           );
                         })()}
@@ -1654,7 +1658,7 @@ export default function PayrollPage() {
                                     </Typography>
                                   )}
                                 </TableCell>
-                                <TableCell align="right" sx={{ py: 0.1, px: 0 }}><Typography variant="caption">{Number(line.quantity).toFixed(1)}</Typography></TableCell>
+                                <TableCell align="right" sx={{ py: 0.1, px: 0 }}><Typography variant="caption">{formatQuantity(line.quantity)}</Typography></TableCell>
                                 <TableCell align="right" sx={{ py: 0.1, px: 0 }}><Typography variant="caption">{formatCurrency(line.rate)}</Typography></TableCell>
                                 <TableCell align="right" sx={{ py: 0.1, px: 0 }}><Typography variant="caption">{formatCurrency(line.subtotal)}</Typography></TableCell>
                               </TableRow>
@@ -1685,7 +1689,7 @@ export default function PayrollPage() {
                               </TableCell>
                               <TableCell align="right" sx={{ py: 0.1, px: 0 }}>
                                 <Typography variant="caption" fontWeight={600}>
-                                  {isFixedSalary ? '—' : Number(totalHours).toFixed(1)}
+                                  {isFixedSalary ? '—' : formatQuantity(totalHours)}
                                 </Typography>
                               </TableCell>
                               <TableCell align="right" sx={{ py: 0.1, px: 0 }}>

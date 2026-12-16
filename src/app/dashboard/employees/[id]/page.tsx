@@ -1083,7 +1083,7 @@ function EmployeeDetailPageContent() {
                                 vacation:      { label: 'Vacaciones',  color: 'primary', icon: <BeachAccessIcon /> },
                                 medical_leave: { label: 'Lic. Médica', color: 'error',   icon: <LocalHospitalIcon /> },
                                 justified:     { label: 'Justificada', color: 'warning', icon: <FactCheckIcon /> },
-                                other:         { label: 'Otro',        color: 'default', icon: <EventBusyIcon /> },
+                                other:         { label: 'Lic. Especial', color: 'default', icon: <EventBusyIcon /> },
                               };
                               const typeCfg = typeChips[req.leave_type] ?? typeChips.other;
                               const statusChips: Record<string, { label: string; color: 'success' | 'warning' | 'error' | 'default' }> = {

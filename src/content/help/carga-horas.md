@@ -55,9 +55,33 @@ Al abrir **"Nuevo Registro"** hay dos modos:
   planta del empleado). **OCA sin PEP** es la combinación inversa a PEP Regular: la hora **sí**
   queda disponible para un Remito/OCA, pero **no** suma permanencia en planta — para cargas que
   se facturan al cliente pero no deben contar como PEP del empleado.
-- **Llegada tarde**: un tilde general que marca que la persona llegó tarde ese día. Es solo
-  informativo, queda visible como etiqueta en el listado.
+- **Llegada tarde**: marca que la persona llegó tarde ese día. Qué hace depende de quién sea (ver
+  abajo); en el listado queda visible como etiqueta.
 - **Observaciones**: texto libre para cualquier aclaración.
+
+## Llegadas tarde
+
+Para un **mensualizado o quincenal**, cargando **de a una persona** (modo individual), aparece el
+interruptor **"Llegó tarde"**. Al prenderlo:
+
+1. Se indica **cuánto tarde** llegó, en horas y minutos (de a 15).
+2. Si corresponde, se tilda **Justificada**. Sin ese tilde queda injustificada y **se descuenta** del
+   sueldo.
+
+Al guardar se cargan las horas y, además, queda la falta parcial en **Presentismo**: no hace falta
+ir a cargarla. Por ejemplo, si Pérez llegó 2 horas tarde y trabajó en el taller en un proyecto, se
+carga el bloque de ese proyecto, se prende "Llegó tarde" y se eligen 2 h.
+
+- Si ese día ya tiene un registro en Presentismo, no se guarda nada y avisa: así no se descuenta dos
+  veces la misma llegada tarde. Para sumar otra falta parcial (por ejemplo, además se fue antes), se
+  carga desde Presentismo.
+- **Anular o corregir las horas no toca la falta.** Si la llegada tarde estaba mal, se edita o se
+  elimina en Presentismo.
+- El interruptor lo ve quien tiene permiso para cargar en Presentismo.
+
+Para los **jornalizados** y en la **carga masiva** el tilde es solo informativo: a un jornalizado ya se
+le pagan las horas que trabajó, y para descontar a un mensualizado o quincenal hay que cargarlo de a
+uno o desde Presentismo.
 
 ## Feriados trabajados
 

@@ -1092,6 +1092,9 @@ export interface CreateTimeEntryData {
   overtime_50_hours?: number;
   overtime_100_hours?: number;
   is_late?: boolean;
+  // Llegada tarde de un mensualizado o quincenal: además crea la falta parcial en Presentismo.
+  late_hours?: number;
+  late_justified?: boolean;
   notes?: string;
   is_plant_hours?: boolean;
   generates_oca?: boolean;
@@ -2961,8 +2964,15 @@ export interface Attendance {
   notes?: string;
   document_url?: string;
   document_name?: string;
+  from_leave_request?: boolean;
   employee?: { id: number; name: string; lastname: string };
 }
+
+// Muestra el motivo que manda la API (quincena cerrada, registro duplicado, etc.).
+const apiError = async (response: Response, fallback: string): Promise<Error> => {
+  const body = await response.json().catch(() => null);
+  return new Error(body?.error || fallback);
+};
 
 export class AttendanceService {
   static async getAll(filters?: { employee_id?: number; date_from?: string; date_to?: string; status?: string }): Promise<Attendance[]> {
@@ -2991,7 +3001,7 @@ export class AttendanceService {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
     });
-    if (!response.ok) throw new Error('Error al registrar presentismo');
+    if (!response.ok) throw await apiError(response, 'Error al registrar presentismo');
     const data = await response.json();
     return data.data;
   }
@@ -3009,9 +3019,14 @@ export class AttendanceService {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
     });
-    if (!response.ok) throw new Error('Error al actualizar presentismo');
+    if (!response.ok) throw await apiError(response, 'Error al actualizar presentismo');
     const data = await response.json();
     return data.data;
+  }
+
+  static async remove(id: number): Promise<void> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/attendance/${id}`, { method: 'DELETE' });
+    if (!response.ok) throw await apiError(response, 'Error al eliminar el registro');
   }
 }
 
@@ -3042,7 +3057,7 @@ export class LeaveRequestService {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: data,
     });
-    if (!response.ok) throw new Error('Error al crear solicitud');
+    if (!response.ok) throw await apiError(response, 'Error al crear solicitud');
     return (await response.json()).data;
   }
 
@@ -3050,7 +3065,7 @@ export class LeaveRequestService {
     const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/leave-requests/${id}/approve`, {
       method: 'PUT',
     });
-    if (!response.ok) throw new Error('Error al aprobar solicitud');
+    if (!response.ok) throw await apiError(response, 'Error al aprobar solicitud');
     return (await response.json()).data;
   }
 
@@ -3067,7 +3082,7 @@ export class LeaveRequestService {
     const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/leave-requests/${id}/cancel`, {
       method: 'PUT',
     });
-    if (!response.ok) throw new Error('Error al cancelar solicitud');
+    if (!response.ok) throw await apiError(response, 'Error al cancelar solicitud');
     return (await response.json()).data;
   }
 }

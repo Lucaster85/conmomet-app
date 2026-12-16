@@ -5,7 +5,7 @@ import {
   Box, Typography, Button, Paper, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, IconButton, DialogTitle, DialogContent,
   DialogActions, Tooltip, TextField, Stack,
-  Chip, MenuItem, Select, FormControl, InputLabel,
+  Chip, MenuItem, Select, FormControl, InputLabel, FormHelperText,
 } from '@mui/material';
 import { vacationBalanceNote } from '@/utils/vacationBalance';
 import AppDialog from '@/components/common/AppDialog';
@@ -28,7 +28,7 @@ const LEAVE_TYPES = {
   vacation: { label: 'Vacaciones', color: 'success' as const },
   medical_leave: { label: 'Licencia Médica', color: 'info' as const },
   justified: { label: 'Falta Justificada', color: 'warning' as const },
-  other: { label: 'Otra', color: 'default' as const },
+  other: { label: 'Licencia Especial', color: 'default' as const },
 };
 
 const STATUS_LABELS = {
@@ -59,7 +59,7 @@ export default function LeaveRequestsPage() {
   // Form State
   const [form, setForm] = useState<{
     employee_id: number | '';
-    leave_type: 'vacation' | 'medical_leave' | 'justified' | 'other';
+    leave_type: 'vacation' | 'medical_leave' | 'other';
     start_date: string;
     end_date: string;
     notes: string;
@@ -229,7 +229,7 @@ export default function LeaveRequestsPage() {
             <MenuItem value="vacation">Vacaciones</MenuItem>
             <MenuItem value="medical_leave">Licencia Médica</MenuItem>
             <MenuItem value="justified">Justificada</MenuItem>
-            <MenuItem value="other">Otra</MenuItem>
+            <MenuItem value="other">Licencia Especial</MenuItem>
           </Select>
         </FormControl>
         <FormControl size="small" sx={{ minWidth: 200 }}>
@@ -346,13 +346,15 @@ export default function LeaveRequestsPage() {
               <Select
                 value={form.leave_type}
                 label="Tipo de Ausencia"
-                onChange={(e) => setForm({ ...form, leave_type: e.target.value as 'vacation' | 'medical_leave' | 'justified' | 'other' })}
+                onChange={(e) => setForm({ ...form, leave_type: e.target.value as 'vacation' | 'medical_leave' | 'other' })}
               >
                 <MenuItem value="vacation">Vacaciones</MenuItem>
                 <MenuItem value="medical_leave">Licencia Médica</MenuItem>
-                <MenuItem value="justified">Falta Justificada</MenuItem>
-                <MenuItem value="other">Otra</MenuItem>
+                <MenuItem value="other">Licencia Especial</MenuItem>
               </Select>
+              {form.leave_type === 'other' && (
+                <FormHelperText>Matrimonio, nacimiento, fallecimiento, examen. Es paga. Las faltas se cargan en Presentismo.</FormHelperText>
+              )}
             </FormControl>
 
             <Box display="flex" gap={2}>
