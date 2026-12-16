@@ -72,7 +72,9 @@ Al guardar se cargan las horas y, además, queda la falta parcial en **Presentis
 ir a cargarla. Por ejemplo, si Pérez llegó 2 horas tarde y trabajó en el taller en un proyecto, se
 carga el bloque de ese proyecto, se prende "Llegó tarde" y se eligen 2 h.
 
-- Si ese día ya tiene un registro en Presentismo, no se guarda nada y avisa: se corrige desde ahí.
+- Si ese día ya tiene un registro en Presentismo, no se guarda nada y avisa: así no se descuenta dos
+  veces la misma llegada tarde. Para sumar otra falta parcial (por ejemplo, además se fue antes), se
+  carga desde Presentismo.
 - **Anular o corregir las horas no toca la falta.** Si la llegada tarde estaba mal, se edita o se
   elimina en Presentismo.
 - El interruptor lo ve quien tiene permiso para cargar en Presentismo.

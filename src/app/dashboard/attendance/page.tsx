@@ -463,7 +463,7 @@ export default function AttendancePage() {
                 <ToggleButtonGroup exclusive size="small" color="primary" value={form.partial ? 'partial' : 'full'}
                   onChange={(_, v) => v && setForm({ ...form, partial: v === 'partial' })}>
                   <ToggleButton value="full">Día completo</ToggleButton>
-                  <ToggleButton value="partial">Parcial (llegada tarde)</ToggleButton>
+                  <ToggleButton value="partial">Parcial (llegada tarde o salida temprana)</ToggleButton>
                 </ToggleButtonGroup>
                 {form.partial && (
                   <Box mt={2}>

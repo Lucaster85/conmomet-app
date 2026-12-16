@@ -13,16 +13,23 @@ solicitud).
 
 ## Cargar una falta
 
-Con **Registrar Ausencia** se elige el empleado, la fecha y el tipo de falta. Cada persona puede tener
-**un solo registro por día**: si ya hay uno, hay que editarlo o eliminarlo.
+Con **Registrar Ausencia** se elige el empleado, la fecha y el tipo de falta.
 
 Para **mensualizados y quincenales** se elige además:
 
 - **Día completo** (equivale a 8 horas), o
-- **Parcial (llegada tarde)**: cuántas **horas y minutos** faltó, de a **15 minutos**. Por ejemplo,
-  2 h 15 min.
+- **Parcial (llegada tarde o salida temprana)**: cuántas **horas y minutos** faltó, de a **15
+  minutos**. Por ejemplo, 2 h 15 min.
 
 Para los **jornalizados** no hay parciales: se les cargan las horas que trabajaron en Carga de horas.
+
+### Más de una falta el mismo día
+
+Se pueden cargar **varios parciales** en la misma fecha mientras **sumen hasta 8 horas**. Por ejemplo,
+llegó 1 h tarde (justificada) y se fue 2 h antes (injustificada): son dos registros y solo se
+descuentan las 2 h.
+
+Un **día completo**, unas **vacaciones** o una **licencia** no admiten ningún otro registro ese día.
 
 ## Llegadas tarde cargadas desde Carga de horas
 
