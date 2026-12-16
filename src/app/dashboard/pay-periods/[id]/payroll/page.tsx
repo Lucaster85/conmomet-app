@@ -30,7 +30,7 @@ import { filterByEmployee } from './employeeSearch';
 import SacEntries from './SacEntries';
 import FinalEntries, { FinalLinesBlock, isFinalEntry } from './FinalEntries';
 import StoredImage from '../../../../../components/common/StoredImage';
-import { isSacPeriod, sacPeriodLabel, sacSemester, sacDueNotice, sacGenerateFrom, isFinalPeriod, finalPeriodLabel } from '../../../../../utils/payPeriods';
+import { isSacPeriod, sacPeriodLabel, sacSemester, sacDueNotice, sacPaymentLockedHint, isFinalPeriod, finalPeriodLabel } from '../../../../../utils/payPeriods';
 
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 
@@ -76,6 +76,8 @@ export default function PayrollPage() {
   const [entries, setEntries] = useState<PayrollEntry[]>([]);
   const [search, setSearch] = useState('');
   const [period, setPeriod] = useState<PayPeriod | null>(null);
+  // Solo aguinaldo: la 2Q del mes de cierre todavía no está cerrada (PLAN_APERTURA_SAC.md §3.4).
+  const [sacIsEstimate, setSacIsEstimate] = useState(false);
   // `loading` es solo la primera carga de la quincena (spinner de página completa). Las recargas
   // posteriores (Ajustes, confirmar, pagar, firmar, generar...) usan `refreshing`: la tabla no se
   // desmonta, así el navegador no pierde la posición del scroll (FLOWS.md §89, Etapa 1).
@@ -158,6 +160,7 @@ export default function PayrollPage() {
       });
       setEntries(data);
       setPeriod(json.period || null);
+      setSacIsEstimate(!!json.is_estimate);
       loadedPeriodRef.current = payPeriodId;
       return data;
     } catch (err) {
@@ -191,17 +194,14 @@ export default function PayrollPage() {
   }, [period]);
 
   const isSac = isSacPeriod(period);
+  // Antes del 16 del mes de cierre el aguinaldo es solo una estimación: no se confirma ni se paga.
+  const sacLockedHint = sacPaymentLockedHint(period);
   // La liquidación final se genera desde el egreso y se confirma/paga por empleado (PLAN_EGRESOS.md §6.1).
   const isFinal = isFinalPeriod(period);
   // Carga masiva de depósitos (FLOWS.md §89, Etapa 3): solo quincenas comunes y solo borradores,
   // igual que el botón de Ajustes por fila. Sale de `entries` (todos), no del filtrado.
   const draftEntries = useMemo(() => entries.filter((e) => e.status === 'draft'), [entries]);
   const canBulkDeposit = !!period && !isSacPeriod(period) && !isFinal && draftEntries.length > 0;
-  // El aguinaldo se puede generar desde el día 16 (inicio de la 2Q de junio/diciembre); el backend
-  // lo valida también, acá solo se deshabilita el botón con su explicación.
-  const todayIso = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const sacNotYet = !!period && isSac && todayIso < sacGenerateFrom(period);
-  const sacNotYetHint = period ? `Se puede generar desde el ${sacGenerateFrom(period).split('-').reverse().join('/')}, cuando empieza la 2Q.` : '';
 
   const handleGenerate = async () => {
     try {
@@ -492,13 +492,9 @@ export default function PayrollPage() {
           {period?.status === 'open' && !isFinal && (
             <>
               {!isSac && <Button variant="outlined" color="primary" onClick={() => setOpenRateChanges(true)} size="small">Gestión de Aumentos</Button>}
-              <Tooltip title={sacNotYet ? sacNotYetHint : ''}>
-                <span>
-                  <Button variant="contained" color="secondary" startIcon={<CalcIcon />} onClick={handleGenerate} size="small" disabled={sacNotYet || refreshing}>
-                    {isSac ? 'Generar Aguinaldo' : 'Generar Liquidación'}
-                  </Button>
-                </span>
-              </Tooltip>
+              <Button variant="contained" color="secondary" startIcon={<CalcIcon />} onClick={handleGenerate} size="small" disabled={refreshing}>
+                {isSac ? 'Generar Aguinaldo' : 'Generar Liquidación'}
+              </Button>
             </>
           )}
         </Box>
@@ -558,6 +554,19 @@ export default function PayrollPage() {
         </Alert>
       )}
 
+      {isSac && period?.status === 'open' && sacIsEstimate && (
+        <Alert severity="warning" className="no-print" sx={{ mb: 2 }}>
+          <strong>Estimación.</strong> El cálculo usa solo las quincenas confirmadas o pagadas, y la 2ª quincena
+          de {period.month === 6 ? 'junio' : 'diciembre'} todavía no está cerrada. Volvé a generar cuando se confirme.{' '}
+          {sacLockedHint || (
+            <>
+              Si confirmás el aguinaldo antes y {period.month === 6 ? 'junio' : 'diciembre'} resulta el mejor mes, la
+              diferencia se suma sola en la liquidación de {period.month === 6 ? 'julio' : 'enero'}.
+            </>
+          )}
+        </Alert>
+      )}
+
       {isFinal && (
         <Alert severity="info" className="no-print" sx={{ mb: 2 }}>
           Egresos del mes. Cada liquidación final se genera desde la pestaña Egreso del empleado; acá se revisa, se confirma
@@ -595,11 +604,7 @@ export default function PayrollPage() {
               : (isSac ? 'Este aguinaldo no tiene liquidaciones generadas.' : 'Esta quincena no tiene liquidaciones generadas.')}
           </Typography>
           {period?.status === 'open' && !isFinal && (
-            <Tooltip title={sacNotYet ? sacNotYetHint : ''}>
-              <span>
-                <Button variant="contained" color="secondary" startIcon={<CalcIcon />} onClick={handleGenerate} disabled={sacNotYet || refreshing}>Generar Ahora</Button>
-              </span>
-            </Tooltip>
+            <Button variant="contained" color="secondary" startIcon={<CalcIcon />} onClick={handleGenerate} disabled={refreshing}>Generar Ahora</Button>
           )}
         </Paper>
       ) : filteredEntries.length === 0 ? (
@@ -624,6 +629,7 @@ export default function PayrollPage() {
           entries={filteredEntries}
           formatCurrency={formatCurrency}
           isMobile={isMobile}
+          lockedHint={sacLockedHint}
           onView={(e) => { setDetailEntry(e); setOpenDetail(true); }}
           onEdit={(e) => { setEditingEntry(e as unknown as PayrollEntry); setOpenEdit(true); }}
           onConfirm={handleConfirm}
