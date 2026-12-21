@@ -191,6 +191,14 @@ body {
   .print-area thead {
     display: table-header-group;
   }
+  /* Descripción con formato (FLOWS.md §110): un título no queda solo al pie de la página y una lista corta no se corta. */
+  .print-area .rich-text h3,
+  .print-area .rich-text h4 {
+    break-after: avoid;
+  }
+  .print-area .rich-text li {
+    break-inside: avoid;
+  }
   /* Los Paper con print-area usan la elevación por defecto de MUI (box-shadow),
      que se ve como un marco/borde gris al imprimir */
   .print-area {

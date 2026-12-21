@@ -172,6 +172,9 @@ export default function InvoiceViewDialog({ invoice, onClose }: { invoice: Invoi
                     {line.percent != null && (
                       <Typography component="span" variant="caption" color="text.secondary"> ({formatPercent(line.percent)} del concepto)</Typography>
                     )}
+                    {line.total_percent != null && (
+                      <Chip size="small" color="primary" variant="outlined" label={`${formatPercent(line.total_percent)} del total`} sx={{ ml: 0.75, height: 20 }} />
+                    )}
                   </Typography>
                   <Typography variant="body2" whiteSpace="nowrap">{formatMoney(line.net_amount, invoice.currency)}</Typography>
                 </Box>

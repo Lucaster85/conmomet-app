@@ -14,7 +14,7 @@ import { BudgetAttachment, BudgetService } from '../../utils/api';
 // Archivos externos del presupuesto (FLOWS.md §97): el documento que se arma por fuera en Word, Excel o PDF.
 // Se suben en cualquier estado y se borran solo en borrador. Subir y borrar es independiente del
 // formulario: se guarda en el acto.
-const ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png';
+export const ATTACHMENT_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png';
 
 interface Props {
   budgetId: number;
@@ -22,11 +22,13 @@ interface Props {
   attachments?: BudgetAttachment[];
   // budgets_update + budget_prices_read.
   canManage: boolean;
+  // El título lo pone quien la usa (el panel "Documentos del presupuesto").
+  hideTitle?: boolean;
   onChange: (attachments: BudgetAttachment[]) => void;
   onError: (message: string) => void;
 }
 
-export default function BudgetAttachmentsSection({ budgetId, isDraft, attachments, canManage, onChange, onError }: Props) {
+export default function BudgetAttachmentsSection({ budgetId, isDraft, attachments, canManage, hideTitle = false, onChange, onError }: Props) {
   const { openFile } = useFileViewer();
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<BudgetAttachment[]>(attachments || []);
@@ -73,20 +75,20 @@ export default function BudgetAttachmentsSection({ budgetId, isDraft, attachment
   return (
     <Box>
       <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} mb={1}>
-        <Typography variant="subtitle2" fontWeight={700}>Archivos del presupuesto</Typography>
+        {!hideTitle ? <Typography variant="subtitle2" fontWeight={700}>Archivos del presupuesto</Typography> : <Box />}
         {canManage && (
           <>
             <Button size="small" variant="outlined" disabled={processing} startIcon={processing ? <GearSpinner size={16} /> : <UploadIcon />} onClick={() => inputRef.current?.click()}>
-              Subir archivo
+              Subir archivos
             </Button>
-            <input ref={inputRef} type="file" hidden multiple accept={ACCEPT} onChange={handleUpload} />
+            <input ref={inputRef} type="file" hidden multiple accept={ATTACHMENT_ACCEPT} onChange={handleUpload} />
           </>
         )}
       </Box>
 
       {files.length === 0 ? (
         <Typography variant="body2" color="text.secondary">
-          Sin archivos. Se puede adjuntar el presupuesto armado por fuera (Word, Excel, PDF o imagen, hasta 20 MB).
+          Sin archivos. Se puede adjuntar el presupuesto armado por fuera (Word, Excel, PDF o imagen): hasta 10 archivos por vez, de 20 MB cada uno, y se pueden seguir sumando después.
         </Typography>
       ) : (
         <Stack spacing={0.5}>

@@ -6,10 +6,12 @@ import {
   TableHead, TableRow, IconButton, DialogTitle, DialogContent,
   DialogActions, Tooltip, TextField, Stack, Chip, Divider, Grid, Alert, Link,
   Autocomplete, createFilterOptions, useMediaQuery, useTheme,
-  FormControlLabel, Switch,
+  FormControlLabel, Switch, InputAdornment, Badge,
 } from '@mui/material';
 import { useFileViewer } from '@/components/common/FileViewer';
 import AppDialog from '@/components/common/AppDialog';
+import RichTextEditor from '@/components/common/RichTextEditor';
+import { selectableAdjustmentTypes, useAdjustmentTypes } from '@/utils/useAdjustmentTypes';
 import { useDiscardGuard } from '@/components/common/useDiscardGuard';
 import FeedbackModal from '../../../components/FeedbackModal';
 import GearSpinner from '../../../components/GearSpinner';
@@ -19,21 +21,21 @@ import DeliverToManagementDialog from '../../../components/common/DeliverToManag
 import QuoteRequestDueChip from '../../../components/quote-requests/QuoteRequestDueChip';
 import TotalWithTax from '../../../components/budgets/TotalWithTax';
 import BudgetHistoryPanel from '../../../components/budgets/BudgetHistoryPanel';
-import BudgetAttachmentsSection from '../../../components/budgets/BudgetAttachmentsSection';
-import FilesButton from '../../../components/common/FilesButton';
+import BudgetDocumentsDialog from '../../../components/budgets/BudgetDocumentsDialog';
+import BudgetDocumentsPanel from '../../../components/budgets/BudgetDocumentsPanel';
 import ClientContactSelect from '../../../components/clients/ClientContactSelect';
 import { BILLING_STATUS_LABELS } from '../../../utils/billing';
 import {
   AddOutlined as AddIcon, EditOutlined as EditIcon, DeleteOutlined as DeleteIcon, RefreshOutlined as RefreshIcon,
   ContentCopyOutlined as DuplicateIcon, VisibilityOutlined as ViewIcon, PlayArrowOutlined as GenerateIcon,
   UploadFileOutlined as UploadIcon, SendOutlined as SendIcon, CheckCircleOutlined as ApproveIcon,
-  CancelOutlined as RejectIcon, DescriptionOutlined as DocumentIcon,
+  CancelOutlined as RejectIcon,
   AssignmentOutlined as ProjectIcon, DownloadOutlined as DownloadIcon, PercentOutlined as DiscountIcon,
   RequestQuoteOutlined as TitleIcon, AssignmentReturnOutlined as DeliverIcon, AttachFileOutlined as AttachIcon,
   InfoOutlined as InfoIcon, RequestPageOutlined as QuoteRequestIcon,
 } from '@mui/icons-material';
 import {
-  Budget, BudgetAttachment, BudgetService, BudgetLaborLine, BudgetMaterialItem, CreateBudgetData,
+  Budget, BudgetApprovalFile, BudgetAttachment, BudgetService, BudgetLaborLine, BudgetMaterialItem, CreateBudgetData,
   BudgetItemType, BudgetItemTypeService, MaterialUnit, MaterialUnitService,
   Material, MaterialService, MaterialProvider, MaterialProviderService, Client, ClientService, Plant, PlantService,
   Project, ProjectService, HourBucket, BudgetCurrency,
@@ -65,6 +67,10 @@ const emptyForm = () => ({
   parent_project_id: '',
   existing_project_id: '',
   description: '',
+  // Condiciones comerciales PROPUESTAS (FLOWS.md §110). Anticipo vacío = no definido. Actualización: '' = no definido, 'none' = sin actualización, 'type:<clave>' = con ese tipo.
+  advance_percent: '',
+  adjustment: '',
+  adjustment_notes: '',
   start_date: '',
   end_date: '',
   validity_days: 15,
@@ -202,6 +208,8 @@ function BudgetsPageContent() {
   const [editingBudget, setEditingBudget] = useState<Budget | null>(null);
   const [processing, setProcessing] = useState(false);
   const [form, setForm] = useState(emptyForm());
+  // Tipos de actualización del catálogo de Configuración General (FLOWS.md §109).
+  const { types: adjustmentTypes } = useAdjustmentTypes();
   // Bolsas de horas por rubro del proyecto vinculado (si lo hay) — para mostrar "ya cargado en
   // el proyecto" en vivo mientras se arma el presupuesto, sin depender de haber guardado antes
   // (ver FLOWS.md, Fase 2 Parte A.1).
@@ -224,7 +232,10 @@ function BudgetsPageContent() {
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; budget: Budget | null }>({ open: false, budget: null });
   const [statusDialog, setStatusDialog] = useState<{ open: boolean; budget: Budget | null; target: string }>({ open: false, budget: null, target: '' });
   const [rejectionReason, setRejectionReason] = useState('');
-  const [approvalFile, setApprovalFile] = useState<File | null>(null);
+  // Documentos firmados por el cliente (FLOWS.md §114): los nuevos que se van a subir y los que el presupuesto ya tiene (se pueden borrar desde el diálogo).
+  const [approvalFiles, setApprovalFiles] = useState<File[]>([]);
+  // "Documentos del presupuesto" (FLOWS.md §115): el presupuesto cuyos documentos se están viendo.
+  const [documentsBudgetId, setDocumentsBudgetId] = useState<number | null>(null);
   // N° con el que el cliente identifica este presupuesto — opcional al enviar (FLOWS.md §79).
   const [clientBudgetNumber, setClientBudgetNumber] = useState('');
   // Carga posterior desde el listado: solo si está vacío, una vez guardado no se edita.
@@ -235,6 +246,8 @@ function BudgetsPageContent() {
   const [statusDialogSupervisors, setStatusDialogSupervisors] = useState<ClientSupervisor[]>([]);
   const [importing, setImporting] = useState(false);
   const [printBudget, setPrintBudget] = useState<Budget | null>(null);
+  // La vista se abrió desde el formulario de edición: ahí no tiene sentido ofrecer Editar ni Enviar (ya está editando; Enviar tiene su botón en el formulario).
+  const [previewFromForm, setPreviewFromForm] = useState(false);
   // Alta rápida de Material: a diferencia de Unidad, pide un dato más (la unidad del
   // material), así que no se puede crear "al toque" — abre este mini-diálogo.
   const [materialQuickAdd, setMaterialQuickAdd] = useState<{ open: boolean; lineIdx: number; description: string; materialUnitId: string; providerId: number | null; cost: string; currency: BudgetCurrency }>(
@@ -423,6 +436,9 @@ function BudgetsPageContent() {
     parent_project_id: budget.parent_project_id ? String(budget.parent_project_id) : '',
     existing_project_id: budget.existing_project_id ? String(budget.existing_project_id) : '',
     description: budget.description || '',
+    advance_percent: budget.advance_percent === null || budget.advance_percent === undefined ? '' : String(budget.advance_percent),
+    adjustment: budget.allows_adjustment === true && budget.adjustment_type ? `type:${budget.adjustment_type}` : budget.allows_adjustment === false ? 'none' : '',
+    adjustment_notes: budget.adjustment_notes || '',
     start_date: budget.start_date || '',
     end_date: budget.end_date || '',
     validity_days: budget.validity_days ?? 15,
@@ -1105,7 +1121,8 @@ function BudgetsPageContent() {
   };
 
   // `keepOpen` = "Guardar y seguir": guarda sin cerrar el diálogo (FLOWS.md §89, Etapa 2).
-  const handleSubmit = async ({ keepOpen = false }: { keepOpen?: boolean } = {}) => {
+  // Con `keepOpen` devuelve el presupuesto recién guardado y recargado (lo usa la vista previa del formulario); si no se pudo guardar, undefined.
+  const handleSubmit = async ({ keepOpen = false }: { keepOpen?: boolean } = {}): Promise<Budget | undefined> => {
     if (!form.title.trim() || !form.client_id) {
       setError('El título y el cliente son obligatorios');
       return;
@@ -1127,7 +1144,12 @@ function BudgetsPageContent() {
         currency: form.currency,
         parent_project_id: form.parent_project_id ? Number(form.parent_project_id) : undefined,
         existing_project_id: form.existing_project_id ? Number(form.existing_project_id) : undefined,
-        description: form.description || undefined,
+        // Siempre se manda (vacío incluido) para poder borrar la descripción y las condiciones comerciales (FLOWS.md §110).
+        description: form.description,
+        advance_percent: form.advance_percent.trim() === '' ? null : Number(form.advance_percent.replace(',', '.')),
+        allows_adjustment: form.adjustment === '' ? null : form.adjustment !== 'none',
+        adjustment_type: form.adjustment.startsWith('type:') ? form.adjustment.slice(5) : null,
+        adjustment_notes: form.adjustment.startsWith('type:') && form.adjustment_notes.trim() ? form.adjustment_notes.trim() : null,
         start_date: form.start_date || undefined,
         end_date: form.end_date || undefined,
         validity_days: form.validity_days,
@@ -1172,6 +1194,7 @@ function BudgetsPageContent() {
           await acquireLock(fresh.id);
         }
         loadBudgets();
+        return fresh;
       } else {
         setOpenDialog(false);
         loadBudgets();
@@ -1187,6 +1210,26 @@ function BudgetsPageContent() {
       }
     } finally {
       setProcessing(false);
+    }
+  };
+
+  // Atajo de la edición a la vista previa (Ver / Imprimir) sin cerrar el formulario. Con cambios sin guardar (o un presupuesto nuevo) guarda primero con
+  // "Guardar y seguir": la vista muestra lo guardado, no el formulario a medias.
+  const handlePreviewFromForm = async () => {
+    if (processing) return;
+    let target: Budget | undefined;
+    if (!editingBudget || formDirty) {
+      target = await handleSubmit({ keepOpen: true });
+    } else {
+      try {
+        target = await BudgetService.getById(editingBudget.id);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Error al abrir la vista previa');
+      }
+    }
+    if (target) {
+      setPreviewFromForm(true);
+      setPrintBudget(target);
     }
   };
 
@@ -1206,7 +1249,7 @@ function BudgetsPageContent() {
     setStatusDialog({ open: true, budget, target });
     setRejectionReason('');
     setClientBudgetNumber('');
-    setApprovalFile(null);
+    setApprovalFiles([]);
     setApprovedBySupervisorId(budget.approved_by_supervisor_id ? String(budget.approved_by_supervisor_id) : '');
     if (target === 'approved') {
       try {
@@ -1221,17 +1264,18 @@ function BudgetsPageContent() {
   const handleChangeStatus = async () => {
     if (!statusDialog.budget) return;
     try {
-      await BudgetService.changeStatus(statusDialog.budget.id, statusDialog.target, {
+      const updated = await BudgetService.changeStatus(statusDialog.budget.id, statusDialog.target, {
         rejection_reason: rejectionReason || undefined,
-        file: approvalFile || undefined,
+        files: approvalFiles,
         approved_by_supervisor_id: approvedBySupervisorId ? Number(approvedBySupervisorId) : undefined,
         client_budget_number: statusDialog.target === 'sent' ? clientBudgetNumber : undefined,
       });
       setStatusDialog({ open: false, budget: null, target: '' });
       setRejectionReason('');
-      setApprovalFile(null);
+      setApprovalFiles([]);
       setApprovedBySupervisorId('');
-      setSuccess('Estado actualizado');
+      if (updated.warnings.length > 0) setError(updated.warnings.join(' '));
+      else setSuccess(statusDialog.budget.status === 'approved' ? 'Documentos guardados' : 'Estado actualizado');
       loadBudgets();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al cambiar el estado');
@@ -1361,9 +1405,21 @@ function BudgetsPageContent() {
     setPrintBudget((prev) => (prev && prev.id === budgetId ? { ...prev, ...patch } : prev));
   };
   const handleAttachmentsChange = (budgetId: number, attachments: BudgetAttachment[]) => handleBudgetChange(budgetId, { attachments });
+  const handleApprovalFilesChange = (budgetId: number, approval_files: BudgetApprovalFile[]) => handleBudgetChange(budgetId, { approval_files });
   const canManageAttachments = hasUpdatePermission && hasPricesRead;
-  const attachmentsButton = (b: Budget) => (
-    <FilesButton files={b.attachments} icon={<AttachIcon fontSize="small" />} label="Archivos" tooltip="Ver archivos del presupuesto" countSingle />
+  // Un solo ícono por presupuesto para todos sus documentos (FLOWS.md §115): abre "Documentos del presupuesto", con "Enviado al cliente" y "Firmado por el cliente". El número es la
+  // cantidad total que el usuario puede ver. Sin permiso de precios y sin aprobar no hay nada que mostrar, y el ícono no aparece.
+  const documentsCount = (b: Budget) => (hasPricesRead ? (b.attachments || []).length : 0) + (b.approval_files || []).length;
+  const documentsButton = (b: Budget) => (
+    (hasPricesRead || b.status === 'approved' || (b.approval_files || []).length > 0) ? (
+      <Tooltip title="Documentos del presupuesto">
+        <IconButton size="small" color="primary" aria-label="Documentos del presupuesto" onClick={() => setDocumentsBudgetId(b.id)}>
+          <Badge badgeContent={documentsCount(b)} color="primary" sx={{ '& .MuiBadge-badge': { fontSize: 10, height: 16, minWidth: 16 } }}>
+            <AttachIcon fontSize="small" />
+          </Badge>
+        </IconButton>
+      </Tooltip>
+    ) : null
   );
 
   if (loading && budgets.length === 0) {
@@ -1483,12 +1539,6 @@ function BudgetsPageContent() {
                           Cargó: {b.approvedBy.lastname}, {b.approvedBy.name}{b.approved_at ? ` · ${new Date(b.approved_at).toLocaleDateString('es-AR')}` : ''}
                         </Typography>
                       )}
-                      {b.status === 'approved' && b.approved_document_url && (
-                        <Box display="flex" alignItems="center" gap={0.5} mt={0.5}>
-                          <DocumentIcon fontSize="inherit" color="action" />
-                          <a {...fileLinkProps(b.approved_document_url)} style={{ fontSize: '0.75rem' }}>documento firmado</a>
-                        </Box>
-                      )}
                     </Box>
                     <Typography variant="body2">
                       {hasPricesRead ? formatTotals(b.totals_by_currency) : `Materiales: ${formatTotals(b.materials_totals_by_currency)}`}
@@ -1504,7 +1554,7 @@ function BudgetsPageContent() {
                     )}
                     <Divider />
                     <Box display="flex" flexWrap="wrap" gap={0.5}>
-                      {attachmentsButton(b)}
+                      {documentsButton(b)}
                       <Tooltip title={hasPricesRead ? 'Ver / Imprimir' : 'Ver'}><IconButton size="small" color="secondary" onClick={() => setPrintBudget(b)}><ViewIcon fontSize="small" /></IconButton></Tooltip>
                       {b.quoteRequest && (
                         <Tooltip title={`Ver pedido de cotización ${b.quoteRequest.number}`}><IconButton size="small" color="secondary" onClick={() => leaveTo(`/dashboard/quote-requests?view=${b.quoteRequest!.id}`)}><QuoteRequestIcon fontSize="small" /></IconButton></Tooltip>
@@ -1526,9 +1576,6 @@ function BudgetsPageContent() {
                           <Tooltip title="Aprobar"><IconButton size="small" color="success" onClick={() => handleOpenStatusDialog(b, 'approved')}><ApproveIcon fontSize="small" /></IconButton></Tooltip>
                           <Tooltip title="Rechazar"><IconButton size="small" color="error" onClick={() => handleOpenStatusDialog(b, 'rejected')}><RejectIcon fontSize="small" /></IconButton></Tooltip>
                         </>
-                      )}
-                      {b.status === 'approved' && !b.approved_document_url && (
-                        <Tooltip title="Subir documento firmado"><IconButton size="small" color="info" onClick={() => handleOpenStatusDialog(b, 'approved')}><UploadIcon fontSize="small" /></IconButton></Tooltip>
                       )}
                       {canGenerateProject(b) && (
                         <Tooltip title="Generar Proyecto"><IconButton size="small" color="success" onClick={() => handleGenerateProject(b)}><GenerateIcon fontSize="small" /></IconButton></Tooltip>
@@ -1613,12 +1660,6 @@ function BudgetsPageContent() {
                             Cargó: {b.approvedBy.lastname}, {b.approvedBy.name}{b.approved_at ? ` · ${new Date(b.approved_at).toLocaleDateString('es-AR')}` : ''}
                           </Typography>
                         )}
-                        {b.status === 'approved' && b.approved_document_url && (
-                          <Box display="flex" alignItems="center" gap={0.5} mt={0.5}>
-                            <DocumentIcon fontSize="inherit" color="action" />
-                            <a {...fileLinkProps(b.approved_document_url)} style={{ fontSize: '0.75rem' }}>documento firmado</a>
-                          </Box>
-                        )}
                       </TableCell>
                       <TableCell><TotalWithTax>{formatTotals(hasPricesRead ? b.totals_by_currency : b.materials_totals_by_currency)}</TotalWithTax></TableCell>
                       <TableCell>
@@ -1634,7 +1675,7 @@ function BudgetsPageContent() {
                         ) : '—'}
                       </TableCell>
                       <TableCell align="center">
-                        {attachmentsButton(b)}
+                        {documentsButton(b)}
                         <Tooltip title={hasPricesRead ? 'Ver / Imprimir' : 'Ver'}><IconButton size="small" color="secondary" onClick={() => setPrintBudget(b)}><ViewIcon fontSize="small" /></IconButton></Tooltip>
                         {b.quoteRequest && (
                           <Tooltip title={`Ver pedido de cotización ${b.quoteRequest.number}`}><IconButton size="small" color="secondary" onClick={() => leaveTo(`/dashboard/quote-requests?view=${b.quoteRequest!.id}`)}><QuoteRequestIcon fontSize="small" /></IconButton></Tooltip>
@@ -1656,9 +1697,6 @@ function BudgetsPageContent() {
                             <Tooltip title="Aprobar"><IconButton size="small" color="success" onClick={() => handleOpenStatusDialog(b, 'approved')}><ApproveIcon fontSize="small" /></IconButton></Tooltip>
                             <Tooltip title="Rechazar"><IconButton size="small" color="error" onClick={() => handleOpenStatusDialog(b, 'rejected')}><RejectIcon fontSize="small" /></IconButton></Tooltip>
                           </>
-                        )}
-                        {b.status === 'approved' && !b.approved_document_url && (
-                          <Tooltip title="Subir documento firmado"><IconButton size="small" color="info" onClick={() => handleOpenStatusDialog(b, 'approved')}><UploadIcon fontSize="small" /></IconButton></Tooltip>
                         )}
                         {canGenerateProject(b) && (
                           <Tooltip title="Generar Proyecto"><IconButton size="small" color="success" onClick={() => handleGenerateProject(b)}><GenerateIcon fontSize="small" /></IconButton></Tooltip>
@@ -1791,7 +1829,43 @@ function BudgetsPageContent() {
               </TextField>
             )}
 
-            <TextField label="Descripción" fullWidth multiline rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+            <RichTextEditor label="Descripción" value={form.description} onChange={(html) => setForm({ ...form, description: html })} />
+
+            {/* Condiciones comerciales PROPUESTAS (FLOWS.md §110): no son definitivas, el cliente las fija con su OC (se cotejan en Facturación). */}
+            <Box>
+              <Typography variant="subtitle2" fontWeight={700}>Condiciones comerciales propuestas</Typography>
+              <Typography variant="caption" color="text.secondary" display="block" mb={1.5}>
+                Es lo que proponemos al cliente. Lo que vale es lo que fije su OC; después se compara en Facturación. Vacío = no definido.
+              </Typography>
+              <Grid container spacing={2}>
+                <Grid size={{ xs: 12, sm: 4 }}>
+                  <TextField label="Anticipo" fullWidth value={form.advance_percent}
+                    onChange={(e) => setForm({ ...form, advance_percent: e.target.value.replace(/[^\d.,]/g, '') })}
+                    inputProps={{ inputMode: 'decimal' }}
+                    InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }}
+                    error={form.advance_percent.trim() !== '' && !(Number(form.advance_percent.replace(',', '.')) >= 0 && Number(form.advance_percent.replace(',', '.')) <= 100)}
+                    helperText="% del total. 0 = sin anticipo." />
+                </Grid>
+                <Grid size={{ xs: 12, sm: 8 }}>
+                  <TextField label="Actualización de precios" select fullWidth value={form.adjustment}
+                    onChange={(e) => setForm({ ...form, adjustment: e.target.value })}
+                    SelectProps={{ native: true }} InputLabelProps={{ shrink: true }}>
+                    <option value="">No definido</option>
+                    <option value="none">Sin actualización</option>
+                    {selectableAdjustmentTypes(adjustmentTypes, form.adjustment.startsWith('type:') ? form.adjustment.slice(5) : null).map((t) => (
+                      <option key={t.key} value={`type:${t.key}`}>{t.name}{t.active ? '' : ' (desactivado)'}</option>
+                    ))}
+                  </TextField>
+                </Grid>
+                {form.adjustment.startsWith('type:') && (
+                  <Grid size={{ xs: 12 }}>
+                    <TextField label="Detalle de la actualización (opcional)" fullWidth value={form.adjustment_notes}
+                      onChange={(e) => setForm({ ...form, adjustment_notes: e.target.value })}
+                      helperText="Por ejemplo: cada 3 meses, o el índice puntual si elegiste Otro." />
+                  </Grid>
+                )}
+              </Grid>
+            </Box>
 
             <Grid container spacing={2}>
               <Grid size={{ xs: 12, md: 6 }}>
@@ -2006,16 +2080,21 @@ function BudgetsPageContent() {
             <TextField label="Notas internas" fullWidth multiline rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
             </Box>
 
-            {editingBudget && hasPricesRead && (
-              <BudgetAttachmentsSection
-                key={editingBudget.id}
-                budgetId={editingBudget.id}
-                isDraft={editingBudget.status === 'draft'}
-                attachments={budgets.find((b) => b.id === editingBudget.id)?.attachments ?? editingBudget.attachments}
-                canManage={canManageAttachments}
-                onChange={(list) => handleAttachmentsChange(editingBudget.id, list)}
-                onError={setError}
-              />
+            {editingBudget && (hasPricesRead || editingBudget.status === 'approved') && (
+              <Box>
+                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>Documentos del presupuesto</Typography>
+                <BudgetDocumentsPanel
+                  budgetId={editingBudget.id}
+                  status={editingBudget.status}
+                  attachments={hasPricesRead ? (budgets.find((b) => b.id === editingBudget.id)?.attachments ?? editingBudget.attachments ?? []) : undefined}
+                  approvalFiles={budgets.find((b) => b.id === editingBudget.id)?.approval_files ?? editingBudget.approval_files}
+                  canManageAttachments={canManageAttachments}
+                  canManageApproval={hasUpdatePermission}
+                  onAttachmentsChange={(list) => handleAttachmentsChange(editingBudget.id, list)}
+                  onApprovalFilesChange={(list) => handleApprovalFilesChange(editingBudget.id, list)}
+                  onError={setError}
+                />
+              </Box>
             )}
 
             {editingBudget && (
@@ -2040,6 +2119,13 @@ function BudgetsPageContent() {
               Enviar
             </Button>
           )}
+          <Tooltip title={!editingBudget || formDirty ? 'Guarda los cambios y abre la vista previa' : 'Abre la vista previa del presupuesto'}>
+            <span>
+              <Button onClick={handlePreviewFromForm} variant="outlined" color="secondary" startIcon={<ViewIcon />} disabled={processing}>
+                {!editingBudget || formDirty ? 'Guardar y ver vista previa' : 'Vista previa'}
+              </Button>
+            </span>
+          </Tooltip>
           {!readOnlyDialog && (
             <Button onClick={() => handleSubmit({ keepOpen: true })} variant="outlined" disabled={processing}>
               Guardar y seguir
@@ -2140,10 +2226,10 @@ function BudgetsPageContent() {
       </AppDialog>
 
       {/* Status Change Dialog */}
-      <AppDialog open={statusDialog.open} onClose={() => { setStatusDialog({ open: false, budget: null, target: '' }); setApprovalFile(null); setRejectionReason(''); setApprovedBySupervisorId(''); }} maxWidth="sm" fullWidth>
+      <AppDialog open={statusDialog.open} onClose={() => { setStatusDialog({ open: false, budget: null, target: '' }); setApprovalFiles([]); setRejectionReason(''); setApprovedBySupervisorId(''); }} maxWidth="sm" fullWidth>
         <DialogTitle>
           {statusDialog.target === 'sent' && 'Enviar Presupuesto'}
-          {statusDialog.target === 'approved' && statusDialog.budget?.status === 'approved' && 'Subir Documento Firmado'}
+          {statusDialog.target === 'approved' && statusDialog.budget?.status === 'approved' && 'Quién aprobó (cliente)'}
           {statusDialog.target === 'approved' && statusDialog.budget?.status !== 'approved' && 'Aprobar Presupuesto'}
           {statusDialog.target === 'rejected' && 'Rechazar Presupuesto'}
         </DialogTitle>
@@ -2174,20 +2260,30 @@ function BudgetsPageContent() {
                   label="Aprobado por (contacto del cliente)"
                 />
               </Box>
+              {statusDialog.budget?.status !== 'approved' && (
               <Box>
                 <Typography variant="body2" color="text.secondary">
-                  Documento firmado por el cliente (opcional{statusDialog.budget?.status === 'approved' ? ', reemplaza al actual' : ', se puede subir más adelante'}).
+                  Documentos firmados por el cliente (opcionales). Podés elegir <strong>varios a la vez</strong>; también se pueden subir más adelante, con el presupuesto aprobado, desde <strong>Documentos del presupuesto</strong>.
                 </Typography>
                 <Button component="label" variant="outlined" size="small" startIcon={<UploadIcon />} sx={{ mt: 1 }}>
-                  {approvalFile ? approvalFile.name : 'Seleccionar archivo'}
-                  <input type="file" hidden onChange={(e) => setApprovalFile(e.target.files?.[0] || null)} />
+                  {approvalFiles.length > 0 ? 'Cambiar la selección' : 'Seleccionar archivos'}
+                  <input
+                    type="file" hidden multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+                    onChange={(e) => { setApprovalFiles(Array.from(e.target.files || [])); e.target.value = ''; }}
+                  />
                 </Button>
+                {approvalFiles.length > 0 && (
+                  <Stack spacing={0.25} sx={{ mt: 1 }}>
+                    {approvalFiles.map((f, i) => <Typography key={`${f.name}-${i}`} variant="body2" sx={{ wordBreak: 'break-word' }}>• {f.name}</Typography>)}
+                  </Stack>
+                )}
               </Box>
+              )}
             </Stack>
           )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => { setStatusDialog({ open: false, budget: null, target: '' }); setApprovalFile(null); setRejectionReason(''); setApprovedBySupervisorId(''); }}>Cancelar</Button>
+          <Button onClick={() => { setStatusDialog({ open: false, budget: null, target: '' }); setApprovalFiles([]); setRejectionReason(''); setApprovedBySupervisorId(''); }}>Cancelar</Button>
           <Button onClick={handleChangeStatus} variant="contained">Confirmar</Button>
         </DialogActions>
       </AppDialog>
@@ -2295,13 +2391,32 @@ function BudgetsPageContent() {
         </DialogActions>
       </AppDialog>
 
+      {(() => {
+        const docsBudget = budgets.find((b) => b.id === documentsBudgetId) || null;
+        return (
+          <BudgetDocumentsDialog
+            open={documentsBudgetId !== null}
+            onClose={() => setDocumentsBudgetId(null)}
+            budget={docsBudget}
+            attachments={hasPricesRead ? (docsBudget?.attachments ?? []) : undefined}
+            approvalFiles={docsBudget?.approval_files}
+            canManageAttachments={canManageAttachments}
+            canManageApproval={hasUpdatePermission}
+            onAttachmentsChange={handleAttachmentsChange}
+            onApprovalFilesChange={handleApprovalFilesChange}
+            onEditApprover={docsBudget ? () => { setDocumentsBudgetId(null); handleOpenStatusDialog(docsBudget, 'approved'); } : undefined}
+            onError={setError}
+          />
+        );
+      })()}
+
       <BudgetPreviewDialog
         budget={printBudget}
-        onClose={() => setPrintBudget(null)}
+        onClose={() => { setPrintBudget(null); setPreviewFromForm(false); }}
         onError={setError}
         onBudgetChange={handleBudgetChange}
-        onEdit={handleOpenEdit}
-        onSend={hasSendPermission ? (budget) => handleOpenStatusDialog(budget, 'sent') : undefined}
+        onEdit={previewFromForm ? undefined : handleOpenEdit}
+        onSend={hasSendPermission && !previewFromForm ? (budget) => handleOpenStatusDialog(budget, 'sent') : undefined}
       />
     </Box>
   );

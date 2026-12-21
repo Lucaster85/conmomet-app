@@ -12,17 +12,32 @@ La OC es **opcional**: hay clientes que no la emiten, y se puede facturar igual.
 
 1. Entrá a **Facturación** y abrí el presupuesto (tocá su fila).
 2. En **Órdenes de compra del cliente**, tocá **Cargar OC**.
-3. Completá el **número** y la **fecha** (lo único obligatorio). Si querés, también el **concepto** (materiales, mano de obra o ambos), la **moneda**, el **monto**, las **condiciones de pago**, y si la OC admite **ajuste de precios** (con su índice: IPC, UOCRA u otro).
+3. Completá el **número** y la **fecha** (lo único obligatorio). Si querés, también el **concepto** (materiales, mano de obra o ambos), la **moneda**, el **monto**, el **anticipo (%)**, las **condiciones de pago**, y si la OC admite **ajuste de precios** (con su índice, que se elige de la lista de **tipos de actualización**: IPC INDEC, UOCRA, Otro y los que se hayan agregado).
 4. Si la OC del cliente viene dividida en **posiciones**, cargalas con **Agregar posición** (número, descripción y monto, todo libre).
 5. Podés **adjuntar archivos** (PDF, imágenes, Word o Excel; hasta 10 por vez, de 20 MB cada uno).
 
 Un presupuesto puede tener **más de una OC vigente**. No puede haber dos vigentes con el mismo número en el mismo presupuesto.
 
-**Ajuste de precios:** si la OC lo admite (con su índice), las facturas contra esa OC se pueden ajustar después (ver el tema **Facturación**, "Ajustes de precio"). Una OC que no lo admite bloquea el ajuste de sus líneas.
+**Ajuste de precios:** el **índice** de la OC sale de la lista de **tipos de actualización** que se administra en **Configuración General → Tipos de actualización** (ver el tema **Facturación**, sección "Tipos de actualización", para agregar uno nuevo, como "Dólar", o desactivar uno). Si un tipo se desactiva después, las OC que ya lo tenían lo siguen mostrando y se pueden seguir editando con él. Si la OC lo admite (con su índice), las facturas contra esa OC se pueden ajustar después (ver el tema **Facturación**, "Ajustes de precio"). Una OC que no lo admite bloquea el ajuste de sus líneas.
+
+**Anticipo (%):** el porcentaje del total que la OC fija como anticipo (por ejemplo, 30). Dejalo **vacío** si la OC **no lo indica**; **0** significa que la OC dice expresamente **sin anticipo**. Debajo, en gris, el formulario te recuerda **lo que se propuso en el presupuesto** (por ejemplo, "40% de anticipo, actualización IPC INDEC") para que cargues la OC mirando las dos cosas.
 
 **Sin monto:** si dejás el monto vacío, la OC queda **solo de referencia**: sirve para tenerla a mano y nombrarla en las facturas, pero no se compara contra nada.
 
 Solo se cargan OC en presupuestos **aprobados**.
+
+## Cotejar la OC con lo propuesto
+
+El presupuesto puede traer **condiciones comerciales propuestas** (anticipo y actualización de precios; ver el tema **Presupuestos**). Arriba de las OC, en el detalle de Facturación, está siempre la tarjeta **"Condiciones propuestas en el presupuesto"** (con "No definido" si no se propuso nada), **aunque todavía no haya ninguna OC**: así las tenés a mano antes de cargarla. Si alguna OC vigente fija algo distinto, aparece además un **aviso amarillo** que lista, OC por OC, qué difiere ("Anticipo: propuesto 40%, la OC dice 30%"). Lo que vale es lo que fija la OC del cliente, así que en la tarjeta de cada **OC vigente** hay una tabla **"Propuesto en el presupuesto vs. OC del cliente"** con una fila para el **Anticipo** y otra para la **Actualización**, y un indicador por fila:
+
+- **Coincide** (verde): lo propuesto y lo que dice la OC son lo mismo. El anticipo se compara a 2 decimales; la actualización coincide si los dos dicen "sin actualización" o si los dos actualizan con el **mismo tipo** (el detalle de texto no se compara).
+- **Difiere** (amarillo): no son lo mismo. Es un aviso para que lo converses con el cliente, nada más.
+- **La OC no lo indica** (gris): el presupuesto lo propuso, pero la OC no trae el anticipo.
+- **No propuesto** (gris): el presupuesto no definió esa condición, así que no hay con qué compararla. Si el presupuesto no propuso ninguna, la tabla no se muestra.
+
+La actualización de la OC siempre dice algo: si no marcaste que **admite ajuste de precios**, cuenta como **sin actualización**.
+
+**Es solo informativo:** no bloquea facturar ni cambia ningún saldo. Siempre se compara contra **lo propuesto por el presupuesto**, nunca contra otra OC: si hay más de una OC vigente, **cada una se compara por separado**; si **reemplazás** una OC, la nueva se compara con el presupuesto y la reemplazada deja de mostrar el cotejo (queda en el historial). En el listado de **Facturación**, un presupuesto con alguna OC vigente que **difiere** muestra el indicador **"Condiciones distintas a la OC"** (que la OC simplemente no lo indique no lo activa).
 
 ## Corregir, reemplazar o rechazar una OC
 
@@ -94,4 +109,4 @@ Todo esto cuelga de los permisos de **Facturación**, no hay permisos aparte:
 - **Modificar facturas:** editar o rechazar una OC, editar y liberar cauciones, marcar "No lleva OC".
 - **Eliminar:** eliminar OC, cauciones, archivos y documentos.
 
-<!-- ref: FLOWS.md §79, conmomet-app/src/components/common/PurchaseOrderMissingAlert.tsx, conmomet-app/src/components/billing/BillingDocsSection.tsx, conmomet-app/src/components/billing/PurchaseOrderDialog.tsx, conmomet-app/src/components/billing/SuretyBondDialog.tsx, conmomet-app/src/components/common/PurchaseOrderMissingAlert.tsx, conmomet-app/src/components/common/SuretyBondAlert.tsx, conmomet-app/src/app/dashboard/billing/[budgetId]/page.tsx, api_conmomet/controllers/purchaseOrderController.js, api_conmomet/controllers/suretyBondController.js, api_conmomet/controllers/billingFileController.js, api_conmomet/services/billingDocsService.js, api_conmomet/services/suretyBondService.js, api_conmomet/services/expirationNotifier.js, api_conmomet/middlewares/billingUpload.js -->
+<!-- ref: api_conmomet/services/billingDocsService.js, FLOWS.md §111, FLOWS.md §79, conmomet-app/src/components/common/PurchaseOrderMissingAlert.tsx, conmomet-app/src/components/billing/BillingDocsSection.tsx, conmomet-app/src/components/billing/PurchaseOrderDialog.tsx, conmomet-app/src/components/billing/SuretyBondDialog.tsx, conmomet-app/src/components/common/PurchaseOrderMissingAlert.tsx, conmomet-app/src/components/common/SuretyBondAlert.tsx, conmomet-app/src/app/dashboard/billing/[budgetId]/page.tsx, api_conmomet/controllers/purchaseOrderController.js, api_conmomet/controllers/suretyBondController.js, api_conmomet/controllers/billingFileController.js, api_conmomet/services/billingDocsService.js, api_conmomet/services/suretyBondService.js, api_conmomet/services/expirationNotifier.js, api_conmomet/middlewares/billingUpload.js -->

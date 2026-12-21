@@ -4,6 +4,7 @@ import type { Budget, BudgetCurrency, BudgetLaborLine, BudgetMaterialItem } from
 import { BUDGET_STATUS_CHIP } from './additionalStatus';
 import { formatLaborQuantity } from './laborFormat';
 import { formatProjectCode } from './projectCode';
+import { richTextToPlain } from './richText';
 
 export const BUDGET_TAGLINE = 'Servicios Metalúrgicos e Industriales';
 
@@ -70,7 +71,11 @@ export interface BudgetDocument {
   // Datos del encabezado, en las dos columnas de la vista.
   leftFields: BudgetDocumentField[];
   rightFields: BudgetDocumentField[];
-  description: string;
+  // Descripción con formato: el HTML saneado (o el texto viejo) para la vista, y el texto plano para el Excel.
+  descriptionHtml: string;
+  descriptionPlain: string;
+  // Condiciones comerciales propuestas (anticipo y actualización), solo las que están definidas. Vacío = la sección no se imprime (FLOWS.md §110).
+  commercialTerms: BudgetDocumentField[];
   labor: BudgetDocumentRow[];
   materials: BudgetDocumentRow[];
   // Si viene, reemplaza a labor, materials y laborDetail (que quedan vacíos).
@@ -83,6 +88,22 @@ export interface BudgetDocument {
   // "1 - Rubro - cantidad: descripción", sin precios.
   laborDetail: string[];
   notes: string;
+}
+
+// "Anticipo: 40% del total" y "Actualización de precios: IPC INDEC — detalle". Solo lo definido: null = no definido, 0 = sin anticipo, false = sin actualización.
+function commercialTermsOf(budget: Budget): BudgetDocumentField[] {
+  const terms: BudgetDocumentField[] = [];
+  if (budget.advance_percent !== null && budget.advance_percent !== undefined) {
+    const percent = Number(budget.advance_percent);
+    terms.push({ label: 'Anticipo', value: percent > 0 ? `${percent.toLocaleString('es-AR', { maximumFractionDigits: 2 })}% del total` : 'Sin anticipo' });
+  }
+  if (budget.allows_adjustment === false) {
+    terms.push({ label: 'Actualización de precios', value: 'Sin actualización' });
+  } else if (budget.allows_adjustment === true) {
+    const name = budget.adjustment_type_name || budget.adjustment_type || '';
+    terms.push({ label: 'Actualización de precios', value: [name, budget.adjustment_notes?.trim()].filter(Boolean).join(' — ') });
+  }
+  return terms;
 }
 
 const formatDate = (value: string) => new Date(value).toLocaleDateString('es-AR');
@@ -119,7 +140,9 @@ export function buildBudgetDocument(budget: Budget, { unify = !!budget.unify_pri
     statusLabel: BUDGET_STATUS_CHIP[budget.status]?.label || budget.status,
     leftFields: left,
     rightFields: right,
-    description: budget.description || '',
+    descriptionHtml: budget.description || '',
+    descriptionPlain: richTextToPlain(budget.description),
+    commercialTerms: commercialTermsOf(budget),
     unified: null,
     labor: labor.map((line) => ({
       name: line.itemType?.name || '',
