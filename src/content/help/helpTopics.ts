@@ -298,6 +298,7 @@ export const HELP_TOPICS: HelpTopic[] = [
       'sección', 'secciones', 'configuracion general', 'configuración general', 'cambiar telefono',
       'cambiar teléfono', 'datos de mi empresa', 'cargar para editar', 'valores originales',
       'articulo', 'artículo', 'articulos', 'artículos', 'obra', 'obras', 'nuestro trabajo', 'imagen', 'imagenes', 'imágenes', 'foto', 'fotos',
+      'mapa', 'ubicacion', 'ubicación', 'como llegar', 'cómo llegar',
     ],
     file: 'sitio-web.md',
   },

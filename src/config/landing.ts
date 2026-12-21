@@ -114,6 +114,8 @@ export interface ContactContent {
   eyebrow: string;
   title: string;
   subtitle: string;
+  /** Mapa con la ubicación al final de la sección (de la primera dirección de `footer.contact`). Por defecto, sí. */
+  map: boolean;
 }
 
 interface BlockBase {
@@ -135,12 +137,17 @@ export interface LandingLink {
   kind: LinkKind;
   value: string;
   label: string;
+  /**
+   * Solo en `address` y solo desde el archivo de la marca: qué buscar en el mapa embebido en vez de `value`
+   * (por ejemplo coordenadas «-38.56,-58.71» o «Calle 578 1682, Quequén»), para cuando el pin no cae bien.
+   */
+  mapQuery?: string;
 }
 export interface LandingFooter {
   description: string;
   /** «Powered by Lucaster Web Studio»; se apaga con `"attribution": false`. */
   attribution: boolean;
-  /** Alimenta la sección #contacto (sin las direcciones) y la columna Contacto del pie. */
+  /** Alimenta la sección #contacto (la primera dirección va al mapa) y la columna Contacto del pie. */
   contact: LandingLink[];
   links: LandingLink[];
 }
@@ -223,7 +230,8 @@ export function parseLinks(raw: unknown, where: string): LandingLink[] {
     if (!(LINK_KINDS as readonly string[]).includes(kind)) return warn(`${at}: kind «${kind}» desconocido, se descarta.`);
     if (!isValidLinkValue(kind as LinkKind, value)) return warn(`${at}: «${value}» no es válido para kind «${kind}», se descarta.`);
     if (!label) return warn(`${at}: sin label, se descarta.`);
-    links.push({ icon: icon as PublicIconKey, kind: kind as LinkKind, value, label });
+    const mapQuery = kind === 'address' ? text(item.mapQuery).slice(0, 255) : '';
+    links.push({ icon: icon as PublicIconKey, kind: kind as LinkKind, value, label, ...(mapQuery ? { mapQuery } : {}) });
   });
   return links;
 }
@@ -349,7 +357,11 @@ function parseBlock(raw: unknown, i: number): LandingBlock | null {
         content: { eyebrow, title, subtitle: text(content.subtitle), items: [] },
       };
     case 'contact':
-      return { type: 'contact', navLabel, content: { eyebrow, title, subtitle: text(content.subtitle) } };
+      return {
+        type: 'contact',
+        navLabel,
+        content: { eyebrow, title, subtitle: text(content.subtitle), map: content.map !== false },
+      };
   }
 }
 

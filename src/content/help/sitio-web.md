@@ -66,8 +66,10 @@ se cargan clientes a mano: acá se elige **cuáles se muestran**, con qué nombr
 
 Dos listas:
 
-- **Datos de contacto**: WhatsApp, teléfonos, email y dirección. Aparecen en la sección «Contacto» (las direcciones no) y en
-  la columna *Contacto* del pie. **Un cambio acá se ve en los dos lugares.**
+- **Datos de contacto**: WhatsApp, teléfonos, email y dirección. Aparecen en la sección «Contacto» y en la columna *Contacto*
+  del pie. **Un cambio acá se ve en los dos lugares.** La excepción es la dirección: en la sección «Contacto» **la primera
+  dirección de la lista se muestra en un mapa al final de la sección** (con la tarjeta de Google para abrirlo o ver cómo
+  llegar), y todas las direcciones siguen en el pie. Si borrás o ocultás esa dirección, el mapa desaparece.
 - **Enlaces rápidos del pie**: redes sociales, «Trabajá con nosotros», «Vení a conocernos», etc.
 
 Al cargar un enlace se elige el **tipo** (WhatsApp, teléfono, email, dirección, enlace externo o página del sitio) y se
@@ -140,6 +142,13 @@ corto y subí su logo.
 
 **Quiero cambiar el teléfono.** *Contacto y enlaces* → editá el dato: se actualiza en la sección «Contacto» y en el pie.
 
+**Quiero cambiar el lugar del mapa.** *Contacto y enlaces* → editá la **primera dirección** de los datos de contacto: el mapa
+busca ese texto. Si el pin no cae justo en el lugar, escribí la dirección más simple y completa (por ejemplo
+`Calle 578 1682, Quequén, Buenos Aires`) o, si hace falta, las coordenadas (`-38.56,-58.71`).
+
+**Quiero sacar el mapa.** Borrá u ocultá la dirección de los datos de contacto (el pie la pierde también). Para dejar la
+dirección en el pie sin mapa, pedíselo a quien administra el sitio.
+
 **Quiero sacar una sección entera.** *Textos de las secciones* → apagá «Mostrar esta sección en el sitio» en esa tarjeta.
 
 **Quiero agregar una obra a la web.** Pestaña *Artículos* → *Nuevo artículo*.
@@ -151,4 +160,4 @@ corto y subí su logo.
 **Dice que este ambiente no tiene un sitio web público.** Ese ambiente (por ejemplo, el de demostración) está configurado para
 entrar directo al login, sin página web.
 
-<!-- ref: conmomet-app/src/app/dashboard/public-site/page.tsx, conmomet-app/src/components/settings/site/BlockTextsTab.tsx, conmomet-app/src/components/settings/site/ServicesTab.tsx, conmomet-app/src/components/settings/site/ClientsTab.tsx, conmomet-app/src/components/public/blocks/ClientsBlock.tsx, conmomet-app/src/components/settings/site/LinksTab.tsx, conmomet-app/src/components/settings/site/ArticlesTab.tsx, conmomet-app/src/components/settings/site/ArticleForm.tsx, conmomet-app/src/components/settings/site/ArticleSortModal.tsx, conmomet-app/src/components/settings/site/mediaTabTexts.ts, conmomet-app/src/components/public/blocks/HeroCarousel.tsx, conmomet-app/src/components/settings/site/SiteListSection.tsx, conmomet-app/src/components/settings/IconSelect.tsx, conmomet-app/src/app/site-defaults/route.ts, conmomet-app/src/app/site-revalidate/route.ts, conmomet-app/src/utils/siteContent.ts, conmomet-app/src/components/public/blocks/resolve.ts, conmomet-app/src/components/public/blocks/WorksSlider.tsx, conmomet-app/src/config/landing.ts, conmomet-app/public/brands/conmomet/landing.json, api_conmomet/controllers/siteContentController.js, api_conmomet/controllers/mediaController.js, api_conmomet/models/siteBlockText.js, api_conmomet/models/siteService.js, api_conmomet/models/siteClient.js, api_conmomet/models/siteLink.js -->
+<!-- ref: conmomet-app/src/app/dashboard/public-site/page.tsx, conmomet-app/src/components/settings/site/BlockTextsTab.tsx, conmomet-app/src/components/settings/site/ServicesTab.tsx, conmomet-app/src/components/settings/site/ClientsTab.tsx, conmomet-app/src/components/public/blocks/ClientsBlock.tsx, conmomet-app/src/components/public/blocks/ContactBlock.tsx, conmomet-app/src/components/public/blocks/LocationMap.tsx, conmomet-app/src/components/settings/site/LinksTab.tsx, conmomet-app/src/components/settings/site/ArticlesTab.tsx, conmomet-app/src/components/settings/site/ArticleForm.tsx, conmomet-app/src/components/settings/site/ArticleSortModal.tsx, conmomet-app/src/components/settings/site/mediaTabTexts.ts, conmomet-app/src/components/public/blocks/HeroCarousel.tsx, conmomet-app/src/components/settings/site/SiteListSection.tsx, conmomet-app/src/components/settings/IconSelect.tsx, conmomet-app/src/app/site-defaults/route.ts, conmomet-app/src/app/site-revalidate/route.ts, conmomet-app/src/utils/siteContent.ts, conmomet-app/src/components/public/blocks/resolve.ts, conmomet-app/src/components/public/blocks/WorksSlider.tsx, conmomet-app/src/config/landing.ts, conmomet-app/public/brands/conmomet/landing.json, api_conmomet/controllers/siteContentController.js, api_conmomet/controllers/mediaController.js, api_conmomet/models/siteBlockText.js, api_conmomet/models/siteService.js, api_conmomet/models/siteClient.js, api_conmomet/models/siteLink.js -->

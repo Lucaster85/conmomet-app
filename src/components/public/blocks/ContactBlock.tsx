@@ -2,6 +2,7 @@ import { BLOCK_ANCHORS } from '../../../config/landing';
 import ContactForm from '../ContactForm';
 import PublicLink from '../PublicLink';
 import Reveal from '../Reveal';
+import LocationMap from './LocationMap';
 import type { BlockProps } from './types';
 
 const CHANNEL_CLASS =
@@ -13,6 +14,7 @@ const CHANNEL_CLASS =
 export default function ContactBlock({ block, manifest }: BlockProps<'contact'>) {
   const { eyebrow, title, subtitle } = block.content;
   const channels = manifest.footer.contact.filter((link) => link.kind !== 'address');
+  const address = block.content.map ? manifest.footer.contact.find((link) => link.kind === 'address') : undefined;
 
   return (
     <section
@@ -48,6 +50,16 @@ export default function ContactBlock({ block, manifest }: BlockProps<'contact'>)
           <ContactForm />
         </Reveal>
       </div>
+
+      {/* Mapa a todo el ancho, pegado al pie: los márgenes negativos compensan el padding de la sección */}
+      {address && (
+        <div className="-mx-5 mt-16 -mb-16 md:-mx-8 md:mt-20 md:-mb-24">
+          <LocationMap
+            query={address.mapQuery ?? address.value}
+            title={`Mapa con la ubicación: ${address.label}`}
+          />
+        </div>
+      )}
     </section>
   );
 }
