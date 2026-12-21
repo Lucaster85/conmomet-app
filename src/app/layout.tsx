@@ -37,8 +37,15 @@ export function generateMetadata(): Metadata {
   return {
     title: label ? `[${label}] ${appName} App` : `${appName} App`,
     description: `Sistema de gestión ${appName}`,
+    // Google muestra el favicon en los resultados y pide un tamaño múltiplo de 48 px: además del SVG van
+    // el .ico y los PNG de 48 y 96 (todos de la carpeta de marca).
     icons: {
-      icon: "/brand/favicon.svg",
+      icon: [
+        { url: "/brand/favicon.ico", sizes: "48x48" },
+        { url: "/brand/icon-48.png", sizes: "48x48", type: "image/png" },
+        { url: "/brand/icon-96.png", sizes: "96x96", type: "image/png" },
+        { url: "/brand/favicon.svg", type: "image/svg+xml" },
+      ],
       apple: "/brand/apple-touch-icon.png",
     },
     manifest: "/manifest.webmanifest",
