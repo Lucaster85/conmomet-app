@@ -51,6 +51,16 @@ html {
     stroke-dashoffset: 0;
   }
 }
+/* Destello azul: viaja por el camino del grano (pathLength={1}). El tramo de pausa va al final del ciclo. */
+@keyframes spark {
+  0% {
+    stroke-dashoffset: 0.16;
+  }
+  67%,
+  100% {
+    stroke-dashoffset: -1;
+  }
+}
 @keyframes pulse-node {
   0%,
   100% {
@@ -77,6 +87,25 @@ html {
   stroke-dashoffset: 1;
   animation: draw 1.6s ease-out forwards;
 }
+/* Las tres capas comparten dasharray de largo 0.16 + 1 y delantera común, así la punta va al frente. */
+.spark-line {
+  stroke-dashoffset: 0.16;
+  /* Ciclo de 9 s: cruza en ~6 s y espera ~3 s. Arranca cuando termina el autodibujado (~4 s). */
+  animation: spark 9s linear 4s infinite backwards;
+}
+.spark-halo {
+  stroke-dasharray: 0.16 1;
+  opacity: 0.12;
+}
+.spark-trail {
+  stroke-dasharray: 0.16 1;
+  opacity: 0.3;
+}
+.spark-head {
+  /* 0.12 de gap antes de la punta de 0.04: la punta queda en el extremo delantero del tramo de 0.16 */
+  stroke-dasharray: 0.0001 0.1199 0.04 1;
+  stroke-linecap: butt;
+}
 .pulse-node {
   transform-box: fill-box;
   transform-origin: center;
@@ -84,6 +113,29 @@ html {
 }
 .float-slow {
   animation: float-slow 6s ease-in-out infinite;
+}
+/* Plano del silo: el dibujo está escrito con la elevación a la derecha. En el celular (SVG anclado a la
+   izquierda) se corre para mostrar el silo principal; desde `sm` se espeja para que lo pesado quede a la
+   izquierda, detrás del texto. En SVG el px de un transform CSS se mide en unidades del viewBox (1600×900) y
+   el origen es 0,0: x' = 1600 − x. */
+.blueprint-flip {
+  transform: translateX(-1200px);
+}
+@media (min-width: 640px) {
+  .blueprint-flip {
+    transform: translateX(1600px) scaleX(-1);
+  }
+}
+/* Halo detrás del bloque de texto del hero: casi liso en el centro y se desvanece hacia los bordes */
+.hero-halo {
+  position: absolute;
+  inset: -3rem -5rem;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in srgb, var(--pub-bg) 88%, transparent) 55%,
+    transparent 100%
+  );
+  pointer-events: none;
 }
 /* La misma flotación, solo desde desktop (el carrusel de la portada no flota en el celular) */
 @media (min-width: 1024px) {
@@ -110,6 +162,9 @@ html {
   .draw-line {
     animation: none;
     stroke-dashoffset: 0;
+  }
+  .spark-line {
+    display: none;
   }
   .pulse-node,
   .float-slow,
