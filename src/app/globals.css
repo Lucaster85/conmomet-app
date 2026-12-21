@@ -51,6 +51,16 @@ html {
     stroke-dashoffset: 0;
   }
 }
+/* Destello azul: viaja por el camino del grano (pathLength={1}). El tramo de pausa va al final del ciclo. */
+@keyframes spark {
+  0% {
+    stroke-dashoffset: 0.16;
+  }
+  67%,
+  100% {
+    stroke-dashoffset: -1;
+  }
+}
 @keyframes pulse-node {
   0%,
   100% {
@@ -76,6 +86,25 @@ html {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   animation: draw 1.6s ease-out forwards;
+}
+/* Las tres capas comparten dasharray de largo 0.16 + 1 y delantera común, así la punta va al frente. */
+.spark-line {
+  stroke-dashoffset: 0.16;
+  /* Ciclo de 9 s: cruza en ~6 s y espera ~3 s. Arranca cuando termina el autodibujado (~4 s). */
+  animation: spark 9s linear 4s infinite backwards;
+}
+.spark-halo {
+  stroke-dasharray: 0.16 1;
+  opacity: 0.12;
+}
+.spark-trail {
+  stroke-dasharray: 0.16 1;
+  opacity: 0.3;
+}
+.spark-head {
+  /* 0.12 de gap antes de la punta de 0.04: la punta queda en el extremo delantero del tramo de 0.16 */
+  stroke-dasharray: 0.0001 0.1199 0.04 1;
+  stroke-linecap: butt;
 }
 .pulse-node {
   transform-box: fill-box;
@@ -133,6 +162,9 @@ html {
   .draw-line {
     animation: none;
     stroke-dashoffset: 0;
+  }
+  .spark-line {
+    display: none;
   }
   .pulse-node,
   .float-slow,

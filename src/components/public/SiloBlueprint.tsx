@@ -228,6 +228,16 @@ const FRAME = [
   'M1480 852 V888',
 ];
 
+/**
+ * Camino del grano (coordenadas originales, sin espejar): tolva de la fosa → cinta → bota → sube por la rama de
+ * la noria → cabezal → bajada a la galería → cordón inferior hasta el silo principal → techo → pared → cono y
+ * boca de salida. Pisa trazos que ya existen (salvo tramos de pocas unidades que unen piezas que en el dibujo
+ * no se tocan), así que el destello parece correr por las líneas del plano. No pasa por los silos chicos: un
+ * solo `path` no puede ramificar sin repetir tramo.
+ */
+const GRAIN_ROUTE =
+  'M708 780 L748 840 H776 V852 H822 V860 H848 V200 H860 V192 L880 225 V245 H1340 V290 L1460 370 H1450 V580 L1370 660 V690';
+
 const NODES = [
   [1340, 290],
   [1220, 370],
@@ -320,6 +330,13 @@ export default function SiloBlueprint({ className, preserveAspectRatio = 'xMinYM
             style={{ animationDelay: `${((cx + cy) % 7) * 0.4}s` }}
           />
         ))}
+
+        {/* Destello del camino del grano: tres capas del mismo path (halo, estela y punta), mismo ritmo */}
+        <g fill="none" stroke="var(--pub-brand)" strokeLinecap="butt" aria-hidden="true">
+          <path d={GRAIN_ROUTE} pathLength={1} className="spark-line spark-halo" strokeWidth={9} />
+          <path d={GRAIN_ROUTE} pathLength={1} className="spark-line spark-trail" strokeWidth={4} />
+          <path d={GRAIN_ROUTE} pathLength={1} className="spark-line spark-head" strokeWidth={2.6} />
+        </g>
       </g>
 
       {/* Norte y rótulo: fuera del grupo espejado */}
