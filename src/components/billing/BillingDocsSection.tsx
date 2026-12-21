@@ -1,7 +1,8 @@
 'use client';
 import React, { useState } from 'react';
 import {
-  Alert, Box, Button, Card, Chip, Collapse, DialogActions, DialogContent, DialogTitle, IconButton, Link as MuiLink, Stack, TextField, Tooltip, Typography,
+  Alert, Box, Button, Card, Chip, Collapse, DialogActions, DialogContent, DialogTitle, IconButton, Link as MuiLink, Stack, Table, TableBody, TableCell, TableHead, TableRow,
+  TextField, Tooltip, Typography,
 } from '@mui/material';
 import {
   AddOutlined as AddIcon, DeleteOutline as DeleteIcon, EditOutlined as EditIcon, UploadFileOutlined as UploadIcon,
@@ -9,11 +10,11 @@ import {
 import AppDialog from '@/components/common/AppDialog';
 import { useFileViewer } from '@/components/common/FileViewer';
 import {
-  BillingDocsService, BillingStoredFile, BudgetBillingDetail, BudgetBillingFile, PurchaseOrder, SuretyBond,
+  BillingDocsService, BillingStoredFile, BudgetBillingDetail, BudgetBillingFile, PurchaseOrder, SuretyBond, TermsComparison,
 } from '../../utils/api';
 import {
-  BILLING_FILE_ACCEPT, bondDaysLabel, BOND_PURPOSE_LABELS, BOND_STATUS_LABELS, formatDate, formatMoney, PO_CONCEPT_LABELS,
-  PO_STATUS_LABELS, validateBillingFiles,
+  BILLING_FILE_ACCEPT, bondDaysLabel, BOND_PURPOSE_LABELS, BOND_STATUS_LABELS, formatAdjustment, formatAdvance, formatDate, formatMoney, PO_CONCEPT_LABELS,
+  PO_STATUS_LABELS, TERMS_STATUS_CHIPS, validateBillingFiles,
 } from '../../utils/billing';
 import PurchaseOrderDialog, { PurchaseOrderDialogMode } from './PurchaseOrderDialog';
 import SuretyBondDialog from './SuretyBondDialog';
@@ -94,6 +95,69 @@ export default function BillingDocsSection({ detail, canWrite, canUpdate, canDel
     </Stack>
   );
 
+  // "Propuesto / OC del cliente" (FLOWS.md §111): lo que propuso el presupuesto contra lo que fija esta OC. Solo informativo: no bloquea facturar. Si el presupuesto no
+  // propuso nada, no hay con qué cotejar y no se muestra.
+  const termsTable = (comparison: TermsComparison) => {
+    if (comparison.advance.status === 'not_proposed' && comparison.adjustment.status === 'not_proposed') return null;
+    const rows = [
+      { label: 'Anticipo', proposed: formatAdvance(comparison.advance.proposed), ordered: formatAdvance(comparison.advance.ordered), status: comparison.advance.status },
+      { label: 'Actualización', proposed: formatAdjustment(comparison.adjustment.proposed), ordered: formatAdjustment(comparison.adjustment.ordered), status: comparison.adjustment.status },
+    ];
+    return (
+      <Box sx={{ mt: 1.5, overflowX: 'auto' }}>
+        <Typography variant="caption" color="text.secondary">Propuesto en el presupuesto vs. OC del cliente (informativo)</Typography>
+        <Table size="small" sx={{ mt: 0.5 }}>
+          <TableHead>
+            <TableRow><TableCell>Condición</TableCell><TableCell>Propuesto</TableCell><TableCell>OC del cliente</TableCell><TableCell /></TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.map((row) => {
+              const chip = TERMS_STATUS_CHIPS[row.status];
+              return (
+                <TableRow key={row.label}>
+                  <TableCell>{row.label}</TableCell>
+                  <TableCell>{row.proposed}</TableCell>
+                  <TableCell>{row.ordered}</TableCell>
+                  <TableCell><Chip size="small" color={chip.color} variant={row.status === 'match' || row.status === 'differs' ? 'filled' : 'outlined'} label={chip.label} /></TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </Box>
+    );
+  };
+
+  // Lo que propuso el presupuesto, visible aunque todavía no haya OC (FLOWS.md §111), y un aviso por cada OC vigente que difiere. Informativo: no bloquea nada.
+  const proposed = detail.commercial_terms;
+  const proposedAdjustment = !proposed || proposed.allows_adjustment === null
+    ? 'No definido'
+    : formatAdjustment({ allows: proposed.allows_adjustment, type: proposed.adjustment_type, type_name: proposed.adjustment_type_name });
+  const differences = activeOrders.flatMap((order) => {
+    const cmp = order.terms_comparison;
+    if (!cmp) return [];
+    const items: string[] = [];
+    if (cmp.advance.status === 'differs') items.push(`Anticipo: propuesto ${formatAdvance(cmp.advance.proposed)}, la OC dice ${formatAdvance(cmp.advance.ordered)}`);
+    if (cmp.adjustment.status === 'differs') items.push(`Actualización: propuesto ${formatAdjustment(cmp.adjustment.proposed)}, la OC dice ${formatAdjustment(cmp.adjustment.ordered)}`);
+    return items.length ? [{ number: order.number, items }] : [];
+  });
+  const proposedCard = proposed && (
+    <Card sx={{ p: 2, borderRadius: 2, mb: 1.5 }}>
+      <Typography variant="subtitle2" fontWeight={700}>Condiciones propuestas en el presupuesto</Typography>
+      <Box display="flex" gap={{ xs: 0.5, sm: 4 }} flexWrap="wrap" flexDirection={{ xs: 'column', sm: 'row' }} sx={{ mt: 0.5 }}>
+        <Typography variant="body2"><strong>Anticipo:</strong> {proposed.advance_percent === null ? 'No definido' : formatAdvance(proposed.advance_percent)}</Typography>
+        <Typography variant="body2">
+          <strong>Actualización:</strong> {proposedAdjustment}{proposed.allows_adjustment && proposed.adjustment_notes ? ` · ${proposed.adjustment_notes}` : ''}
+        </Typography>
+      </Box>
+      <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+        Es lo que se propuso al cliente; lo que vale es lo que fije su OC. {activeOrders.length === 0
+          ? 'Cuando cargues una OC se compara con esto.'
+          : activeOrders.length === 1 ? 'La OC vigente se compara con esto (ver su tarjeta).' : 'Cada OC vigente se compara con esto por separado (ver su tarjeta).'}
+      </Typography>
+    </Card>
+  );
+
   const orderCard = (order: PurchaseOrder) => {
     const status = PO_STATUS_LABELS[order.status];
     const isActive = order.status === 'active';
@@ -130,11 +194,13 @@ export default function BillingDocsSection({ detail, canWrite, canUpdate, canDel
           <Typography variant="body2" sx={{ mt: 1 }}><strong>{order.status === 'replaced' ? 'Motivo del reemplazo' : 'Motivo del rechazo'}:</strong> {order.rejection_reason}</Typography>
         )}
         {order.payment_terms && <Typography variant="body2" sx={{ mt: 1 }}><strong>Condiciones de pago:</strong> {order.payment_terms}</Typography>}
+        {order.advance_percent != null && <Typography variant="body2" sx={{ mt: 0.5 }}><strong>Anticipo:</strong> {formatAdvance(order.advance_percent)}</Typography>}
         {order.allows_adjustment && (
           <Typography variant="body2" sx={{ mt: 0.5 }}>
             <strong>Ajuste de precios:</strong> {order.adjustment_type_name || order.adjustment_type}{order.adjustment_notes ? ` · ${order.adjustment_notes}` : ''}
           </Typography>
         )}
+        {isActive && order.terms_comparison && termsTable(order.terms_comparison)}
         {order.items.length > 0 && (
           <Box sx={{ mt: 1 }}>
             <Typography variant="caption" color="text.secondary">Posiciones</Typography>
@@ -240,6 +306,18 @@ export default function BillingDocsSection({ detail, canWrite, canUpdate, canDel
         <Typography variant="h6" fontWeight={700}>Órdenes de compra del cliente</Typography>
         {canWrite && <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setOrderDialog({ kind: 'create' })}>Cargar OC</Button>}
       </Stack>
+      {proposedCard}
+      {differences.length > 0 && (
+        <Alert severity="warning" sx={{ mb: 1.5 }}>
+          <strong>Las condiciones de la OC difieren de lo propuesto en el presupuesto.</strong> Es solo un aviso: no bloquea la facturación.
+          {differences.map((d) => (
+            <Box key={d.number} sx={{ mt: 0.5 }}>
+              <Typography variant="body2"><strong>OC {d.number}</strong></Typography>
+              {d.items.map((text) => <Typography key={text} variant="body2">• {text}</Typography>)}
+            </Box>
+          ))}
+        </Alert>
+      )}
       {activeOrders.length === 0 && !notRequired && (
         <Alert
           severity="warning" sx={{ mb: 1.5 }}
@@ -312,7 +390,7 @@ export default function BillingDocsSection({ detail, canWrite, canUpdate, canDel
 
       <PurchaseOrderDialog
         open={!!orderDialog} onClose={() => setOrderDialog(null)} budgetId={budget.id} budgetCurrency={budget.currency}
-        mode={orderDialog || { kind: 'create' }}
+        mode={orderDialog || { kind: 'create' }} proposedTerms={detail.commercial_terms}
         onSaved={(message, warnings) => { setOrderDialog(null); onChanged(message, warnings); }}
       />
       <SuretyBondDialog

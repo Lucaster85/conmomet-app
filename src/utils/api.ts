@@ -1977,7 +1977,15 @@ export interface Budget {
   parent_project_id?: number;
   existing_project_id?: number;
   project_id?: number;
+  // HTML saneado con el formato del editor (FLOWS.md §110). Un texto que no empieza con una etiqueta es texto plano de antes del editor.
   description?: string;
+  // Condiciones comerciales PROPUESTAS (FLOWS.md §110); la palabra final la tiene la OC del cliente. null = no definido.
+  // advance_percent: 0 = sin anticipo. allows_adjustment: false = sin actualización, true = con actualización (adjustment_type obligatorio).
+  advance_percent?: number | null;
+  allows_adjustment?: boolean | null;
+  adjustment_type?: AdjustmentType | null;
+  adjustment_type_name?: string | null;
+  adjustment_notes?: string | null;
   start_date?: string;
   end_date?: string;
   validity_days?: number;
@@ -2053,6 +2061,11 @@ export interface CreateBudgetData {
   parent_project_id?: number;
   existing_project_id?: number;
   description?: string;
+  // Condiciones comerciales propuestas; null = no definido. Ver Budget.
+  advance_percent?: number | null;
+  allows_adjustment?: boolean | null;
+  adjustment_type?: AdjustmentType | null;
+  adjustment_notes?: string | null;
   start_date?: string;
   end_date?: string;
   validity_days?: number;
@@ -5947,6 +5960,22 @@ export interface BillingStoredFile {
   created_at?: string;
 }
 
+// Condiciones comerciales PROPUESTAS por el presupuesto (FLOWS.md §110) y su cotejo con la OC del cliente (FLOWS.md §111). Solo informativo.
+export interface BudgetCommercialTerms {
+  advance_percent: number | null;
+  allows_adjustment: boolean | null;
+  adjustment_type: AdjustmentType | null;
+  adjustment_type_name: string | null;
+  adjustment_notes: string | null;
+}
+// match = coinciden · differs = difieren · not_in_order = se propuso pero la OC no lo dice · not_proposed = el presupuesto no lo propuso.
+export type TermsStatus = 'match' | 'differs' | 'not_in_order' | 'not_proposed';
+export interface TermsAdjustment { allows: boolean; type: AdjustmentType | null; type_name: string | null }
+export interface TermsComparison {
+  advance: { proposed: number | null; ordered: number | null; status: TermsStatus };
+  adjustment: { proposed: TermsAdjustment | null; ordered: TermsAdjustment; status: TermsStatus };
+}
+
 export interface PurchaseOrderItem { id?: number; position: string | null; description: string; amount: number | null }
 
 export interface PurchaseOrder {
@@ -5958,6 +5987,8 @@ export interface PurchaseOrder {
   currency: BudgetCurrency;
   amount: number | null;
   payment_terms: string | null;
+  // Anticipo que fija la OC (% del total). null = la OC no lo dice, 0 = sin anticipo (FLOWS.md §111).
+  advance_percent?: number | null;
   allows_adjustment: boolean;
   adjustment_type: PurchaseOrderAdjustmentType;
   // Nombre del tipo según el catálogo (FLOWS.md §109).
@@ -5970,6 +6001,8 @@ export interface PurchaseOrder {
   rejection_reason: string | null;
   replaces_id: number | null;
   replaces?: { id: number; number: string } | null;
+  // Solo en las OC vigentes del detalle de facturación: lo propuesto por el presupuesto contra lo que fija esta OC.
+  terms_comparison?: TermsComparison;
   items: PurchaseOrderItem[];
   files: BillingStoredFile[];
   createdBy?: BillingUploader | null;
@@ -5983,6 +6016,7 @@ export interface PurchaseOrderInput {
   currency: BudgetCurrency;
   amount?: number | null;
   payment_terms?: string;
+  advance_percent?: number | null;
   allows_adjustment: boolean;
   adjustment_type: PurchaseOrderAdjustmentType;
   adjustment_notes?: string;
@@ -6094,7 +6128,8 @@ export interface BillablePurchaseOrder {
   balance: number | null;
 }
 
-export interface BudgetPurchaseOrderSummary { active_count: number; numbers: string[]; orders: BillablePurchaseOrder[]; not_required: boolean }
+// terms_differ: alguna OC vigente difiere de lo propuesto en el anticipo o en la actualización (chip "Condiciones distintas a la OC", FLOWS.md §111).
+export interface BudgetPurchaseOrderSummary { active_count: number; numbers: string[]; orders: BillablePurchaseOrder[]; not_required: boolean; terms_differ?: boolean }
 
 export interface BudgetBillingDetail {
   budget: Omit<BillableBudget, 'billing'>;
@@ -6104,6 +6139,8 @@ export interface BudgetBillingDetail {
   has_reserved_records: boolean;
   iva: IvaInfo;
   purchase_order_not_required: boolean;
+  // Lo que propuso el presupuesto (anticipo y actualización), para cargar la OC mirando las dos cosas.
+  commercial_terms?: BudgetCommercialTerms;
   purchase_orders: PurchaseOrder[];
   surety_bonds: SuretyBond[];
   billing_files: BudgetBillingFile[];
@@ -6267,6 +6304,7 @@ export class BillingDocsService {
     formData.append('currency', input.currency);
     if (input.amount !== undefined && input.amount !== null) formData.append('amount', String(input.amount));
     if (input.payment_terms) formData.append('payment_terms', input.payment_terms);
+    if (input.advance_percent !== undefined && input.advance_percent !== null) formData.append('advance_percent', String(input.advance_percent));
     formData.append('allows_adjustment', String(input.allows_adjustment));
     formData.append('adjustment_type', input.adjustment_type);
     if (input.adjustment_notes) formData.append('adjustment_notes', input.adjustment_notes);

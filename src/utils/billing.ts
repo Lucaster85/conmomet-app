@@ -1,4 +1,4 @@
-import type { BillingStatus, BudgetCurrency, FceAccountState, FceCmpState, FceGroup, Invoice, InvoiceArcaStatus, InvoiceStatus, VoucherType } from './api';
+import type { BillingStatus, BudgetCommercialTerms, BudgetCurrency, FceAccountState, FceCmpState, FceGroup, Invoice, InvoiceArcaStatus, InvoiceStatus, VoucherType } from './api';
 
 // Utilidades de Facturación compartidas por el listado, el detalle por presupuesto y el diálogo
 // de factura. Los importes son siempre netos (sin IVA) salvo donde se aclara.
@@ -206,6 +206,26 @@ export const ivaInfoFromRates = (rates?: number[] | null): { rates: number[]; de
 
 // OC del cliente, cauciones y documentos extra (FLOWS.md §69).
 export const PO_CONCEPT_LABELS = { materials: 'Materiales', labor: 'Mano de obra', all: 'Materiales y mano de obra' } as const;
+// Condiciones comerciales propuestas / fijadas por la OC (FLOWS.md §110 y §111).
+export const formatAdvance = (value: number | null | undefined): string =>
+  (value === null || value === undefined ? '—' : value > 0 ? `${value.toLocaleString('es-AR', { maximumFractionDigits: 2 })}%` : 'Sin anticipo');
+export const formatAdjustment = (value: { allows: boolean; type_name?: string | null; type?: string | null } | null | undefined): string =>
+  (!value ? '—' : !value.allows ? 'Sin actualización' : value.type_name || value.type || 'Con actualización');
+/** "40% de anticipo, IPC INDEC" (solo lo definido) o null si el presupuesto no propuso nada. */
+export function proposedTermsText(terms: BudgetCommercialTerms | null | undefined): string | null {
+  if (!terms) return null;
+  const parts: string[] = [];
+  if (terms.advance_percent !== null && terms.advance_percent !== undefined) parts.push(terms.advance_percent > 0 ? `${formatAdvance(terms.advance_percent)} de anticipo` : 'sin anticipo');
+  if (terms.allows_adjustment === false) parts.push('sin actualización');
+  else if (terms.allows_adjustment === true) parts.push(`actualización ${terms.adjustment_type_name || terms.adjustment_type || ''}`.trim());
+  return parts.length ? parts.join(', ') : null;
+}
+export const TERMS_STATUS_CHIPS = {
+  match: { label: 'Coincide', color: 'success' },
+  differs: { label: 'Difiere', color: 'warning' },
+  not_in_order: { label: 'La OC no lo indica', color: 'default' },
+  not_proposed: { label: 'No propuesto', color: 'default' },
+} as const;
 export const PO_STATUS_LABELS = {
   active: { label: 'Vigente', color: 'success' },
   rejected: { label: 'Rechazada', color: 'error' },

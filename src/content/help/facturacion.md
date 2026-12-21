@@ -39,6 +39,8 @@ Cada presupuesto muestra:
 - **Estado**: *Sin facturar*, *Facturado parcial*, *Facturado* (no queda saldo, pero hay facturas
   sin cobrar) o *Facturado y cobrado*. Si hay facturas sin cobrar, además se indica cuántas.
 
+Si el presupuesto propuso un **anticipo** o una **actualización de precios** y alguna **OC vigente** fija algo distinto, la fila muestra el indicador **"Condiciones distintas a la OC"**. Es solo un aviso, no bloquea nada; el detalle se ve en la tarjeta de la OC (ver el tema **Órdenes de compra y cauciones**, "Cotejar la OC con lo propuesto").
+
 Si se facturó **más mano de obra que el avance real** del proyecto, aparece la alerta **"Facturado >
 avance"**. Es solo un aviso: no bloquea nada. Se calcula comparando el porcentaje facturado de mano
 de obra con el porcentaje de horas ya trabajadas.
