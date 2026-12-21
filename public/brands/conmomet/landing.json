@@ -126,7 +126,8 @@
       "content": {
         "eyebrow": "Hablemos",
         "title": "Contactanos",
-        "subtitle": "Completá el formulario y te respondemos a la brevedad. También podés escribirle a {{empresa}} directamente:"
+        "subtitle": "Completá el formulario y te respondemos a la brevedad. También podés escribirle a {{empresa}} directamente:",
+        "map": true
       }
     }
   ],

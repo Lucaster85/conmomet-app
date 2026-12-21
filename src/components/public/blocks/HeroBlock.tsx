@@ -27,17 +27,18 @@ export default function HeroBlock({ block, manifest }: BlockProps<'hero'>) {
       {variant === 'blueprint-grid' ? (
         <GridBlueprint className="absolute inset-0 -z-10 h-full w-full" />
       ) : (
-        // La lámina cubre todo el header; `xMaxYMid slice` rellena y, en mobile, recorta al silo principal
-        <SiloBlueprint className="absolute inset-0 -z-10 h-full w-full" preserveAspectRatio="xMaxYMid slice" />
+        // La lámina cubre todo el header; `xMinYMid slice` rellena. Desde `sm` el plano va espejado (lo pesado a
+        // la izquierda, detrás del texto) y en mobile se corre al silo principal: ver `.blueprint-flip`.
+        <SiloBlueprint className="absolute inset-0 -z-10 h-full w-full" preserveAspectRatio="xMinYMid slice" />
       )}
-      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-pub-bg/20 via-pub-bg/60 to-pub-bg" />
-      {/* Desde tablet: el texto queda sobre un fondo casi liso y el plano se ve entero a la derecha */}
-      <div className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-pub-bg/85 from-15% via-pub-bg/50 via-35% to-transparent to-60% md:block" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-pub-bg/10 via-pub-bg/45 to-pub-bg" />
 
       <div
         className={`mx-auto grid w-full max-w-6xl items-center gap-12 ${hasMedia ? 'lg:grid-cols-[1.15fr_0.85fr]' : ''}`}
       >
-        <div>
+        <div className="relative">
+          {/* Halo: el texto queda sobre un fondo casi liso aunque detrás esté lo más cargado del plano */}
+          <div className="hero-halo -z-10 hidden sm:block" aria-hidden="true" />
           {content.eyebrow && (
             <Reveal>
               <p className="inline-flex items-center gap-2 rounded-full border border-pub-line bg-white/70 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-pub-brand-deep backdrop-blur">
