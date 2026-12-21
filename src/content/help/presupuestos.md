@@ -105,8 +105,9 @@ bloqueados —se gestionan desde el adicional— y el **título y la descripció
 adicional mientras el presupuesto esté en borrador. No se puede eliminar por separado (se elimina junto
 con el adicional) ni genera un proyecto nuevo al aprobarse: el proyecto es el adicional. Los materiales
 los puede cargar quien arma el adicional, sin margen; el margen se completa acá.
-- **Descripción**, **Fecha de Inicio/Fin previstas**, **Vigencia (días)** (solo informativo, no
-  bloquea nada), **N° de OT** (opcional).
+- **Descripción** (con formato, ver más abajo), **Condiciones comerciales propuestas** (anticipo y
+  actualización, ver más abajo), **Fecha de Inicio/Fin previstas**, **Vigencia (días)** (solo
+  informativo, no bloquea nada), **N° de OT** (opcional).
 
 Al **editar** un presupuesto que viene de un Pedido de Cotización, arriba del formulario aparece
 el **pliego** adjunto al pedido, con un enlace para abrirlo o descargarlo — así quien arma el
@@ -117,6 +118,43 @@ Cliente.
 El **N° de Cotización del Cliente** no se carga acá: es un dato del Pedido de Cotización, se
 carga una sola vez ahí y el presupuesto lo muestra a través de su PC (ver el tema **Pedidos de
 Cotización**). Un presupuesto suelto, sin PC detrás, no tiene número de cotización del cliente.
+
+## Condiciones comerciales: anticipo y actualización
+
+En el formulario, debajo de la descripción, está el bloque **Condiciones comerciales propuestas** con dos datos:
+
+- **Anticipo (%)**: el porcentaje del total que proponemos cobrar por adelantado (por ejemplo, 40). Vacío = **no definido**; **0** = **sin anticipo**.
+- **Actualización de precios**: elegís **No definido**, **Sin actualización** o uno de los **tipos de actualización** (IPC INDEC, UOCRA, Otro y los que se
+  hayan agregado en **Configuración General → Tipos de actualización**, ver el tema **Facturación**). Si elegís un tipo, aparece un campo **Detalle**
+  (opcional) para aclarar, por ejemplo, "cada 3 meses" o el índice puntual cuando elegiste *Otro*.
+
+Dos cosas importantes:
+
+- **Es una propuesta, no es definitivo.** La palabra final la tiene el cliente con su **OC**, donde fija el anticipo y la actualización. Esos datos se cargan
+  en **Facturación**, en la OC, y se pueden comparar con lo que propusimos acá. No bloquean nada: ni el envío, ni la aprobación, ni la facturación.
+- **"No definido" no es lo mismo que "Sin actualización"** (ni que anticipo 0): *no definido* es que todavía no se habló del tema; *sin actualización* o
+  *sin anticipo* es una condición propuesta. Los presupuestos que ya existían quedan como **No definido**.
+
+Si dejás una condición sin definir, no sale en la copia impresa. Si está definida, la **vista, la impresión y el Excel** muestran una sección
+**Condiciones comerciales** antes de las notas: "Anticipo: 40% del total" y "Actualización de precios: IPC INDEC — cada 3 meses". Si el tipo se desactiva
+después, el presupuesto que ya lo tenía lo sigue mostrando. Los cambios quedan en el **Historial** ("Anticipo: 40% → 30%", "Actualización: IPC INDEC → UOCRA").
+Se editan solo mientras el presupuesto está en **Borrador**, y **Duplicar** los copia.
+
+## Descripción con formato
+
+La **descripción** del presupuesto tiene un editor con una barra de herramientas: **negrita**, *cursiva*, subrayado, **color** y **tamaño** del texto,
+**títulos** (grande y chico) y **listas** (con viñetas o numeradas). Los colores y tamaños se eligen de una lista (7 colores y 4 tamaños: pequeño, normal,
+grande y muy grande); con **Automático** o **Normal** se vuelve al color o al tamaño de siempre. No admite imágenes, tablas ni links.
+
+- **Ver e Imprimir** muestran la descripción con su formato.
+- **Excel** la lleva como **texto plano**: sin formato (tampoco colores ni tamaños), con los saltos de línea, y las viñetas como "• ".
+- Una descripción **de antes del editor** (texto simple) se ve igual que siempre. Se abre en el editor ya dividida en párrafos y recién se convierte cuando la
+  guardás de nuevo.
+- Si el presupuesto es de un **adicional**, el proyecto recibe la descripción **sin formato** (texto plano), y lo que se escribe en el adicional entra al
+  presupuesto como párrafos simples. El título y la descripción siguen sincronizados mientras el presupuesto esté en borrador.
+- En el **Historial** un cambio solo de formato (por ejemplo, poner un texto en negrita o pintarlo de rojo) no aparece como cambio: se comparan los textos. Si el
+  texto cambiado es largo, la fila muestra solo el comienzo del antes y el después, con un botón **Ver detalle** que despliega el texto completo de cada uno
+  (**Ocultar detalle** lo vuelve a plegar). Lo mismo vale para las notas y el detalle de la actualización.
 
 ## Líneas de Mano de Obra
 
@@ -254,23 +292,30 @@ El botón **"Descargar Excel"** baja los materiales cargados en el presupuesto, 
 columnas que la plantilla**: se puede editar y volver a importar. Funciona también antes de
 guardar el presupuesto. Sin permiso de costos, las columnas de costo y moneda salen vacías.
 
-## Archivos del presupuesto
+## Documentos del presupuesto
 
-Si el documento que le mandás al cliente lo armás **por fuera de la aplicación** (en Word o Excel, por
-ejemplo), podés **guardarlo dentro del presupuesto** para que quede vinculado. El presupuesto se sigue cargando
-en la aplicación como siempre: el archivo es un agregado.
+Todos los documentos de un presupuesto están **en un solo lugar**: el ícono del **clip** de cada fila del listado (con la cantidad de documentos) abre **"Documentos del presupuesto"**. Es la misma sección que aparece al pie de **Ver / Imprimir** y del formulario de edición, y en el detalle de **Facturación**. Se divide según **quién envió** el documento:
 
-- **Dónde:** en la vista del presupuesto (el ícono del ojo) o en el formulario de edición, en la sección
-  **Archivos del presupuesto**, con el botón **"Subir archivo"**. Podés elegir varios a la vez.
-- **Qué se puede subir:** PDF, Word, Excel, JPG y PNG, de hasta **20 MB** cada uno y hasta 10 por vez.
-- **Cuándo:** se puede **subir en cualquier estado**, pero solo se puede **borrar mientras está en Borrador**.
-  Una vez enviado, lo que subiste queda como registro de lo que se le mandó al cliente.
-- **Para verlo:** tocá el nombre; se abre en la aplicación y desde ahí se puede descargar. En el listado, el
-  ícono del **clip** (con la cantidad) abre los archivos sin entrar al presupuesto.
-- Cada archivo que se sube o se borra queda en el **Historial** del presupuesto. Al **duplicar** un
-  presupuesto, los archivos **no** se copian.
-- **Permisos:** como el archivo trae los precios, solo lo ve quien tiene permiso de ver precios de
-  presupuestos. Para subir o borrar hace falta además el permiso de modificar presupuestos.
+### Enviado al cliente
+
+Si el documento que le mandás al cliente lo armás **por fuera de la aplicación** (en Word o Excel, por ejemplo), podés **guardarlo dentro del presupuesto** para que quede vinculado. El presupuesto se sigue cargando en la aplicación como siempre: el archivo es un agregado.
+
+- **Subir:** botón **"Subir archivos"**. Podés elegir **varios a la vez** (con Cmd/Ctrl o Mayús en el selector) y **seguir sumando** después: no hay un límite de archivos por presupuesto, y los que ya estaban se conservan.
+- **Qué se puede subir:** PDF, Word, Excel, JPG y PNG, de hasta **20 MB** cada uno y hasta 10 por vez (si tenés más, se suben en varias tandas).
+- **Cuándo:** se puede **subir en cualquier estado**, pero solo se puede **borrar mientras está en Borrador**. Una vez enviado, lo que subiste queda como registro de lo que se le mandó al cliente.
+- **Para verlo:** tocá el nombre; se abre en la aplicación y desde ahí se puede descargar.
+- **Permisos:** como el archivo trae los precios, solo lo ve quien tiene permiso de ver precios de presupuestos. Para subir o borrar hace falta además el permiso de modificar presupuestos. Sin el permiso de precios, esta división no aparece.
+- Cada archivo que se sube o se borra queda en el **Historial** del presupuesto. Al **duplicar** un presupuesto, los archivos **no** se copian.
+
+### Firmado por el cliente
+
+Son los documentos que el cliente **devuelve firmados** al aprobar el presupuesto (la aprobación en la que se apoya la facturación).
+
+- **Cuándo se cargan:** al **aprobar** (ver "Aprobar" más abajo) o **después**, con el presupuesto **Aprobado**, desde **Subir archivos**. Antes de la aprobación esta división dice que se cargan cuando el cliente aprueba.
+- **Varios:** igual que arriba, podés elegir varios a la vez y seguir sumando; hasta 10 por vez, de 20 MB cada uno (PDF, Word, Excel, JPG y PNG). Los documentos firmados que ya existían de antes se conservaron.
+- **Borrar:** con el presupuesto aprobado se puede borrar uno cargado por error (pide confirmación y queda en el Historial, igual que cada documento que se sube).
+- **Quién aprobó:** el botón **Cambiar quién aprobó** de esta división abre el contacto del cliente que aprobó (se puede completar o cambiar sin cambiar de estado).
+- **Permisos:** los ve quien ve el presupuesto o Facturación, **sin** necesitar el permiso de precios. Para subir o borrar hace falta el permiso de modificar presupuestos.
 
 ## Ver, editar e imprimir
 
@@ -283,7 +328,7 @@ envío al cliente, sin tener que cerrar la vista y buscarlo en la tabla.
 
 **Exportar Excel** descarga un archivo `.xlsx` con el número del presupuesto como nombre. Tiene **lo mismo que
 la copia impresa** y en el mismo orden: encabezado con el logo, datos, mano de obra, materiales, totales,
-detalle de mano de obra y notas. Los importes van como **números** (con formato de pesos o dólares), así se
+detalle de mano de obra, condiciones comerciales y notas. Los importes van como **números** (con formato de pesos o dólares), así se
 pueden sumar o modificar en la planilla. Lo que cambies en el Excel **no** cambia el presupuesto en la
 aplicación; si vas a mandar esa versión modificada, subila en **Archivos del presupuesto**.
 
@@ -297,6 +342,11 @@ mano de obra en un solo ítem** y **todos los materiales en otro**, cada uno con
 - Vale para **Imprimir** (guardar como PDF) y para **Exportar Excel**.
 - La elección **se guarda en el presupuesto**: la próxima vez abre igual, en cualquier estado, y se conserva al
   duplicarlo. Si no tenés permiso para modificar presupuestos, podés usarlo pero vale solo para esa vez.
+
+**Vista previa desde la edición:** el formulario tiene un botón **Vista previa** (junto a Guardar y seguir) que abre esa misma vista sin cerrar el formulario, para
+ver cómo queda el presupuesto mientras lo armás. Si hay **cambios sin guardar** (o el presupuesto es nuevo) el botón dice **Guardar y ver vista previa**: guarda
+primero, igual que **Guardar y seguir**, porque la vista muestra lo guardado. Sin cambios, solo abre la vista. Al cerrarla volvés al formulario, tal como lo dejaste;
+en esa vista no están **Editar** ni **Enviar** (ya estás editando, y **Enviar** tiene su propio botón en el formulario).
 
 El mismo botón **Enviar** está también en el propio formulario de edición del presupuesto (junto
 a Cancelar y Guardar), con la misma condición: Borrador y permiso de enviar.
@@ -343,11 +393,12 @@ sí quede oculto.
   aparece (ver el tema **Pedidos de Cotización**). La confirmación pide, de forma **opcional**, el
   **N° de presupuesto del cliente** (ver más arriba).
 - **"Aprobar"**: opcionalmente se completa quién lo aprobó (un contacto/Supervisor del
-  cliente) y se puede subir el documento firmado (o subirlo más adelante). El contacto se
+  cliente) y se pueden subir los **documentos firmados** (uno o **varios a la vez**, o subirlos más adelante desde **Documentos del presupuesto**). El contacto se
   elige de una lista con búsqueda; si no está cargado, se escribe su nombre y se elige
   **"Agregar «nombre»"** para darlo de alta ahí mismo (pide nombre y apellido) sin salir del
-  diálogo. Una vez aprobado, el
-  mismo botón sirve para **reemplazar el documento firmado** sin cambiar de estado.
+  diálogo. Una vez aprobado, los documentos firmados se **suman, se ven y se borran** desde
+  **Documentos del presupuesto** (el clip del listado), en la división **Firmado por el cliente**; ahí mismo, **Cambiar quién aprobó** vuelve a abrir este diálogo solo
+  para el contacto del cliente.
 - **"Rechazar"**: pide un **motivo obligatorio**.
 
 ### Quién sigue la respuesta del cliente
@@ -426,7 +477,7 @@ Botón **"Duplicar"**, disponible en cualquier estado. Crea un **Presupuesto nue
 Borrador** con el mismo cliente, planta, moneda, fechas y todas las líneas de mano de obra y
 materiales — es la forma de volver a cotizar algo parecido, o de rearmar un presupuesto
 rechazado desde cero. Las descripciones del Detalle de mano de obra y las líneas por días también
-se copian.
+se copian, igual que la descripción con formato y las condiciones comerciales propuestas (anticipo y actualización).
 
 Si el original venía de un **Pedido de Cotización**, al duplicar se pregunta una sola cosa: si
 el duplicado **sigue vinculado al mismo PC** (hereda su N° de cotización del cliente, y cliente
@@ -473,4 +524,4 @@ Alguien sin permiso de precios igual puede armar el presupuesto — crear y edit
 obra (rubro y cantidad) y los materiales con su margen, duplicarlo y generar el proyecto — pero no ve
 ni define los valores de mano de obra, ni envía ni imprime.
 
-<!-- ref: conmomet-app/src/utils/api.ts, conmomet-app/src/components/common/useDiscardGuard.tsx, FLOWS.md §89, FLOWS.md §79, conmomet-app/src/components/common/BudgetAwaitingResponseAlert.tsx, conmomet-app/src/app/dashboard/additionals/[id]/page.tsx, conmomet-app/src/app/dashboard/budgets/page.tsx, conmomet-app/src/components/budgets/BudgetPreviewDialog.tsx, conmomet-app/src/components/common/ListFilters.tsx, conmomet-app/src/utils/materialsExcel.ts, conmomet-app/src/components/common/CreatableSelect.tsx, api_conmomet/controllers/budgetController.js, api_conmomet/services/projectFactory.js, api_conmomet/controllers/quoteRequestController.js, api_conmomet/services/quoteRequestLogService.js, conmomet-app/src/components/budgets/TotalWithTax.tsx, conmomet-app/src/components/clients/ClientContactSelect.tsx, conmomet-app/src/components/quote-requests/QuoteRequestDueChip.tsx, conmomet-app/src/utils/billing.ts, api_conmomet/services/budgetMaterialService.js, api_conmomet/controllers/additionalController.js, conmomet-app/src/utils/apiErrors.ts, api_conmomet/services/auditLogService.js, api_conmomet/helpers/budgetAuditDiff.js, api_conmomet/helpers/budgetAuditDescribe.js, api_conmomet/helpers/budgetTotals.js, conmomet-app/src/components/budgets/BudgetHistoryPanel.tsx, conmomet-app/src/components/budgets/MaterialCostStatusLine.tsx, conmomet-app/src/utils/materialPrices.ts, conmomet-app/src/utils/dates.ts, FLOWS.md §35, FLOWS.md §19c, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js , conmomet-app/src/components/budgets/BudgetAttachmentsSection.tsx, api_conmomet/controllers/budgetAttachmentController.js, conmomet-app/src/utils/budgetDocument.ts, conmomet-app/src/utils/budgetExcel.ts -->
+<!-- ref: conmomet-app/src/utils/api.ts, conmomet-app/src/components/common/RichTextEditor.tsx, conmomet-app/src/components/common/RichTextView.tsx, conmomet-app/src/utils/richText.ts, api_conmomet/helpers/richText.js, api_conmomet/services/budgetCommercialTerms.js, FLOWS.md §110, conmomet-app/src/components/common/useDiscardGuard.tsx, FLOWS.md §89, FLOWS.md §79, conmomet-app/src/components/common/BudgetAwaitingResponseAlert.tsx, conmomet-app/src/app/dashboard/additionals/[id]/page.tsx, conmomet-app/src/app/dashboard/budgets/page.tsx, conmomet-app/src/components/budgets/BudgetPreviewDialog.tsx, conmomet-app/src/components/common/ListFilters.tsx, conmomet-app/src/utils/materialsExcel.ts, conmomet-app/src/components/common/CreatableSelect.tsx, api_conmomet/controllers/budgetController.js, api_conmomet/services/projectFactory.js, api_conmomet/controllers/quoteRequestController.js, api_conmomet/services/quoteRequestLogService.js, conmomet-app/src/components/budgets/TotalWithTax.tsx, conmomet-app/src/components/clients/ClientContactSelect.tsx, conmomet-app/src/components/quote-requests/QuoteRequestDueChip.tsx, conmomet-app/src/utils/billing.ts, api_conmomet/services/budgetMaterialService.js, api_conmomet/controllers/additionalController.js, conmomet-app/src/utils/apiErrors.ts, api_conmomet/services/auditLogService.js, api_conmomet/helpers/budgetAuditDiff.js, api_conmomet/helpers/budgetAuditDescribe.js, api_conmomet/helpers/budgetTotals.js, conmomet-app/src/components/budgets/BudgetHistoryPanel.tsx, conmomet-app/src/components/budgets/MaterialCostStatusLine.tsx, conmomet-app/src/utils/materialPrices.ts, conmomet-app/src/utils/dates.ts, FLOWS.md §35, FLOWS.md §19c, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js , conmomet-app/src/components/budgets/BudgetAttachmentsSection.tsx, api_conmomet/controllers/budgetAttachmentController.js, conmomet-app/src/utils/budgetDocument.ts, conmomet-app/src/utils/budgetExcel.ts -->

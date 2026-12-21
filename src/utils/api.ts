@@ -1962,6 +1962,17 @@ export interface BudgetAttachment {
   uploader?: { id: number; name: string; lastname: string } | null;
 }
 
+// Documento firmado por el cliente al aprobar un presupuesto (FLOWS.md §114). Puede haber varios y se suman con el presupuesto aprobado.
+export interface BudgetApprovalFile {
+  id: number;
+  file_url: string;
+  file_name: string | null;
+  mime_type: string | null;
+  size_bytes: number | null;
+  createdAt: string;
+  uploader?: { id: number; name: string; lastname: string } | null;
+}
+
 export interface Budget {
   id: number;
   // Solo con budget_prices_read.
@@ -1977,7 +1988,15 @@ export interface Budget {
   parent_project_id?: number;
   existing_project_id?: number;
   project_id?: number;
+  // HTML saneado con el formato del editor (FLOWS.md §110). Un texto que no empieza con una etiqueta es texto plano de antes del editor.
   description?: string;
+  // Condiciones comerciales PROPUESTAS (FLOWS.md §110); la palabra final la tiene la OC del cliente. null = no definido.
+  // advance_percent: 0 = sin anticipo. allows_adjustment: false = sin actualización, true = con actualización (adjustment_type obligatorio).
+  advance_percent?: number | null;
+  allows_adjustment?: boolean | null;
+  adjustment_type?: AdjustmentType | null;
+  adjustment_type_name?: string | null;
+  adjustment_notes?: string | null;
   start_date?: string;
   end_date?: string;
   validity_days?: number;
@@ -1996,7 +2015,10 @@ export interface Budget {
   rejected_at?: string;
   rejection_reason?: string;
   approved_by?: number;
+  // LEGADO (el documento firmado de antes de §114): usar `approval_files`.
   approved_document_url?: string;
+  // Documentos firmados por el cliente (FLOWS.md §114).
+  approval_files?: BudgetApprovalFile[];
   approved_by_supervisor_id?: number;
   created_by: number;
   // Pedido de Cotización que originó este presupuesto (opcional — ver utils/api.ts#QuoteRequest)
@@ -2053,6 +2075,11 @@ export interface CreateBudgetData {
   parent_project_id?: number;
   existing_project_id?: number;
   description?: string;
+  // Condiciones comerciales propuestas; null = no definido. Ver Budget.
+  advance_percent?: number | null;
+  allows_adjustment?: boolean | null;
+  adjustment_type?: AdjustmentType | null;
+  adjustment_notes?: string | null;
   start_date?: string;
   end_date?: string;
   validity_days?: number;
@@ -2221,11 +2248,12 @@ export class BudgetService {
     }
   }
 
-  static async changeStatus(id: number, status: string, options?: { rejection_reason?: string; file?: File; approved_by_supervisor_id?: number; client_budget_number?: string }): Promise<Budget> {
+  // Con `files` (documentos firmados, varios) al aprobar, o al volver a aprobar uno ya aprobado para sumar más. Devuelve los avisos de lo que no se pudo subir.
+  static async changeStatus(id: number, status: string, options?: { rejection_reason?: string; files?: File[]; approved_by_supervisor_id?: number; client_budget_number?: string }): Promise<Budget & { warnings: string[] }> {
     const formData = new FormData();
     formData.append('status', status);
     if (options?.rejection_reason) formData.append('rejection_reason', options.rejection_reason);
-    if (options?.file) formData.append('file', options.file);
+    (options?.files || []).forEach((file) => formData.append('files', file));
     if (options?.approved_by_supervisor_id) formData.append('approved_by_supervisor_id', String(options.approved_by_supervisor_id));
     if (options?.client_budget_number?.trim()) formData.append('client_budget_number', options.client_budget_number.trim());
 
@@ -2242,7 +2270,33 @@ export class BudgetService {
       throw new Error(error.error || 'Error al cambiar el estado del presupuesto');
     }
     const data = await response.json();
-    return data.data;
+    return { ...data.data, warnings: data.warnings || [] };
+  }
+
+  // Documentos firmados por el cliente (FLOWS.md §114): se suman (varios a la vez) y se borran con el presupuesto aprobado.
+  static async addApprovalFiles(id: number, files: File[]): Promise<{ data: BudgetApprovalFile[]; warnings: string[] }> {
+    const formData = new FormData();
+    files.forEach((file) => formData.append('files', file));
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/budgets/${id}/approval-files`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'SKIP_MULTIPART_HEADER' },
+      body: formData,
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Error al subir los documentos');
+    }
+    const body = await response.json();
+    return { data: body.data || [], warnings: body.warnings || [] };
+  }
+
+  static async removeApprovalFile(id: number, fileId: number): Promise<BudgetApprovalFile[]> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/budgets/${id}/approval-files/${fileId}`, { method: 'DELETE' });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Error al borrar el documento');
+    }
+    return (await response.json()).data || [];
   }
 
   static async generateProject(id: number): Promise<Budget> {
@@ -5475,6 +5529,38 @@ export class SystemSettingService {
   }
 }
 
+// Tipos de actualización de precios (FLOWS.md §109): catálogo configurable que comparten la OC y los ajustes. Se referencian por `key`.
+export interface AdjustmentTypeRecord {
+  id: number;
+  key: string;
+  name: string;
+  active: boolean;
+  is_system: boolean;
+  sort_order: number;
+}
+
+export class AdjustmentTypeService {
+  /** `includeInactive`: también los desactivados (para mostrar el nombre de lo que ya los usa y para la pantalla de administración). */
+  static async list(includeInactive = false): Promise<AdjustmentTypeRecord[]> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/adjustment-types${includeInactive ? '?include_inactive=1' : ''}`);
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Error al obtener los tipos de actualización');
+    const data = await response.json();
+    return data.data || [];
+  }
+
+  static async create(body: { name: string; sort_order?: number }): Promise<AdjustmentTypeRecord> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/adjustment-types`, { method: 'POST', body: JSON.stringify(body) });
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Error al crear el tipo de actualización');
+    return (await response.json()).data;
+  }
+
+  static async update(id: number, body: { name?: string; sort_order?: number; active?: boolean }): Promise<AdjustmentTypeRecord> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/adjustment-types/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Error al actualizar el tipo de actualización');
+    return (await response.json()).data;
+  }
+}
+
 // --- DATOS DE MI EMPRESA + ARCA (PLAN_ARCA.md §3.0, FLOWS.md §64) ---
 export type CompanyVatCondition = 'responsable_inscripto' | 'monotributo' | 'exento';
 export type FceTransferOption = 'SCA' | 'ADC';
@@ -5624,7 +5710,8 @@ export type InvoiceSource = 'manual' | 'arca';
 // Factura o sus notas: una nota de crédito acredita (anula total o parcialmente) una factura emitida y una de débito suma un cargo.
 export type InvoiceKind = 'invoice' | 'credit_note' | 'debit_note';
 export type InvoiceConcept = 'materials' | 'labor' | 'other' | 'adjustment' | 'oca';
-export type AdjustmentType = 'ipc_indec' | 'uocra' | 'other';
+// Clave de un tipo del catálogo AdjustmentTypes (FLOWS.md §109): 'ipc_indec', 'uocra', 'other' y los que se agreguen en Configuración General.
+export type AdjustmentType = string;
 // Los conceptos que se cargan en el armado de una factura (el de ajuste solo existe en las facturas de ajuste).
 export type EditableInvoiceConcept = Exclude<InvoiceConcept, 'adjustment' | 'oca'>;
 export type BillingStatus = 'unbilled' | 'partial' | 'billed' | 'billed_and_paid';
@@ -5641,12 +5728,15 @@ export interface InvoiceLine {
   // El avance real que factura la línea (opcional).
   progress_entry_id?: number | null;
   progressEntry?: { id: number; percent: number; date: string; source: ProgressSource; certificate_number: string | null; status: ProgressCertificateStatus | null } | null;
-  purchaseOrder?: { id: number; number: string; allows_adjustment?: boolean; adjustment_type?: AdjustmentType; adjustment_notes?: string | null } | null;
+  purchaseOrder?: { id: number; number: string; allows_adjustment?: boolean; adjustment_type?: AdjustmentType; adjustment_type_name?: string | null; adjustment_notes?: string | null } | null;
   // Solo en líneas de ajuste (FLOWS.md §71): la línea de la original que ajustan, el índice, el % y la base sobre la que se calculó.
   adjusts_line_id?: number | null;
   adjustment_type?: AdjustmentType | null;
+  adjustment_type_name?: string | null;
   adjustment_percent?: number | null;
   adjustment_base_amount?: number | null;
+  // Solo en las líneas que salieron de "Facturar % del total" (FLOWS.md §112): ese %. `percent` sigue siendo el de su concepto.
+  total_percent?: number | null;
   // Solo en una nota de crédito: la línea de la factura original que acredita.
   credits_line_id?: number | null;
   // Solo en las líneas de una factura emitida: neto ya acreditado por notas (los borradores también cuentan: reservan lo que acreditan).
@@ -5852,6 +5942,8 @@ export interface BudgetBillingSummary {
   real_progress: RealProgress | null;
   overbilled_vs_real: boolean;
   balances: BillingByCurrency<number>;
+  // Total del presupuesto por moneda (materiales + mano de obra, netos con bonificación): lo que sale en la tarjeta "Total del presupuesto" y la base de "Facturar % del total" (FLOWS.md §112).
+  totals: Record<BudgetCurrency, { base: number; billed: number; balance: number; billed_percent: number }>;
   billed_percent: BillingByCurrency<number>;
   covered_by_reserved: BillingByCurrency<boolean>;
   has_balance: boolean;
@@ -5895,7 +5987,7 @@ export interface HourBucket { budget_item_type_id: number | null; item_type_name
 
 // OC del cliente, cauciones y documentos extra del presupuesto (FLOWS.md §69).
 export type PurchaseOrderConcept = 'materials' | 'labor' | 'all';
-export type PurchaseOrderAdjustmentType = 'ipc_indec' | 'uocra' | 'other';
+export type PurchaseOrderAdjustmentType = AdjustmentType;
 export type PurchaseOrderStatus = 'active' | 'rejected' | 'replaced';
 export type SuretyBondPurpose = 'advance_payment' | 'other';
 export type SuretyBondStatus = 'released' | 'no_expiration' | 'expired' | 'expiring_soon' | 'active';
@@ -5913,6 +6005,22 @@ export interface BillingStoredFile {
   created_at?: string;
 }
 
+// Condiciones comerciales PROPUESTAS por el presupuesto (FLOWS.md §110) y su cotejo con la OC del cliente (FLOWS.md §111). Solo informativo.
+export interface BudgetCommercialTerms {
+  advance_percent: number | null;
+  allows_adjustment: boolean | null;
+  adjustment_type: AdjustmentType | null;
+  adjustment_type_name: string | null;
+  adjustment_notes: string | null;
+}
+// match = coinciden · differs = difieren · not_in_order = se propuso pero la OC no lo dice · not_proposed = el presupuesto no lo propuso.
+export type TermsStatus = 'match' | 'differs' | 'not_in_order' | 'not_proposed';
+export interface TermsAdjustment { allows: boolean; type: AdjustmentType | null; type_name: string | null }
+export interface TermsComparison {
+  advance: { proposed: number | null; ordered: number | null; status: TermsStatus };
+  adjustment: { proposed: TermsAdjustment | null; ordered: TermsAdjustment; status: TermsStatus };
+}
+
 export interface PurchaseOrderItem { id?: number; position: string | null; description: string; amount: number | null }
 
 export interface PurchaseOrder {
@@ -5924,8 +6032,12 @@ export interface PurchaseOrder {
   currency: BudgetCurrency;
   amount: number | null;
   payment_terms: string | null;
+  // Anticipo que fija la OC (% del total). null = la OC no lo dice, 0 = sin anticipo (FLOWS.md §111).
+  advance_percent?: number | null;
   allows_adjustment: boolean;
   adjustment_type: PurchaseOrderAdjustmentType;
+  // Nombre del tipo según el catálogo (FLOWS.md §109).
+  adjustment_type_name?: string | null;
   adjustment_notes: string | null;
   status: PurchaseOrderStatus;
   // Lo facturado contra la OC y su saldo (null si no tiene monto).
@@ -5934,6 +6046,8 @@ export interface PurchaseOrder {
   rejection_reason: string | null;
   replaces_id: number | null;
   replaces?: { id: number; number: string } | null;
+  // Solo en las OC vigentes del detalle de facturación: lo propuesto por el presupuesto contra lo que fija esta OC.
+  terms_comparison?: TermsComparison;
   items: PurchaseOrderItem[];
   files: BillingStoredFile[];
   createdBy?: BillingUploader | null;
@@ -5947,6 +6061,7 @@ export interface PurchaseOrderInput {
   currency: BudgetCurrency;
   amount?: number | null;
   payment_terms?: string;
+  advance_percent?: number | null;
   allows_adjustment: boolean;
   adjustment_type: PurchaseOrderAdjustmentType;
   adjustment_notes?: string;
@@ -6058,16 +6173,23 @@ export interface BillablePurchaseOrder {
   balance: number | null;
 }
 
-export interface BudgetPurchaseOrderSummary { active_count: number; numbers: string[]; orders: BillablePurchaseOrder[]; not_required: boolean }
+// terms_differ: alguna OC vigente difiere de lo propuesto en el anticipo o en la actualización (chip "Condiciones distintas a la OC", FLOWS.md §111).
+export interface BudgetPurchaseOrderSummary { active_count: number; numbers: string[]; orders: BillablePurchaseOrder[]; not_required: boolean; terms_differ?: boolean }
 
 export interface BudgetBillingDetail {
   budget: Omit<BillableBudget, 'billing'>;
+  // Archivos del presupuesto (FLOWS.md §97), solo con budget_prices_read.
+  budget_attachments?: BudgetAttachment[];
+  // Documentos firmados por el cliente (FLOWS.md §114).
+  approval_files?: BudgetApprovalFile[];
   billing: BudgetBillingSummary;
   hour_buckets: HourBucket[];
   invoices: Invoice[];
   has_reserved_records: boolean;
   iva: IvaInfo;
   purchase_order_not_required: boolean;
+  // Lo que propuso el presupuesto (anticipo y actualización), para cargar la OC mirando las dos cosas.
+  commercial_terms?: BudgetCommercialTerms;
   purchase_orders: PurchaseOrder[];
   surety_bonds: SuretyBond[];
   billing_files: BudgetBillingFile[];
@@ -6081,6 +6203,8 @@ export interface InvoiceLineInput {
   // Línea de ajuste: la línea de la factura original que se ajusta y el índice.
   adjusts_line_id?: number;
   adjustment_type?: AdjustmentType;
+  // "Facturar % del total" (FLOWS.md §112): el servidor verifica que las líneas del presupuesto sumen ese % de su total.
+  total_percent?: number | null;
   budget_id?: number;
   purchase_order_id?: number | null;
   // Nota de crédito: la línea de la factura original que se acredita (el monto o el porcentaje es sobre esa línea).
@@ -6231,6 +6355,7 @@ export class BillingDocsService {
     formData.append('currency', input.currency);
     if (input.amount !== undefined && input.amount !== null) formData.append('amount', String(input.amount));
     if (input.payment_terms) formData.append('payment_terms', input.payment_terms);
+    if (input.advance_percent !== undefined && input.advance_percent !== null) formData.append('advance_percent', String(input.advance_percent));
     formData.append('allows_adjustment', String(input.allows_adjustment));
     formData.append('adjustment_type', input.adjustment_type);
     if (input.adjustment_notes) formData.append('adjustment_notes', input.adjustment_notes);

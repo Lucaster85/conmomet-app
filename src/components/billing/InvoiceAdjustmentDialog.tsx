@@ -9,9 +9,10 @@ import ClientBanner from './ClientBanner';
 import FeedbackModal from '../FeedbackModal';
 import CurrencyInput from '../CurrencyInput';
 import DateField from '../DateField';
-import { AdjustmentType, Invoice, InvoiceArcaOptions, InvoiceInput, InvoiceLineInput, InvoiceService } from '../../utils/api';
+import { adjustmentTypeDescriptionLabel, selectableAdjustmentTypes, useAdjustmentTypes } from '../../utils/useAdjustmentTypes';
+import { AdjustmentType, AdjustmentTypeRecord, Invoice, InvoiceArcaOptions, InvoiceInput, InvoiceLineInput, InvoiceService } from '../../utils/api';
 import {
-  ADJUSTMENT_TYPE_LABELS, clientBudgetReference, CONCEPT_LABELS, formatDate, formatMoney, formatPercent, formatVoucher, ivaOf, roundMoney, roundPercent, todayISO,
+  clientBudgetReference, CONCEPT_LABELS, formatDate, formatMoney, formatPercent, formatVoucher, ivaOf, roundMoney, roundPercent, todayISO,
 } from '../../utils/billing';
 
 interface Props {
@@ -45,9 +46,9 @@ interface AdjustLine {
 }
 
 // Mismo criterio que el servidor (services/adjustmentService.js): "Ajuste IPC INDEC (período) s/ Factura A 0003-00000001 – OC N – Pres. cliente X".
-const TYPE_TEXT: Record<AdjustmentType, string> = { ipc_indec: 'IPC INDEC', uocra: 'UOCRA', other: 'índice' };
-const standardDescription = (line: Pick<AdjustLine, 'type' | 'orderNumber' | 'budgetReference'>, period: string, originalLabel: string) =>
-  [`Ajuste ${TYPE_TEXT[line.type]}${period.trim() ? ` (${period.trim()})` : ''} s/ ${originalLabel}`, line.orderNumber ? `OC ${line.orderNumber}` : null, line.budgetReference].filter(Boolean).join(' – ');
+// El nombre del tipo sale del catálogo de Configuración General (FLOWS.md §109).
+const standardDescription = (types: AdjustmentTypeRecord[], line: Pick<AdjustLine, 'type' | 'orderNumber' | 'budgetReference'>, period: string, originalLabel: string) =>
+  [`Ajuste ${adjustmentTypeDescriptionLabel(types, line.type)}${period.trim() ? ` (${period.trim()})` : ''} s/ ${originalLabel}`, line.orderNumber ? `OC ${line.orderNumber}` : null, line.budgetReference].filter(Boolean).join(' – ');
 
 const parsePercent = (text: string): number => {
   const n = Number(text.replace(',', '.'));
@@ -58,6 +59,7 @@ const parsePercent = (text: string): number => {
 // como cualquier factura. No cambia el saldo del presupuesto ni de la OC.
 export default function InvoiceAdjustmentDialog({ open, onClose, onSaved, original, editing }: Props) {
   const theme = useTheme();
+  const { types: adjustmentTypes, loading: typesLoading } = useAdjustmentTypes();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const currency = original?.currency || 'ARS';
   const ivaRate = Number(original?.iva_rate || 0);
@@ -135,7 +137,7 @@ export default function InvoiceAdjustmentDialog({ open, onClose, onSaved, origin
       let changed = false;
       const next = prev.map((l) => {
         if (l.descriptionTouched) return l;
-        const standard = standardDescription(l, period, originalLabel);
+        const standard = standardDescription(adjustmentTypes, l, period, originalLabel);
         if (standard === l.description) return l;
         changed = true;
         return { ...l, description: standard };
@@ -144,17 +146,17 @@ export default function InvoiceAdjustmentDialog({ open, onClose, onSaved, origin
     });
     // original/originalLabel cambian solo al abrir otra factura
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [descriptionsKey, period, originalLabel]);
+  }, [descriptionsKey, period, originalLabel, adjustmentTypes]);
 
   // Al editar un borrador: lo guardado que coincide con el texto estándar (sin período) vuelve a ser automático.
   const descriptionsChecked = useRef(false);
   useEffect(() => {
     if (!open) { descriptionsChecked.current = false; return; }
-    if (!editing || descriptionsChecked.current || lines.length === 0) return;
+    if (!editing || descriptionsChecked.current || lines.length === 0 || typesLoading) return;
     descriptionsChecked.current = true;
-    setLines((prev) => prev.map((l) => (l.description && l.description === standardDescription(l, '', originalLabel) ? { ...l, descriptionTouched: false } : l)));
+    setLines((prev) => prev.map((l) => (l.description && l.description === standardDescription(adjustmentTypes, l, '', originalLabel) ? { ...l, descriptionTouched: false } : l)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, editing, lines.length]);
+  }, [open, editing, lines.length, typesLoading]);
 
   const update = (lineId: number, patch: Partial<AdjustLine>) => setLines((prev) => prev.map((l) => (l.lineId === lineId ? { ...l, ...patch } : l)));
   const handlePercent = (line: AdjustLine, text: string) => {
@@ -327,8 +329,8 @@ export default function InvoiceAdjustmentDialog({ open, onClose, onSaved, origin
                 {line.selected && (
                   <Stack spacing={1.5} sx={{ mt: 1.5 }}>
                     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                      <TextField select label="Índice" value={line.type} onChange={(e) => update(line.lineId, { type: e.target.value as AdjustmentType })} sx={{ minWidth: { sm: 180 } }}>
-                        {(Object.keys(ADJUSTMENT_TYPE_LABELS) as AdjustmentType[]).map((t) => <MenuItem key={t} value={t}>{ADJUSTMENT_TYPE_LABELS[t]}</MenuItem>)}
+                      <TextField select label="Índice" value={line.type} onChange={(e) => update(line.lineId, { type: e.target.value })} sx={{ minWidth: { sm: 180 } }}>
+                        {selectableAdjustmentTypes(adjustmentTypes, line.type).map((t) => <MenuItem key={t.key} value={t.key}>{t.name}{t.active ? '' : ' (desactivado)'}</MenuItem>)}
                       </TextField>
                       <TextField
                         label="Porcentaje de ajuste" type="number" value={line.percentText} onChange={(e) => handlePercent(line, e.target.value)}
@@ -345,7 +347,7 @@ export default function InvoiceAdjustmentDialog({ open, onClose, onSaved, origin
                         : 'Texto estándar: podés dejarlo así o editarlo. Si cambiás el índice o el período, se actualiza solo.'}
                     />
                     {line.descriptionTouched && (
-                      <Box><Button size="small" onClick={() => update(line.lineId, { description: standardDescription(line, period, originalLabel), descriptionTouched: false })}>Restaurar texto estándar</Button></Box>
+                      <Box><Button size="small" onClick={() => update(line.lineId, { description: standardDescription(adjustmentTypes, line, period, originalLabel), descriptionTouched: false })}>Restaurar texto estándar</Button></Box>
                     )}
                   </Stack>
                 )}

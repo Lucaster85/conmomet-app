@@ -2,7 +2,7 @@
 import React from 'react';
 import {
   Box, Card, Chip, LinearProgress, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead,
-  TableRow, Typography,
+  TableRow, Tooltip, Typography,
 } from '@mui/material';
 import { BillableBudget, BudgetCurrency } from '../../utils/api';
 import {
@@ -128,6 +128,11 @@ export default function BillablesList({ rows, ivaRate, onOpen }: BillablesListPr
         )}
         {row.purchase_order && row.purchase_order.active_count > 0 && (
           <Chip size="small" variant="outlined" label={`OC ${row.purchase_order.numbers.join(', ')}`} sx={{ maxWidth: 220 }} />
+        )}
+        {row.purchase_order?.terms_differ && (
+          <Tooltip title="El anticipo o la actualización de la OC del cliente no coinciden con lo propuesto en el presupuesto. Es solo informativo.">
+            <Chip size="small" variant="outlined" color="warning" label="Condiciones distintas a la OC" />
+          </Tooltip>
         )}
         {row.purchase_order && row.purchase_order.active_count === 0 && !row.purchase_order.not_required && (
           <Chip size="small" variant="outlined" color="warning" label="Sin OC" />

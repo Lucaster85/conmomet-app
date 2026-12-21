@@ -21,7 +21,7 @@ import {
 } from '@mui/icons-material';
 import { Invoice } from '../../utils/api';
 import {
-  ARCA_STATUS_LABELS, fceStateChip, FCE_CBTE_TIPO, formatAssociated, formatDate, formatMoney, formatVoucher, INVOICE_STATUS_LABELS, isNote, NO_CLIENT_BUDGET_NUMBER,
+  ARCA_STATUS_LABELS, fceStateChip, FCE_CBTE_TIPO, formatAssociated, formatDate, formatMoney, formatPercent, formatVoucher, INVOICE_STATUS_LABELS, isNote, NO_CLIENT_BUDGET_NUMBER,
 } from '../../utils/billing';
 
 interface InvoiceListProps {
@@ -54,6 +54,11 @@ interface InvoiceListProps {
 }
 
 // Importe de una fila: una nota de crédito resta, así que se muestra en negativo.
+// "50% del total" (FLOWS.md §112): si la factura salió de "Facturar % del total". Una factura de varios presupuestos puede traer más de un %.
+const totalPercentLabel = (invoice: Invoice): string | null => {
+  const percents = [...new Set((invoice.lines || []).map((l) => l.total_percent).filter((p): p is number => p != null))];
+  return percents.length ? `${percents.map((p) => formatPercent(p)).join(' / ')} del total` : null;
+};
 const money = (invoice: Invoice, value: number) => (invoice.kind === 'credit_note' ? `−${formatMoney(value, invoice.currency)}` : formatMoney(value, invoice.currency));
 
 export default function InvoiceList({
@@ -150,6 +155,9 @@ export default function InvoiceList({
         )}
         {invoice.exchange_note && invoice.status !== 'cancelled' && (
           <Chip size="small" color="info" variant="outlined" title="Esta factura ya tiene su nota por diferencia de cambio." label={`${invoice.exchange_note.kind === 'debit_note' ? 'ND' : 'NC'} dif. de cambio: ${formatMoney(invoice.exchange_note.total_amount, 'ARS')}`} />
+        )}
+        {totalPercentLabel(invoice) && (
+          <Chip size="small" color="primary" variant="outlined" label={totalPercentLabel(invoice)} title="Esta factura cobra un porcentaje del total del presupuesto (repartido primero en materiales y después en mano de obra)." />
         )}
         {invoice.adjustedInvoice && (
           <Chip size="small" color="info" variant="outlined" label={`Ajuste s/ ${formatVoucher({ ...invoice.adjustedInvoice, kind: 'invoice' } as Invoice)}`} />

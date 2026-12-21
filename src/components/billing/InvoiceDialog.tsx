@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Autocomplete, Box, Button, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, IconButton,
+  Alert, Autocomplete, Box, Button, Chip, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, IconButton,
   InputAdornment, MenuItem, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery, useTheme,
 } from '@mui/material';
 import AppDialog from '@/components/common/AppDialog';
@@ -16,7 +16,7 @@ import {
 } from '../../utils/api';
 import {
   ARCA_CONCEPT_LABELS, CBTE_OPTIONS_BY_LETTER, CONCEPT_LABELS, DEFAULT_CBTE_BY_LETTER, FCE_CBTE_TIPO, FCE_TRANSFER_LABELS, formatHours, formatMoney, formatPercent,
-  ivaOf, roundMoney, roundPercent, todayISO, VOUCHER_TYPE_OPTIONS, rateToInput, sanitizeRateInput, roundRate, clientBudgetReference, NO_CLIENT_BUDGET_NUMBER} from '../../utils/billing';
+  ivaOf, roundMoney, roundPercent, splitTotalPercent, todayISO, VOUCHER_TYPE_OPTIONS, rateToInput, sanitizeRateInput, roundRate, clientBudgetReference, NO_CLIENT_BUDGET_NUMBER} from '../../utils/billing';
 import { isValidCuit, maskCuit, TAX_CONDITION_LABELS, TaxCondition } from '../../utils/cuit';
 
 interface InvoiceDialogProps {
@@ -54,7 +54,12 @@ interface LineState {
   source: 'percent' | 'amount';
   // true si la persona escribió la descripción: mientras sea false, la descripción es el texto estándar y se actualiza sola al cambiar el porcentaje, la OC o el presupuesto.
   descriptionTouched?: boolean;
+  // "Facturar % del total" (FLOWS.md §112): el % del total que salió esta línea. Se pierde (en todas las líneas del presupuesto) si se toca a mano un monto o un porcentaje, o se quita una línea.
+  totalPercent?: number | null;
 }
+
+// Panel "Facturar % del total" abierto en un presupuesto: lo que la persona va cargando antes de aplicar el reparto.
+interface TotalPanel { budgetId: number; percentText: string; amount: number | null; source: 'percent' | 'amount' }
 
 const CURRENCIES: BudgetCurrency[] = ['ARS', 'USD'];
 const TOLERANCE = 0.01;
@@ -112,6 +117,8 @@ export default function InvoiceDialog({ open, onClose, onSaved, detail, extraDet
   const [notes, setNotes] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [lines, setLines] = useState<LineState[]>([]);
+  // Panel "Facturar % del total" (uno a la vez), FLOWS.md §112.
+  const [totalPanel, setTotalPanel] = useState<TotalPanel | null>(null);
   const [clients, setClients] = useState<InvoiceClientOption[]>([]);
   const [client, setClient] = useState<InvoiceClientOption | null>(null);
   const [projectOptions, setProjectOptions] = useState<InvoiceProjectOption[]>([]);
@@ -198,6 +205,7 @@ export default function InvoiceDialog({ open, onClose, onSaved, detail, extraDet
   // Carga inicial cada vez que se abre.
   useEffect(() => {
     if (!open) return;
+    setTotalPanel(null);
     setError('');
     setFile(null);
     if (invoice) {
@@ -250,6 +258,7 @@ export default function InvoiceDialog({ open, onClose, onSaved, detail, extraDet
         description: l.description || '',
         // Lo guardado cuenta como escrito a mano; si coincide con el texto estándar, se vuelve automático (ver el chequeo de abajo).
         descriptionTouched: !!l.description,
+        totalPercent: l.total_percent ?? null,
         source: 'amount',
       })));
     } else {
@@ -464,10 +473,19 @@ export default function InvoiceDialog({ open, onClose, onSaved, detail, extraDet
   const updateLine = (key: string, patch: Partial<LineState>) =>
     setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
+  // Tocar a mano el monto o el porcentaje de una línea (o quitarla) deja de ser "% del total": se les quita la marca a todas las del presupuesto, que quedan como líneas comunes.
+  const editLine = (line: LineState, patch: Partial<LineState>) =>
+    setLines((prev) => prev.map((l) => {
+      if (l.key === line.key) return { ...l, ...patch, totalPercent: null };
+      return l.budgetId === line.budgetId && l.totalPercent != null ? { ...l, totalPercent: null } : l;
+    }));
+  const removeLine = (line: LineState) =>
+    setLines((prev) => prev.filter((l) => l.key !== line.key).map((l) => (l.budgetId === line.budgetId && l.totalPercent != null ? { ...l, totalPercent: null } : l)));
+
   const handlePercent = (line: LineState, text: string) => {
     const base = baseFor(line);
     const pct = parsePercent(text);
-    updateLine(line.key, {
+    editLine(line, {
       percentText: text,
       source: 'percent',
       amount: base && pct > 0 ? roundMoney((base.net * pct) / 100) : null,
@@ -478,7 +496,7 @@ export default function InvoiceDialog({ open, onClose, onSaved, detail, extraDet
     // Un "cambio" que deja el mismo monto (el eco de haberlo calculado desde el porcentaje) no se procesa: pisaría el porcentaje que se está escribiendo.
     if ((value ?? null) === (line.amount ?? null)) return;
     const base = baseFor(line);
-    updateLine(line.key, {
+    editLine(line, {
       amount: value,
       source: 'amount',
       percentText: base && value ? String(roundPercent((value / base.net) * 100)) : '',
@@ -518,6 +536,133 @@ export default function InvoiceDialog({ open, onClose, onSaved, detail, extraDet
     setLines(next);
   };
 
+  // --- "Facturar % del total" (FLOWS.md §112) ---------------------------------------------------------------------------------------------------------------------
+  // OC con la que se factura un concepto: la primera vigente que sirva y todavía tenga saldo (o no tenga monto), igual que "Facturar todo el saldo".
+  const orderForSplit = (budgetId: number, concept: 'materials' | 'labor') =>
+    ordersFor(budgetId, concept).find((o) => o.balance === null || o.balance + ownSum(currency, (l) => l.purchase_order_id === o.id) > TOLERANCE) ?? null;
+  const orderRoom = (order: BillablePurchaseOrder) => (order.balance === null ? Infinity : roundMoney(order.balance + ownSum(currency, (l) => l.purchase_order_id === order.id)));
+
+  // Lo que cada concepto puede recibir: el menor entre su saldo en el presupuesto y el saldo de la OC con la que iría.
+  const splitCaps = (budgetId: number) => {
+    const caps = { materials: 0, labor: 0 };
+    let limitedByOrder = false;
+    (['materials', 'labor'] as const).forEach((concept) => {
+      const budgetRoom = budgetBalance(budgetId, currency, concept);
+      const order = orderForSplit(budgetId, concept);
+      const room = order ? orderRoom(order) : Infinity;
+      caps[concept] = Math.min(budgetRoom, room);
+      if (room < budgetRoom) limitedByOrder = true;
+    });
+    return { caps, limitedByOrder };
+  };
+
+  const totalOf = (budgetId: number): number => {
+    const billing = billingOf(budgetId);
+    return billing ? roundMoney(billing.bases[currency].materials.net + billing.bases[currency].labor.net) : 0;
+  };
+
+  const computeSplit = (panel: TotalPanel) => {
+    const { caps, limitedByOrder } = splitCaps(panel.budgetId);
+    const pct = parsePercent(panel.percentText);
+    if (!(pct > 0) && !((panel.amount || 0) > 0)) return null;
+    try {
+      return { split: splitTotalPercent({ total: totalOf(panel.budgetId), balances: caps, ...(panel.source === 'amount' ? { amount: panel.amount } : { percent: pct }) }) };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'No se pudo calcular el reparto';
+      return { error: limitedByOrder ? `${message} Está limitado por el saldo de la OC.` : message };
+    }
+  };
+
+  const openTotalPanel = (budgetId: number) => setTotalPanel({ budgetId, percentText: '', amount: null, source: 'percent' });
+  const setPanelPercent = (percentText: string) => setTotalPanel((p) => {
+    if (!p) return p;
+    const pct = parsePercent(percentText);
+    return { ...p, percentText, source: 'percent', amount: pct > 0 ? roundMoney((totalOf(p.budgetId) * pct) / 100) : null };
+  });
+  const setPanelAmount = (value: number | null) => setTotalPanel((p) => {
+    if (!p || (value ?? null) === (p.amount ?? null)) return p;
+    const total = totalOf(p.budgetId);
+    return { ...p, amount: value, source: 'amount', percentText: value && total > 0 ? String(roundPercent((value / total) * 100)) : '' };
+  });
+
+  // Aplicar reemplaza las líneas de materiales y mano de obra de ese presupuesto por las del reparto, con su OC por defecto y la marca del % del total.
+  const applyTotalPanel = () => {
+    if (!totalPanel) return;
+    const result = computeSplit(totalPanel);
+    if (!result || !result.split) { setError(result?.error || 'Indicá el porcentaje o el monto a facturar.'); return; }
+    const { split } = result;
+    const id = totalPanel.budgetId;
+    const billing = billingOf(id);
+    if (!billing) return;
+    const next: LineState[] = lines.filter((l) => l.budgetId !== id);
+    const usedByOrder = new Map<number, number>();
+    for (const concept of ['materials', 'labor'] as const) {
+      const part = split.parts[concept];
+      if (!(part > 0)) continue;
+      const order = orderForSplit(id, concept);
+      if (order) {
+        const used = usedByOrder.get(order.id) || 0;
+        if (part > orderRoom(order) - used + TOLERANCE) {
+          setError(`La OC ${order.number} no alcanza para facturar ${CONCEPT_LABELS[concept].toLowerCase()} y el resto del reparto. Facturá por concepto.`);
+          return;
+        }
+        usedByOrder.set(order.id, roundMoney(used + part));
+      }
+      next.push({
+        key: newKey(), budgetId: id, orderId: order ? order.id : null, concept,
+        percentText: String(roundPercent((part / billing.bases[currency][concept].net) * 100)), amount: part, description: '', source: 'amount', totalPercent: split.percent,
+      });
+    }
+    setLines(next);
+    setTotalPanel(null);
+  };
+
+  const renderTotalPanel = (block: BudgetBillingDetail) => {
+    const id = block.budget.id;
+    if (!totalPanel || totalPanel.budgetId !== id) return null;
+    const total = totalOf(id);
+    const balance = roundMoney(budgetBalance(id, currency, 'materials') + budgetBalance(id, currency, 'labor'));
+    const result = computeSplit(totalPanel);
+    const orderAdvances = block.purchase_orders.filter((o) => o.status === 'active' && o.advance_percent != null);
+    const proposedAdvance = block.commercial_terms?.advance_percent ?? null;
+    return (
+      <Box sx={{ border: 1, borderColor: 'primary.main', borderRadius: 2, p: 2, bgcolor: 'action.hover' }}>
+        <Typography variant="subtitle2" fontWeight={700}>Facturar un % del total del presupuesto</Typography>
+        <Typography variant="caption" color="text.secondary" display="block">
+          Total del presupuesto ({currency}): <strong>{formatMoney(total, currency)}</strong> · Saldo: <strong>{formatMoney(balance, currency)}</strong>. El % es sobre el total y se reparte primero en materiales y después en mano de obra.
+        </Typography>
+        {(orderAdvances.length > 0 || (proposedAdvance !== null && proposedAdvance > 0)) && (
+          <Box display="flex" gap={1} flexWrap="wrap" sx={{ mt: 1 }}>
+            {orderAdvances.filter((o) => (o.advance_percent || 0) > 0).map((o) => (
+              <Chip key={o.id} size="small" color="primary" label={`Anticipo de la OC ${o.number}: ${formatPercent(o.advance_percent)}`} onClick={() => setPanelPercent(String(o.advance_percent))} />
+            ))}
+            {proposedAdvance !== null && proposedAdvance > 0 && (
+              <Chip size="small" variant="outlined" label={`Anticipo propuesto: ${formatPercent(proposedAdvance)}`} onClick={() => setPanelPercent(String(proposedAdvance))} />
+            )}
+          </Box>
+        )}
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 1.5 }}>
+          <TextField
+            label="% del total" type="number" value={totalPanel.percentText} onChange={(e) => setPanelPercent(e.target.value)}
+            inputProps={{ min: 0, max: 100, step: 'any', inputMode: 'decimal' }} InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }}
+            sx={{ width: { xs: '100%', sm: 160 } }}
+          />
+          <CurrencyInput label="Monto a facturar (neto)" currency={currency} fullWidth value={totalPanel.amount} onChange={setPanelAmount} />
+        </Stack>
+        {result?.split && (
+          <Typography variant="body2" sx={{ mt: 1.5 }}>
+            <strong>Reparto:</strong> Materiales {formatMoney(result.split.parts.materials, currency)} · Mano de obra {formatMoney(result.split.parts.labor, currency)}
+          </Typography>
+        )}
+        {result?.error && <Alert severity="warning" sx={{ mt: 1.5 }}>{result.error}</Alert>}
+        <Box display="flex" gap={1} justifyContent="flex-end" sx={{ mt: 1.5 }}>
+          <Button size="small" onClick={() => setTotalPanel(null)}>Cancelar</Button>
+          <Button size="small" variant="contained" onClick={applyTotalPanel} disabled={!result?.split}>Aplicar</Button>
+        </Box>
+      </Box>
+    );
+  };
+
   const addBlock = async (row: BillableBudget | null) => {
     if (!row) return;
     setLoadingBlock(true);
@@ -532,12 +677,14 @@ export default function InvoiceDialog({ open, onClose, onSaved, detail, extraDet
   };
 
   const removeBlock = (budgetId: number) => {
+    setTotalPanel(null);
     setBlocks((prev) => prev.filter((b) => b.budget.id !== budgetId));
     setLines((prev) => prev.filter((l) => l.budgetId !== budgetId));
   };
 
   const handleCurrencyChange = (cur: BudgetCurrency) => {
     if (cur === currency) return;
+    setTotalPanel(null);
     setCurrency(cur);
     // Los saldos y las OC son por moneda: las líneas cargadas dejan de tener sentido.
     if (detail || ocaMode) setLines([]);
@@ -593,6 +740,7 @@ export default function InvoiceDialog({ open, onClose, onSaved, detail, extraDet
         progress_entry_id: l.progressId ?? null,
         concept: l.concept,
         description: l.description.trim() || undefined,
+        total_percent: l.totalPercent ?? undefined,
       };
       return l.source === 'percent' && parsePercent(l.percentText) > 0
         ? { ...target, percent: parsePercent(l.percentText) }
@@ -661,7 +809,10 @@ export default function InvoiceDialog({ open, onClose, onSaved, detail, extraDet
   const defaultDescription = (line: LineState): string => {
     if (line.concept === 'other') return '';
     const pct = parsePercent(line.percentText);
-    const head = pct > 0 ? `Se factura el ${formatPercent(pct)} de ${CONCEPT_LABELS[line.concept].toLowerCase()}` : `Se factura ${CONCEPT_LABELS[line.concept].toLowerCase()}`;
+    // "Facturar % del total" (FLOWS.md §112): el texto cita el % del total, no el del concepto (igual que el PDF).
+    const head = line.totalPercent != null
+      ? `Se factura el ${formatPercent(line.totalPercent)} del total del presupuesto — ${CONCEPT_LABELS[line.concept].toLowerCase()}`
+      : pct > 0 ? `Se factura el ${formatPercent(pct)} de ${CONCEPT_LABELS[line.concept].toLowerCase()}` : `Se factura ${CONCEPT_LABELS[line.concept].toLowerCase()}`;
     const budget = detailOf(line.budgetId)?.budget;
     const order = ordersFor(line.budgetId, line.concept).find((o) => o.id === line.orderId);
     // El presupuesto se nombra por el N° del CLIENTE (el de sus OC); sin él, "Sin N° de pres. cliente" (mismo texto que el PDF — FLOWS.md §79).
@@ -684,7 +835,12 @@ export default function InvoiceDialog({ open, onClose, onSaved, detail, extraDet
       <Box key={line.key} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 2 }}>
         <Box display="flex" justifyContent="space-between" alignItems="flex-start" gap={1}>
           <Box>
-            <Typography variant="subtitle2" fontWeight={700}>{CONCEPT_LABELS[concept]}</Typography>
+            <Box display="flex" alignItems="center" gap={1} flexWrap="wrap">
+              <Typography variant="subtitle2" fontWeight={700}>{CONCEPT_LABELS[concept]}</Typography>
+              {line.totalPercent != null && (
+                <Chip size="small" color="primary" variant="outlined" label={`${formatPercent(line.totalPercent)} del total`} title="Si cambiás el monto o el porcentaje de esta línea, deja de ser «% del total»." />
+              )}
+            </Box>
             <Typography variant="caption" color="text.secondary" display="block">
               Neto {formatMoney(base.net, currency)}
               {base.discount_percent > 0 ? ` (con ${formatPercent(base.discount_percent)} de bonificación)` : ''}
@@ -693,7 +849,7 @@ export default function InvoiceDialog({ open, onClose, onSaved, detail, extraDet
               Saldo disponible: <strong>{formatMoney(available, currency)}</strong>
             </Typography>
           </Box>
-          <IconButton size="small" onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))} aria-label="Quitar concepto">
+          <IconButton size="small" onClick={() => removeLine(line)} aria-label="Quitar concepto">
             <DeleteIcon fontSize="small" />
           </IconButton>
         </Box>
@@ -761,7 +917,7 @@ export default function InvoiceDialog({ open, onClose, onSaved, detail, extraDet
   };
 
   // El texto estándar de cada línea que la persona no tocó se mantiene al día (porcentaje, OC, presupuesto, moneda). Es lo que se ve en el campo y lo que se guarda.
-  const descriptionsKey = lines.map((l) => `${l.key}|${l.percentText}|${l.orderId}|${l.budgetId}|${l.concept}|${l.descriptionTouched ? 1 : 0}`).join(';');
+  const descriptionsKey = lines.map((l) => `${l.key}|${l.percentText}|${l.totalPercent ?? ''}|${l.orderId}|${l.budgetId}|${l.concept}|${l.descriptionTouched ? 1 : 0}`).join(';');
   useEffect(() => {
     setLines((prev) => {
       let changed = false;
@@ -811,10 +967,15 @@ export default function InvoiceDialog({ open, onClose, onSaved, detail, extraDet
               disabled={!(['materials', 'labor'] as const).some((c) => budgetBalance(id, currency, c) > TOLERANCE)}>
               Facturar todo el saldo
             </Button>
+            <Button size="small" variant="outlined" onClick={() => openTotalPanel(id)}
+              disabled={!(['materials', 'labor'] as const).some((c) => budgetBalance(id, currency, c) > TOLERANCE)}>
+              Facturar % del total
+            </Button>
             {isMulti && (
               <IconButton size="small" aria-label={`Quitar ${block.budget.number} de la factura`} onClick={() => removeBlock(id)}><DeleteIcon fontSize="small" /></IconButton>
             )}
           </Box>
+          {renderTotalPanel(block)}
           {blockLines.map(renderBudgetLine)}
           <Box display="flex" gap={1} flexWrap="wrap">
             {addable.map((concept) => (

@@ -1,4 +1,4 @@
-import type { BillingStatus, BudgetCurrency, FceAccountState, FceCmpState, FceGroup, Invoice, InvoiceArcaStatus, InvoiceStatus, VoucherType } from './api';
+import type { BillingStatus, BudgetCommercialTerms, BudgetCurrency, FceAccountState, FceCmpState, FceGroup, Invoice, InvoiceArcaStatus, InvoiceStatus, VoucherType } from './api';
 
 // Utilidades de Facturación compartidas por el listado, el detalle por presupuesto y el diálogo
 // de factura. Los importes son siempre netos (sin IVA) salvo donde se aclara.
@@ -195,7 +195,7 @@ export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, { label: string; color
 };
 
 export const CONCEPT_LABELS = { materials: 'Materiales', labor: 'Mano de obra', other: 'Otro', adjustment: 'Ajuste', oca: 'OCA' } as const;
-export const ADJUSTMENT_TYPE_LABELS = { ipc_indec: 'IPC (INDEC)', uocra: 'UOCRA', other: 'Otro índice' } as const;
+// Los nombres de los tipos de actualización salen del catálogo (utils/useAdjustmentTypes.ts, FLOWS.md §109), no de un mapa fijo.
 
 // Alícuotas de IVA configuradas (Configuración General). El 21% es el valor por defecto si está en
 // la lista; si no, la primera.
@@ -206,7 +206,58 @@ export const ivaInfoFromRates = (rates?: number[] | null): { rates: number[]; de
 
 // OC del cliente, cauciones y documentos extra (FLOWS.md §69).
 export const PO_CONCEPT_LABELS = { materials: 'Materiales', labor: 'Mano de obra', all: 'Materiales y mano de obra' } as const;
-export const PO_ADJUSTMENT_LABELS = { ipc_indec: 'IPC (INDEC)', uocra: 'UOCRA', other: 'Otro índice' } as const;
+/**
+ * "Facturar un % del total del presupuesto" (FLOWS.md §112): reparte lo pedido PRIMERO en materiales y después en mano de obra. Espejo de `splitTotalPercent`
+ * de api_conmomet/services/billingMath.js. El % es sobre el TOTAL (no sobre el saldo); `balances` son los saldos disponibles de cada concepto. Se pasa `percent` o
+ * `amount` y el otro se recalcula. Tira un Error con el mensaje listo para mostrar si no hay importe o si lo pedido supera el saldo.
+ */
+export function splitTotalPercent(
+  { total, balances, percent = null, amount = null }: { total: number; balances: { materials: number; labor: number }; percent?: number | null; amount?: number | null },
+): { total: number; percent: number; amount: number; parts: { materials: number; labor: number } } {
+  const whole = roundMoney(total);
+  if (!(whole > 0.01)) throw new Error('El presupuesto no tiene importe para facturar en esta moneda.');
+  const available = { materials: Math.max(balances.materials || 0, 0), labor: Math.max(balances.labor || 0, 0) };
+  let wanted: number;
+  let pct: number;
+  if ((amount || 0) > 0) {
+    wanted = roundMoney(amount as number);
+    pct = roundPercent((wanted / whole) * 100);
+  } else if ((percent || 0) > 0) {
+    pct = roundPercent(percent as number);
+    wanted = roundMoney((whole * pct) / 100);
+  } else {
+    throw new Error('Indicá el porcentaje o el monto a facturar.');
+  }
+  if (!(wanted > 0)) throw new Error('El monto a facturar es demasiado chico.');
+  const left = roundMoney(available.materials + available.labor);
+  if (wanted > left + 0.01) {
+    throw new Error(`El % pedido supera el saldo del presupuesto (máximo ${roundPercent((left / whole) * 100).toLocaleString('es-AR', { maximumFractionDigits: 4 })}%).`);
+  }
+  const materials = roundMoney(Math.min(wanted, available.materials));
+  const labor = roundMoney(Math.min(wanted - materials, available.labor));
+  return { total: whole, percent: pct, amount: roundMoney(materials + labor), parts: { materials, labor } };
+}
+
+// Condiciones comerciales propuestas / fijadas por la OC (FLOWS.md §110 y §111).
+export const formatAdvance = (value: number | null | undefined): string =>
+  (value === null || value === undefined ? '—' : value > 0 ? `${value.toLocaleString('es-AR', { maximumFractionDigits: 2 })}%` : 'Sin anticipo');
+export const formatAdjustment = (value: { allows: boolean; type_name?: string | null; type?: string | null } | null | undefined): string =>
+  (!value ? '—' : !value.allows ? 'Sin actualización' : value.type_name || value.type || 'Con actualización');
+/** "40% de anticipo, IPC INDEC" (solo lo definido) o null si el presupuesto no propuso nada. */
+export function proposedTermsText(terms: BudgetCommercialTerms | null | undefined): string | null {
+  if (!terms) return null;
+  const parts: string[] = [];
+  if (terms.advance_percent !== null && terms.advance_percent !== undefined) parts.push(terms.advance_percent > 0 ? `${formatAdvance(terms.advance_percent)} de anticipo` : 'sin anticipo');
+  if (terms.allows_adjustment === false) parts.push('sin actualización');
+  else if (terms.allows_adjustment === true) parts.push(`actualización ${terms.adjustment_type_name || terms.adjustment_type || ''}`.trim());
+  return parts.length ? parts.join(', ') : null;
+}
+export const TERMS_STATUS_CHIPS = {
+  match: { label: 'Coincide', color: 'success' },
+  differs: { label: 'Difiere', color: 'warning' },
+  not_in_order: { label: 'La OC no lo indica', color: 'default' },
+  not_proposed: { label: 'No propuesto', color: 'default' },
+} as const;
 export const PO_STATUS_LABELS = {
   active: { label: 'Vigente', color: 'success' },
   rejected: { label: 'Rechazada', color: 'error' },

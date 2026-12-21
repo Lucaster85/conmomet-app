@@ -11,7 +11,7 @@ import AppDialog from '../common/AppDialog';
 import GearSpinner from '../GearSpinner';
 import TotalWithTax from './TotalWithTax';
 import BudgetHistoryPanel from './BudgetHistoryPanel';
-import BudgetAttachmentsSection from './BudgetAttachmentsSection';
+import BudgetDocumentsPanel from './BudgetDocumentsPanel';
 import { EnvironmentPrintNotice } from '../layout/EnvironmentBadge';
 import { useAppEnvironment } from '../EnvironmentProvider';
 import { Budget, BudgetService } from '../../utils/api';
@@ -19,6 +19,7 @@ import { useAuth, userHasPermission } from '../../utils/auth';
 import { BUDGET_TAGLINE, buildBudgetDocument, formatMoney, formatTotals } from '../../utils/budgetDocument';
 import { BUDGET_STATUS_LABELS } from '../../utils/budgetStatus';
 import { exportBudgetExcel } from '../../utils/budgetExcel';
+import RichTextView from '../common/RichTextView';
 
 interface BudgetPreviewDialogProps {
   // Presupuesto completo (el de GET /budgets o /budgets/:id). Abierto mientras no sea null.
@@ -138,7 +139,7 @@ export default function BudgetPreviewDialog({
                 )}
               </Grid>
             </Grid>
-            {printDoc.description && <Typography variant="body2" sx={{ mb: 2 }}>{printDoc.description}</Typography>}
+            {printDoc.descriptionHtml && <RichTextView value={printDoc.descriptionHtml} sx={{ fontSize: '0.875rem', mb: 2 }} />}
 
             {printDoc.unified && printDoc.unified.length > 0 && (
               <TableContainer sx={{ mt: 2 }}>
@@ -257,6 +258,16 @@ export default function BudgetPreviewDialog({
               </Box>
             )}
 
+            {/* Condiciones comerciales PROPUESTAS (FLOWS.md §110): solo lo definido; sin nada definido no se imprime la sección. */}
+            {printDoc.commercialTerms.length > 0 && (
+              <Box sx={{ mt: 2 }}>
+                <Typography variant="subtitle1" fontWeight="bold">Condiciones comerciales</Typography>
+                {printDoc.commercialTerms.map((term) => (
+                  <Typography key={term.label} variant="body2"><strong>{term.label}:</strong> {term.value}</Typography>
+                ))}
+              </Box>
+            )}
+
             {printDoc.notes && (
               <Box sx={{ mt: 2 }}>
                 <Typography variant="body2" fontWeight="bold">Notas internas:</Typography>
@@ -272,15 +283,18 @@ export default function BudgetPreviewDialog({
             hace falta la clase explícita, no alcanza con la ubicación. Visible aunque no se
             tenga permiso de edición — es justo el caso de quien solo puede Ver (ver
             FLOWS.md §35). */}
-        {printBudget && hasPricesRead && (
+        {printBudget && (hasPricesRead || printBudget.status === 'approved') && (
           <Box className="no-print" sx={{ mt: 3 }}>
-            <BudgetAttachmentsSection
-              key={printBudget.id}
+            <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>Documentos del presupuesto</Typography>
+            <BudgetDocumentsPanel
               budgetId={printBudget.id}
-              isDraft={printBudget.status === 'draft'}
-              attachments={printBudget.attachments}
-              canManage={canManageAttachments}
-              onChange={(list) => onBudgetChange?.(printBudget.id, { attachments: list })}
+              status={printBudget.status}
+              attachments={hasPricesRead ? (printBudget.attachments ?? []) : undefined}
+              approvalFiles={printBudget.approval_files}
+              canManageAttachments={canManageAttachments}
+              canManageApproval={!readOnly && hasUpdatePermission}
+              onAttachmentsChange={(list) => onBudgetChange?.(printBudget.id, { attachments: list })}
+              onApprovalFilesChange={(list) => onBudgetChange?.(printBudget.id, { approval_files: list })}
               onError={onError}
             />
           </Box>

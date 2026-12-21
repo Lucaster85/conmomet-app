@@ -91,7 +91,8 @@ export function buildBudgetWorkbook(ExcelJS: typeof ExcelJSType, doc: BudgetDocu
     );
     row += 1;
   }
-  if (doc.description) { row += 1; merged(doc.description); }
+  // La descripción va en texto plano (saltos de línea; viñetas como "• "): el formato del editor no se lleva al Excel.
+  if (doc.descriptionPlain) { row += 1; merged(doc.descriptionPlain); }
 
   const heading = (text: string) => { row += 1; merged(text, { font: { bold: true, size: 12 } }); };
 
@@ -175,6 +176,11 @@ export function buildBudgetWorkbook(ExcelJS: typeof ExcelJSType, doc: BudgetDocu
   if (doc.laborDetail.length > 0) {
     heading('Detalle de mano de obra');
     doc.laborDetail.forEach((line) => merged(line));
+  }
+  // Condiciones comerciales propuestas (FLOWS.md §110): solo las definidas, antes de las notas.
+  if (doc.commercialTerms.length > 0) {
+    heading('Condiciones comerciales');
+    doc.commercialTerms.forEach((term) => merged(`${term.label}: ${term.value}`));
   }
   if (doc.notes) {
     heading('Notas internas');
