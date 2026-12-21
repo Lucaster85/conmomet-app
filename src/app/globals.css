@@ -85,6 +85,29 @@ html {
 .float-slow {
   animation: float-slow 6s ease-in-out infinite;
 }
+/* Plano del silo: el dibujo está escrito con la elevación a la derecha. En el celular (SVG anclado a la
+   izquierda) se corre para mostrar el silo principal; desde `sm` se espeja para que lo pesado quede a la
+   izquierda, detrás del texto. En SVG el px de un transform CSS se mide en unidades del viewBox (1600×900) y
+   el origen es 0,0: x' = 1600 − x. */
+.blueprint-flip {
+  transform: translateX(-1200px);
+}
+@media (min-width: 640px) {
+  .blueprint-flip {
+    transform: translateX(1600px) scaleX(-1);
+  }
+}
+/* Halo detrás del bloque de texto del hero: casi liso en el centro y se desvanece hacia los bordes */
+.hero-halo {
+  position: absolute;
+  inset: -3rem -5rem;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in srgb, var(--pub-bg) 88%, transparent) 55%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
 /* La misma flotación, solo desde desktop (el carrusel de la portada no flota en el celular) */
 @media (min-width: 1024px) {
   .float-slow-lg {

@@ -6,13 +6,20 @@ import type { SVGProps } from 'react';
  * globals.css (hace falta `pathLength={1}`) y los puntos de unión laten con `pulse-node`. Los trazos son
  * finitos y de color `--pub-line` para que lea como textura, no como ilustración.
  *
- * Composición (viewBox 1600×900):
- * - Mitad izquierda (detrás del texto): lo más liviano — la planta de los silos y cotas sueltas.
- * - Mitad derecha: la elevación — fosa de descarga, noria, galería de transporte, dos silos chicos y el
- *   silo principal con su escalera — más cotas, marcas de nivel, norte y el rótulo de la lámina.
+ * Composición (viewBox 1600×900): el dibujo está pensado para que lo pesado caiga a la izquierda, detrás del
+ * texto del hero, y el carrusel de la portada (a la derecha) tape solo la planta, que es lo más liviano.
+ * Las coordenadas de abajo están escritas "al derecho" (la elevación a la derecha, la planta a la izquierda) y
+ * desde `sm` el grupo `.blueprint-flip` (globals.css) lo espeja con un `transform`:
+ * - Elevación (a la izquierda, espejada): silo principal con su escalera, dos silos chicos, galería de
+ *   transporte, noria y fosa de descarga, más cotas y marcas de nivel.
+ * - Planta de los silos (a la derecha, espejada, más tenue): círculos con radios y cotas.
+ * - Sin espejar (grupo `FRAME`): el norte y el rótulo de la lámina, abajo a la derecha / arriba a la derecha.
+ * - Los textos tampoco se espejan (quedarían al revés): están escritos ya en la posición espejada
+ *   (x' = 1600 − x, `textAnchor` start↔end).
  *
- * En mobile se recorta al silo principal (`xMaxYMid slice`, ver HeroBlock): la planta, la escalera, las
- * cotas, el rótulo y los textos van dentro de grupos `hidden sm:block` porque a 375 px son ilegibles.
+ * En mobile no se espeja: el mismo grupo se corre con `translateX` para mostrar el silo principal (el SVG se
+ * ancla a la izquierda, `xMinYMid slice`, ver HeroBlock). Ahí la planta, la escalera, las cotas, el norte, el
+ * rótulo y los textos van dentro de grupos `hidden sm:block` porque a 375 px son ilegibles.
  */
 
 /** Segundos que tarda en arrancar el último trazo: el retardo entre trazos sale de la cantidad. */
@@ -147,7 +154,7 @@ const ELEVATION = [
   'M822 860 H858 V880 H822 Z',
 ];
 
-// Planta de los silos (vista desde arriba), detrás del texto: más tenue.
+// Planta de los silos (vista desde arriba), detrás del carrusel una vez espejada: más tenue.
 const PLAN = [
   circle(200, 700, 50),
   circle(200, 700, 8),
@@ -206,7 +213,10 @@ const DETAIL = [
   `M1460 370 H1511`,
   ...levelMark(760, 245),
   'M800 245 H880',
+];
 
+// Norte y rótulo de la lámina: no se espejan (el rótulo queda siempre abajo a la derecha).
+const FRAME = [
   // Norte
   circle(1520, 110, 22),
   'M1520 132 V84',
@@ -231,13 +241,14 @@ const NODES = [
   [1115, 420],
 ];
 
-// Orden del autodibujado: grilla, silueta, planta y detalle.
-const STEP = DRAW_SPAN / (GRID.length + ELEVATION.length + PLAN.length + DETAIL.length);
+// Orden del autodibujado: grilla, silueta, planta, detalle y marco.
+const STEP = DRAW_SPAN / (GRID.length + ELEVATION.length + PLAN.length + DETAIL.length + FRAME.length);
 const OFFSETS = {
   grid: 0,
   elevation: GRID.length,
   plan: GRID.length + ELEVATION.length,
   detail: GRID.length + ELEVATION.length + PLAN.length,
+  frame: GRID.length + ELEVATION.length + PLAN.length + DETAIL.length,
 };
 
 function Strokes({ paths, offset }: { paths: string[]; offset: number }) {
@@ -258,7 +269,7 @@ interface SiloBlueprintProps {
   preserveAspectRatio?: SVGProps<SVGSVGElement>['preserveAspectRatio'];
 }
 
-export default function SiloBlueprint({ className, preserveAspectRatio = 'xMaxYMid slice' }: SiloBlueprintProps) {
+export default function SiloBlueprint({ className, preserveAspectRatio = 'xMinYMid slice' }: SiloBlueprintProps) {
   return (
     <svg
       viewBox="0 0 1600 900"
@@ -284,30 +295,39 @@ export default function SiloBlueprint({ className, preserveAspectRatio = 'xMaxYM
         <Strokes paths={GRID} offset={OFFSETS.grid} />
       </g>
 
-      <Strokes paths={ELEVATION} offset={OFFSETS.elevation} />
+      {/* Elevación, planta, detalle y nodos: un solo grupo para espejarlo desde `sm` (ver globals.css) */}
+      <g className="blueprint-flip">
+        <Strokes paths={ELEVATION} offset={OFFSETS.elevation} />
 
-      {/* Planta y detalle: solo en pantallas grandes. La planta va detrás del texto, más tenue. */}
-      <g className="hidden sm:block" opacity={0.55} strokeWidth={1.5}>
-        <Strokes paths={PLAN} offset={OFFSETS.plan} />
+        {/* Planta y detalle: solo en pantallas grandes. La planta queda a la derecha, más tenue. */}
+        <g className="hidden sm:block" opacity={0.55} strokeWidth={1.5}>
+          <Strokes paths={PLAN} offset={OFFSETS.plan} />
+        </g>
+        <g className="hidden sm:block" strokeWidth={1.5}>
+          <Strokes paths={DETAIL} offset={OFFSETS.detail} />
+        </g>
+
+        {/* Puntos de unión */}
+        {NODES.map(([cx, cy]) => (
+          <circle
+            key={`${cx}-${cy}`}
+            cx={cx}
+            cy={cy}
+            r={5}
+            fill="var(--pub-brand)"
+            stroke="none"
+            className="pulse-node"
+            style={{ animationDelay: `${((cx + cy) % 7) * 0.4}s` }}
+          />
+        ))}
       </g>
+
+      {/* Norte y rótulo: fuera del grupo espejado */}
       <g className="hidden sm:block" strokeWidth={1.5}>
-        <Strokes paths={DETAIL} offset={OFFSETS.detail} />
+        <Strokes paths={FRAME} offset={OFFSETS.frame} />
       </g>
 
-      {/* Puntos de unión */}
-      {NODES.map(([cx, cy]) => (
-        <circle
-          key={`${cx}-${cy}`}
-          cx={cx}
-          cy={cy}
-          r={5}
-          fill="var(--pub-brand)"
-          stroke="none"
-          className="pulse-node"
-          style={{ animationDelay: `${((cx + cy) % 7) * 0.4}s` }}
-        />
-      ))}
-
+      {/* Textos: ya en la posición espejada (x' = 1600 − x), por eso no se espejan con el grupo */}
       <g
         className="hidden sm:block"
         fill="var(--pub-muted)"
@@ -317,47 +337,55 @@ export default function SiloBlueprint({ className, preserveAspectRatio = 'xMaxYM
         opacity={0.55}
       >
         {/* Elevación */}
-        <text x={1590} y={526} transform="rotate(-90 1590 526)" textAnchor="middle">
+        <text x={24} y={526} transform="rotate(-90 24 526)" textAnchor="middle">
           H = 22,80 m
         </text>
-        <text x={975} y={800} textAnchor="middle">
+        <text x={625} y={800} textAnchor="middle">
           Ø 4,90
         </text>
-        <text x={1115} y={800} textAnchor="middle">
+        <text x={485} y={800} textAnchor="middle">
           Ø 4,90
         </text>
-        <text x={1340} y={800} textAnchor="middle">
+        <text x={260} y={800} textAnchor="middle">
           Ø 9,90
         </text>
-        <text x={1529} y={GROUND - 14}>±0,00</text>
-        <text x={1529} y={356}>+18,40</text>
-        <text x={764} y={231}>+24,00</text>
-        <text x={1520} y={76} textAnchor="middle">
-          N
+        <text x={71} y={GROUND - 14} textAnchor="end">
+          ±0,00
         </text>
-        <text x={840} y={130} textAnchor="middle">
+        <text x={71} y={356} textAnchor="end">
+          +18,40
+        </text>
+        <text x={836} y={231} textAnchor="end">
+          +24,00
+        </text>
+        <text x={760} y={130} textAnchor="middle">
           NORIA
         </text>
-        <text x={754} y={876} textAnchor="middle">
+        <text x={846} y={876} textAnchor="middle">
           FOSA
         </text>
 
         {/* Planta */}
-        <text x={385} y={558} textAnchor="middle">
+        <text x={1215} y={558} textAnchor="middle">
           21,10
         </text>
-        <text x={110} y={700} transform="rotate(-90 110 700)" textAnchor="middle">
+        <text x={1490} y={700} transform="rotate(-90 1490 700)" textAnchor="middle">
           Ø 4,90
         </text>
-        <text x={496} y={588} textAnchor="end">
+        <text x={1104} y={588}>
           A
         </text>
-        <text x={496} y={824} textAnchor="end">
+        <text x={1104} y={824}>
           A
         </text>
-        <text x={150} y={850}>PLANTA · CORTE A–A · ESC 1:200</text>
+        <text x={1280} y={850} textAnchor="end">
+          PLANTA · CORTE A–A · ESC 1:200
+        </text>
 
-        {/* Rótulo */}
+        {/* Norte y rótulo (sin espejar) */}
+        <text x={1520} y={76} textAnchor="middle">
+          N
+        </text>
         <text x={1310} y={846} fontSize={12}>
           PLANTA DE ACOPIO · ELEVACIÓN
         </text>
