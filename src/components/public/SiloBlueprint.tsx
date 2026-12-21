@@ -300,8 +300,8 @@ export default function SiloBlueprint({ className, preserveAspectRatio = 'xMinYM
       </defs>
 
       {/* Grilla de la lámina: fina cada 20 (estática) y marcada cada 100 (se dibuja) */}
-      <rect width={1600} height={900} fill="url(#silo-blueprint-fine-grid)" stroke="none" opacity={0.45} />
-      <g strokeWidth={1} opacity={0.7}>
+      <rect width={1600} height={900} fill="url(#silo-blueprint-fine-grid)" stroke="none" opacity={0.55} />
+      <g strokeWidth={1} opacity={0.85}>
         <Strokes paths={GRID} offset={OFFSETS.grid} />
       </g>
 
@@ -310,7 +310,7 @@ export default function SiloBlueprint({ className, preserveAspectRatio = 'xMinYM
         <Strokes paths={ELEVATION} offset={OFFSETS.elevation} />
 
         {/* Planta y detalle: solo en pantallas grandes. La planta queda a la derecha, más tenue. */}
-        <g className="hidden sm:block" opacity={0.55} strokeWidth={1.5}>
+        <g className="hidden sm:block" opacity={0.67} strokeWidth={1.5}>
           <Strokes paths={PLAN} offset={OFFSETS.plan} />
         </g>
         <g className="hidden sm:block" strokeWidth={1.5}>
@@ -351,7 +351,7 @@ export default function SiloBlueprint({ className, preserveAspectRatio = 'xMinYM
         stroke="none"
         fontFamily="ui-monospace, monospace"
         fontSize={13}
-        opacity={0.55}
+        opacity={0.67}
       >
         {/* Elevación */}
         <text x={24} y={526} transform="rotate(-90 24 526)" textAnchor="middle">

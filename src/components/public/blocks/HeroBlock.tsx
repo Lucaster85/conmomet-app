@@ -31,7 +31,7 @@ export default function HeroBlock({ block, manifest }: BlockProps<'hero'>) {
         // la izquierda, detrás del texto) y en mobile se corre al silo principal: ver `.blueprint-flip`.
         <SiloBlueprint className="absolute inset-0 -z-10 h-full w-full" preserveAspectRatio="xMinYMid slice" />
       )}
-      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-pub-bg/20 via-pub-bg/60 to-pub-bg" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-b from-pub-bg/10 via-pub-bg/45 to-pub-bg" />
 
       <div
         className={`mx-auto grid w-full max-w-6xl items-center gap-12 ${hasMedia ? 'lg:grid-cols-[1.15fr_0.85fr]' : ''}`}
