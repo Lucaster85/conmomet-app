@@ -122,7 +122,7 @@ function summarize(entry: BudgetHistoryEntry, nameOf: (key: string) => string): 
 
 function summarizeRaw(entry: BudgetHistoryEntry, nameOf: (key: string) => string): (string | SummaryLine)[] {
   // El nombre del archivo ya va en el título.
-  if (entry.field_changed === 'attachment' || entry.field_changed === 'unify_print_items') return [];
+  if (entry.field_changed === 'attachment' || entry.field_changed === 'approval_file' || entry.field_changed === 'unify_print_items') return [];
 
   if (entry.context === null) {
     return entry.field_changed === 'status' ? [] : ['Sin detalle visible con tu permiso actual.'];
@@ -168,6 +168,9 @@ function headline(entry: BudgetHistoryEntry): string {
   }
   if (entry.field_changed === 'attachment') {
     return entry.action === 'delete' ? `Archivo borrado: ${entry.previous_value}` : `Archivo adjuntado: ${entry.new_value}`;
+  }
+  if (entry.field_changed === 'approval_file') {
+    return entry.action === 'delete' ? `Documento firmado borrado: ${entry.previous_value}` : `Documento firmado adjuntado: ${entry.new_value}`;
   }
   if (entry.field_changed === 'unify_print_items') {
     return `Unificar ítems al imprimir: ${entry.new_value === 'true' ? 'Sí' : 'No'}`;

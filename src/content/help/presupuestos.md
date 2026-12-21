@@ -292,23 +292,30 @@ El botón **"Descargar Excel"** baja los materiales cargados en el presupuesto, 
 columnas que la plantilla**: se puede editar y volver a importar. Funciona también antes de
 guardar el presupuesto. Sin permiso de costos, las columnas de costo y moneda salen vacías.
 
-## Archivos del presupuesto
+## Documentos del presupuesto
 
-Si el documento que le mandás al cliente lo armás **por fuera de la aplicación** (en Word o Excel, por
-ejemplo), podés **guardarlo dentro del presupuesto** para que quede vinculado. El presupuesto se sigue cargando
-en la aplicación como siempre: el archivo es un agregado.
+Todos los documentos de un presupuesto están **en un solo lugar**: el ícono del **clip** de cada fila del listado (con la cantidad de documentos) abre **"Documentos del presupuesto"**. Es la misma sección que aparece al pie de **Ver / Imprimir** y del formulario de edición, y en el detalle de **Facturación**. Se divide según **quién envió** el documento:
 
-- **Dónde:** en la vista del presupuesto (el ícono del ojo) o en el formulario de edición, en la sección
-  **Archivos del presupuesto**, con el botón **"Subir archivo"**. Podés elegir varios a la vez.
-- **Qué se puede subir:** PDF, Word, Excel, JPG y PNG, de hasta **20 MB** cada uno y hasta 10 por vez.
-- **Cuándo:** se puede **subir en cualquier estado**, pero solo se puede **borrar mientras está en Borrador**.
-  Una vez enviado, lo que subiste queda como registro de lo que se le mandó al cliente.
-- **Para verlo:** tocá el nombre; se abre en la aplicación y desde ahí se puede descargar. En el listado, el
-  ícono del **clip** (con la cantidad) abre los archivos sin entrar al presupuesto.
-- Cada archivo que se sube o se borra queda en el **Historial** del presupuesto. Al **duplicar** un
-  presupuesto, los archivos **no** se copian.
-- **Permisos:** como el archivo trae los precios, solo lo ve quien tiene permiso de ver precios de
-  presupuestos. Para subir o borrar hace falta además el permiso de modificar presupuestos.
+### Enviado al cliente
+
+Si el documento que le mandás al cliente lo armás **por fuera de la aplicación** (en Word o Excel, por ejemplo), podés **guardarlo dentro del presupuesto** para que quede vinculado. El presupuesto se sigue cargando en la aplicación como siempre: el archivo es un agregado.
+
+- **Subir:** botón **"Subir archivos"**. Podés elegir **varios a la vez** (con Cmd/Ctrl o Mayús en el selector) y **seguir sumando** después: no hay un límite de archivos por presupuesto, y los que ya estaban se conservan.
+- **Qué se puede subir:** PDF, Word, Excel, JPG y PNG, de hasta **20 MB** cada uno y hasta 10 por vez (si tenés más, se suben en varias tandas).
+- **Cuándo:** se puede **subir en cualquier estado**, pero solo se puede **borrar mientras está en Borrador**. Una vez enviado, lo que subiste queda como registro de lo que se le mandó al cliente.
+- **Para verlo:** tocá el nombre; se abre en la aplicación y desde ahí se puede descargar.
+- **Permisos:** como el archivo trae los precios, solo lo ve quien tiene permiso de ver precios de presupuestos. Para subir o borrar hace falta además el permiso de modificar presupuestos. Sin el permiso de precios, esta división no aparece.
+- Cada archivo que se sube o se borra queda en el **Historial** del presupuesto. Al **duplicar** un presupuesto, los archivos **no** se copian.
+
+### Firmado por el cliente
+
+Son los documentos que el cliente **devuelve firmados** al aprobar el presupuesto (la aprobación en la que se apoya la facturación).
+
+- **Cuándo se cargan:** al **aprobar** (ver "Aprobar" más abajo) o **después**, con el presupuesto **Aprobado**, desde **Subir archivos**. Antes de la aprobación esta división dice que se cargan cuando el cliente aprueba.
+- **Varios:** igual que arriba, podés elegir varios a la vez y seguir sumando; hasta 10 por vez, de 20 MB cada uno (PDF, Word, Excel, JPG y PNG). Los documentos firmados que ya existían de antes se conservaron.
+- **Borrar:** con el presupuesto aprobado se puede borrar uno cargado por error (pide confirmación y queda en el Historial, igual que cada documento que se sube).
+- **Quién aprobó:** el botón **Cambiar quién aprobó** de esta división abre el contacto del cliente que aprobó (se puede completar o cambiar sin cambiar de estado).
+- **Permisos:** los ve quien ve el presupuesto o Facturación, **sin** necesitar el permiso de precios. Para subir o borrar hace falta el permiso de modificar presupuestos.
 
 ## Ver, editar e imprimir
 
@@ -386,11 +393,12 @@ sí quede oculto.
   aparece (ver el tema **Pedidos de Cotización**). La confirmación pide, de forma **opcional**, el
   **N° de presupuesto del cliente** (ver más arriba).
 - **"Aprobar"**: opcionalmente se completa quién lo aprobó (un contacto/Supervisor del
-  cliente) y se puede subir el documento firmado (o subirlo más adelante). El contacto se
+  cliente) y se pueden subir los **documentos firmados** (uno o **varios a la vez**, o subirlos más adelante desde **Documentos del presupuesto**). El contacto se
   elige de una lista con búsqueda; si no está cargado, se escribe su nombre y se elige
   **"Agregar «nombre»"** para darlo de alta ahí mismo (pide nombre y apellido) sin salir del
-  diálogo. Una vez aprobado, el
-  mismo botón sirve para **reemplazar el documento firmado** sin cambiar de estado.
+  diálogo. Una vez aprobado, los documentos firmados se **suman, se ven y se borran** desde
+  **Documentos del presupuesto** (el clip del listado), en la división **Firmado por el cliente**; ahí mismo, **Cambiar quién aprobó** vuelve a abrir este diálogo solo
+  para el contacto del cliente.
 - **"Rechazar"**: pide un **motivo obligatorio**.
 
 ### Quién sigue la respuesta del cliente

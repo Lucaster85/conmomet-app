@@ -6,7 +6,7 @@ import {
   TableHead, TableRow, IconButton, DialogTitle, DialogContent,
   DialogActions, Tooltip, TextField, Stack, Chip, Divider, Grid, Alert, Link,
   Autocomplete, createFilterOptions, useMediaQuery, useTheme,
-  FormControlLabel, Switch, InputAdornment,
+  FormControlLabel, Switch, InputAdornment, Badge,
 } from '@mui/material';
 import { useFileViewer } from '@/components/common/FileViewer';
 import AppDialog from '@/components/common/AppDialog';
@@ -21,21 +21,21 @@ import DeliverToManagementDialog from '../../../components/common/DeliverToManag
 import QuoteRequestDueChip from '../../../components/quote-requests/QuoteRequestDueChip';
 import TotalWithTax from '../../../components/budgets/TotalWithTax';
 import BudgetHistoryPanel from '../../../components/budgets/BudgetHistoryPanel';
-import BudgetAttachmentsSection from '../../../components/budgets/BudgetAttachmentsSection';
-import FilesButton from '../../../components/common/FilesButton';
+import BudgetDocumentsDialog from '../../../components/budgets/BudgetDocumentsDialog';
+import BudgetDocumentsPanel from '../../../components/budgets/BudgetDocumentsPanel';
 import ClientContactSelect from '../../../components/clients/ClientContactSelect';
 import { BILLING_STATUS_LABELS } from '../../../utils/billing';
 import {
   AddOutlined as AddIcon, EditOutlined as EditIcon, DeleteOutlined as DeleteIcon, RefreshOutlined as RefreshIcon,
   ContentCopyOutlined as DuplicateIcon, VisibilityOutlined as ViewIcon, PlayArrowOutlined as GenerateIcon,
   UploadFileOutlined as UploadIcon, SendOutlined as SendIcon, CheckCircleOutlined as ApproveIcon,
-  CancelOutlined as RejectIcon, DescriptionOutlined as DocumentIcon,
+  CancelOutlined as RejectIcon,
   AssignmentOutlined as ProjectIcon, DownloadOutlined as DownloadIcon, PercentOutlined as DiscountIcon,
   RequestQuoteOutlined as TitleIcon, AssignmentReturnOutlined as DeliverIcon, AttachFileOutlined as AttachIcon,
   InfoOutlined as InfoIcon, RequestPageOutlined as QuoteRequestIcon,
 } from '@mui/icons-material';
 import {
-  Budget, BudgetAttachment, BudgetService, BudgetLaborLine, BudgetMaterialItem, CreateBudgetData,
+  Budget, BudgetApprovalFile, BudgetAttachment, BudgetService, BudgetLaborLine, BudgetMaterialItem, CreateBudgetData,
   BudgetItemType, BudgetItemTypeService, MaterialUnit, MaterialUnitService,
   Material, MaterialService, MaterialProvider, MaterialProviderService, Client, ClientService, Plant, PlantService,
   Project, ProjectService, HourBucket, BudgetCurrency,
@@ -232,7 +232,10 @@ function BudgetsPageContent() {
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; budget: Budget | null }>({ open: false, budget: null });
   const [statusDialog, setStatusDialog] = useState<{ open: boolean; budget: Budget | null; target: string }>({ open: false, budget: null, target: '' });
   const [rejectionReason, setRejectionReason] = useState('');
-  const [approvalFile, setApprovalFile] = useState<File | null>(null);
+  // Documentos firmados por el cliente (FLOWS.md §114): los nuevos que se van a subir y los que el presupuesto ya tiene (se pueden borrar desde el diálogo).
+  const [approvalFiles, setApprovalFiles] = useState<File[]>([]);
+  // "Documentos del presupuesto" (FLOWS.md §115): el presupuesto cuyos documentos se están viendo.
+  const [documentsBudgetId, setDocumentsBudgetId] = useState<number | null>(null);
   // N° con el que el cliente identifica este presupuesto — opcional al enviar (FLOWS.md §79).
   const [clientBudgetNumber, setClientBudgetNumber] = useState('');
   // Carga posterior desde el listado: solo si está vacío, una vez guardado no se edita.
@@ -1246,7 +1249,7 @@ function BudgetsPageContent() {
     setStatusDialog({ open: true, budget, target });
     setRejectionReason('');
     setClientBudgetNumber('');
-    setApprovalFile(null);
+    setApprovalFiles([]);
     setApprovedBySupervisorId(budget.approved_by_supervisor_id ? String(budget.approved_by_supervisor_id) : '');
     if (target === 'approved') {
       try {
@@ -1261,17 +1264,18 @@ function BudgetsPageContent() {
   const handleChangeStatus = async () => {
     if (!statusDialog.budget) return;
     try {
-      await BudgetService.changeStatus(statusDialog.budget.id, statusDialog.target, {
+      const updated = await BudgetService.changeStatus(statusDialog.budget.id, statusDialog.target, {
         rejection_reason: rejectionReason || undefined,
-        file: approvalFile || undefined,
+        files: approvalFiles,
         approved_by_supervisor_id: approvedBySupervisorId ? Number(approvedBySupervisorId) : undefined,
         client_budget_number: statusDialog.target === 'sent' ? clientBudgetNumber : undefined,
       });
       setStatusDialog({ open: false, budget: null, target: '' });
       setRejectionReason('');
-      setApprovalFile(null);
+      setApprovalFiles([]);
       setApprovedBySupervisorId('');
-      setSuccess('Estado actualizado');
+      if (updated.warnings.length > 0) setError(updated.warnings.join(' '));
+      else setSuccess(statusDialog.budget.status === 'approved' ? 'Documentos guardados' : 'Estado actualizado');
       loadBudgets();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al cambiar el estado');
@@ -1401,9 +1405,21 @@ function BudgetsPageContent() {
     setPrintBudget((prev) => (prev && prev.id === budgetId ? { ...prev, ...patch } : prev));
   };
   const handleAttachmentsChange = (budgetId: number, attachments: BudgetAttachment[]) => handleBudgetChange(budgetId, { attachments });
+  const handleApprovalFilesChange = (budgetId: number, approval_files: BudgetApprovalFile[]) => handleBudgetChange(budgetId, { approval_files });
   const canManageAttachments = hasUpdatePermission && hasPricesRead;
-  const attachmentsButton = (b: Budget) => (
-    <FilesButton files={b.attachments} icon={<AttachIcon fontSize="small" />} label="Archivos" tooltip="Ver archivos del presupuesto" countSingle />
+  // Un solo ícono por presupuesto para todos sus documentos (FLOWS.md §115): abre "Documentos del presupuesto", con "Enviado al cliente" y "Firmado por el cliente". El número es la
+  // cantidad total que el usuario puede ver. Sin permiso de precios y sin aprobar no hay nada que mostrar, y el ícono no aparece.
+  const documentsCount = (b: Budget) => (hasPricesRead ? (b.attachments || []).length : 0) + (b.approval_files || []).length;
+  const documentsButton = (b: Budget) => (
+    (hasPricesRead || b.status === 'approved' || (b.approval_files || []).length > 0) ? (
+      <Tooltip title="Documentos del presupuesto">
+        <IconButton size="small" color="primary" aria-label="Documentos del presupuesto" onClick={() => setDocumentsBudgetId(b.id)}>
+          <Badge badgeContent={documentsCount(b)} color="primary" sx={{ '& .MuiBadge-badge': { fontSize: 10, height: 16, minWidth: 16 } }}>
+            <AttachIcon fontSize="small" />
+          </Badge>
+        </IconButton>
+      </Tooltip>
+    ) : null
   );
 
   if (loading && budgets.length === 0) {
@@ -1523,12 +1539,6 @@ function BudgetsPageContent() {
                           Cargó: {b.approvedBy.lastname}, {b.approvedBy.name}{b.approved_at ? ` · ${new Date(b.approved_at).toLocaleDateString('es-AR')}` : ''}
                         </Typography>
                       )}
-                      {b.status === 'approved' && b.approved_document_url && (
-                        <Box display="flex" alignItems="center" gap={0.5} mt={0.5}>
-                          <DocumentIcon fontSize="inherit" color="action" />
-                          <a {...fileLinkProps(b.approved_document_url)} style={{ fontSize: '0.75rem' }}>documento firmado</a>
-                        </Box>
-                      )}
                     </Box>
                     <Typography variant="body2">
                       {hasPricesRead ? formatTotals(b.totals_by_currency) : `Materiales: ${formatTotals(b.materials_totals_by_currency)}`}
@@ -1544,7 +1554,7 @@ function BudgetsPageContent() {
                     )}
                     <Divider />
                     <Box display="flex" flexWrap="wrap" gap={0.5}>
-                      {attachmentsButton(b)}
+                      {documentsButton(b)}
                       <Tooltip title={hasPricesRead ? 'Ver / Imprimir' : 'Ver'}><IconButton size="small" color="secondary" onClick={() => setPrintBudget(b)}><ViewIcon fontSize="small" /></IconButton></Tooltip>
                       {b.quoteRequest && (
                         <Tooltip title={`Ver pedido de cotización ${b.quoteRequest.number}`}><IconButton size="small" color="secondary" onClick={() => leaveTo(`/dashboard/quote-requests?view=${b.quoteRequest!.id}`)}><QuoteRequestIcon fontSize="small" /></IconButton></Tooltip>
@@ -1566,9 +1576,6 @@ function BudgetsPageContent() {
                           <Tooltip title="Aprobar"><IconButton size="small" color="success" onClick={() => handleOpenStatusDialog(b, 'approved')}><ApproveIcon fontSize="small" /></IconButton></Tooltip>
                           <Tooltip title="Rechazar"><IconButton size="small" color="error" onClick={() => handleOpenStatusDialog(b, 'rejected')}><RejectIcon fontSize="small" /></IconButton></Tooltip>
                         </>
-                      )}
-                      {b.status === 'approved' && !b.approved_document_url && (
-                        <Tooltip title="Subir documento firmado"><IconButton size="small" color="info" onClick={() => handleOpenStatusDialog(b, 'approved')}><UploadIcon fontSize="small" /></IconButton></Tooltip>
                       )}
                       {canGenerateProject(b) && (
                         <Tooltip title="Generar Proyecto"><IconButton size="small" color="success" onClick={() => handleGenerateProject(b)}><GenerateIcon fontSize="small" /></IconButton></Tooltip>
@@ -1653,12 +1660,6 @@ function BudgetsPageContent() {
                             Cargó: {b.approvedBy.lastname}, {b.approvedBy.name}{b.approved_at ? ` · ${new Date(b.approved_at).toLocaleDateString('es-AR')}` : ''}
                           </Typography>
                         )}
-                        {b.status === 'approved' && b.approved_document_url && (
-                          <Box display="flex" alignItems="center" gap={0.5} mt={0.5}>
-                            <DocumentIcon fontSize="inherit" color="action" />
-                            <a {...fileLinkProps(b.approved_document_url)} style={{ fontSize: '0.75rem' }}>documento firmado</a>
-                          </Box>
-                        )}
                       </TableCell>
                       <TableCell><TotalWithTax>{formatTotals(hasPricesRead ? b.totals_by_currency : b.materials_totals_by_currency)}</TotalWithTax></TableCell>
                       <TableCell>
@@ -1674,7 +1675,7 @@ function BudgetsPageContent() {
                         ) : '—'}
                       </TableCell>
                       <TableCell align="center">
-                        {attachmentsButton(b)}
+                        {documentsButton(b)}
                         <Tooltip title={hasPricesRead ? 'Ver / Imprimir' : 'Ver'}><IconButton size="small" color="secondary" onClick={() => setPrintBudget(b)}><ViewIcon fontSize="small" /></IconButton></Tooltip>
                         {b.quoteRequest && (
                           <Tooltip title={`Ver pedido de cotización ${b.quoteRequest.number}`}><IconButton size="small" color="secondary" onClick={() => leaveTo(`/dashboard/quote-requests?view=${b.quoteRequest!.id}`)}><QuoteRequestIcon fontSize="small" /></IconButton></Tooltip>
@@ -1696,9 +1697,6 @@ function BudgetsPageContent() {
                             <Tooltip title="Aprobar"><IconButton size="small" color="success" onClick={() => handleOpenStatusDialog(b, 'approved')}><ApproveIcon fontSize="small" /></IconButton></Tooltip>
                             <Tooltip title="Rechazar"><IconButton size="small" color="error" onClick={() => handleOpenStatusDialog(b, 'rejected')}><RejectIcon fontSize="small" /></IconButton></Tooltip>
                           </>
-                        )}
-                        {b.status === 'approved' && !b.approved_document_url && (
-                          <Tooltip title="Subir documento firmado"><IconButton size="small" color="info" onClick={() => handleOpenStatusDialog(b, 'approved')}><UploadIcon fontSize="small" /></IconButton></Tooltip>
                         )}
                         {canGenerateProject(b) && (
                           <Tooltip title="Generar Proyecto"><IconButton size="small" color="success" onClick={() => handleGenerateProject(b)}><GenerateIcon fontSize="small" /></IconButton></Tooltip>
@@ -2082,16 +2080,21 @@ function BudgetsPageContent() {
             <TextField label="Notas internas" fullWidth multiline rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
             </Box>
 
-            {editingBudget && hasPricesRead && (
-              <BudgetAttachmentsSection
-                key={editingBudget.id}
-                budgetId={editingBudget.id}
-                isDraft={editingBudget.status === 'draft'}
-                attachments={budgets.find((b) => b.id === editingBudget.id)?.attachments ?? editingBudget.attachments}
-                canManage={canManageAttachments}
-                onChange={(list) => handleAttachmentsChange(editingBudget.id, list)}
-                onError={setError}
-              />
+            {editingBudget && (hasPricesRead || editingBudget.status === 'approved') && (
+              <Box>
+                <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>Documentos del presupuesto</Typography>
+                <BudgetDocumentsPanel
+                  budgetId={editingBudget.id}
+                  status={editingBudget.status}
+                  attachments={hasPricesRead ? (budgets.find((b) => b.id === editingBudget.id)?.attachments ?? editingBudget.attachments ?? []) : undefined}
+                  approvalFiles={budgets.find((b) => b.id === editingBudget.id)?.approval_files ?? editingBudget.approval_files}
+                  canManageAttachments={canManageAttachments}
+                  canManageApproval={hasUpdatePermission}
+                  onAttachmentsChange={(list) => handleAttachmentsChange(editingBudget.id, list)}
+                  onApprovalFilesChange={(list) => handleApprovalFilesChange(editingBudget.id, list)}
+                  onError={setError}
+                />
+              </Box>
             )}
 
             {editingBudget && (
@@ -2223,10 +2226,10 @@ function BudgetsPageContent() {
       </AppDialog>
 
       {/* Status Change Dialog */}
-      <AppDialog open={statusDialog.open} onClose={() => { setStatusDialog({ open: false, budget: null, target: '' }); setApprovalFile(null); setRejectionReason(''); setApprovedBySupervisorId(''); }} maxWidth="sm" fullWidth>
+      <AppDialog open={statusDialog.open} onClose={() => { setStatusDialog({ open: false, budget: null, target: '' }); setApprovalFiles([]); setRejectionReason(''); setApprovedBySupervisorId(''); }} maxWidth="sm" fullWidth>
         <DialogTitle>
           {statusDialog.target === 'sent' && 'Enviar Presupuesto'}
-          {statusDialog.target === 'approved' && statusDialog.budget?.status === 'approved' && 'Subir Documento Firmado'}
+          {statusDialog.target === 'approved' && statusDialog.budget?.status === 'approved' && 'Quién aprobó (cliente)'}
           {statusDialog.target === 'approved' && statusDialog.budget?.status !== 'approved' && 'Aprobar Presupuesto'}
           {statusDialog.target === 'rejected' && 'Rechazar Presupuesto'}
         </DialogTitle>
@@ -2257,20 +2260,30 @@ function BudgetsPageContent() {
                   label="Aprobado por (contacto del cliente)"
                 />
               </Box>
+              {statusDialog.budget?.status !== 'approved' && (
               <Box>
                 <Typography variant="body2" color="text.secondary">
-                  Documento firmado por el cliente (opcional{statusDialog.budget?.status === 'approved' ? ', reemplaza al actual' : ', se puede subir más adelante'}).
+                  Documentos firmados por el cliente (opcionales). Podés elegir <strong>varios a la vez</strong>; también se pueden subir más adelante, con el presupuesto aprobado, desde <strong>Documentos del presupuesto</strong>.
                 </Typography>
                 <Button component="label" variant="outlined" size="small" startIcon={<UploadIcon />} sx={{ mt: 1 }}>
-                  {approvalFile ? approvalFile.name : 'Seleccionar archivo'}
-                  <input type="file" hidden onChange={(e) => setApprovalFile(e.target.files?.[0] || null)} />
+                  {approvalFiles.length > 0 ? 'Cambiar la selección' : 'Seleccionar archivos'}
+                  <input
+                    type="file" hidden multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+                    onChange={(e) => { setApprovalFiles(Array.from(e.target.files || [])); e.target.value = ''; }}
+                  />
                 </Button>
+                {approvalFiles.length > 0 && (
+                  <Stack spacing={0.25} sx={{ mt: 1 }}>
+                    {approvalFiles.map((f, i) => <Typography key={`${f.name}-${i}`} variant="body2" sx={{ wordBreak: 'break-word' }}>• {f.name}</Typography>)}
+                  </Stack>
+                )}
               </Box>
+              )}
             </Stack>
           )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => { setStatusDialog({ open: false, budget: null, target: '' }); setApprovalFile(null); setRejectionReason(''); setApprovedBySupervisorId(''); }}>Cancelar</Button>
+          <Button onClick={() => { setStatusDialog({ open: false, budget: null, target: '' }); setApprovalFiles([]); setRejectionReason(''); setApprovedBySupervisorId(''); }}>Cancelar</Button>
           <Button onClick={handleChangeStatus} variant="contained">Confirmar</Button>
         </DialogActions>
       </AppDialog>
@@ -2377,6 +2390,25 @@ function BudgetsPageContent() {
           <Button onClick={handleConfirmSupervisorQuickAdd} variant="contained">Crear y usar</Button>
         </DialogActions>
       </AppDialog>
+
+      {(() => {
+        const docsBudget = budgets.find((b) => b.id === documentsBudgetId) || null;
+        return (
+          <BudgetDocumentsDialog
+            open={documentsBudgetId !== null}
+            onClose={() => setDocumentsBudgetId(null)}
+            budget={docsBudget}
+            attachments={hasPricesRead ? (docsBudget?.attachments ?? []) : undefined}
+            approvalFiles={docsBudget?.approval_files}
+            canManageAttachments={canManageAttachments}
+            canManageApproval={hasUpdatePermission}
+            onAttachmentsChange={handleAttachmentsChange}
+            onApprovalFilesChange={handleApprovalFilesChange}
+            onEditApprover={docsBudget ? () => { setDocumentsBudgetId(null); handleOpenStatusDialog(docsBudget, 'approved'); } : undefined}
+            onError={setError}
+          />
+        );
+      })()}
 
       <BudgetPreviewDialog
         budget={printBudget}

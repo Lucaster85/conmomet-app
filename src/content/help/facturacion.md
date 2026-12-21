@@ -430,6 +430,36 @@ Para que salga bien, **cargalo antes de emitir**: desde el botón **«+»** de l
 listado de **Presupuestos**. El texto del PDF se arma al emitir, así que las facturas **ya emitidas no cambian**
 si el número se carga después. Si ya escribiste una descripción a mano, se respeta tal cual.
 
+## Documentos del presupuesto desde Facturación
+
+En el encabezado del detalle, al lado de **Ver presupuesto**, el botón **Documentos del presupuesto** (con la cantidad) abre los documentos del presupuesto, divididos en dos:
+
+- **Enviado al cliente:** el presupuesto armado por fuera (Word, Excel, PDF) que se le mandó. Trae precios, así que solo lo ve quien tiene **permiso de precios de presupuestos**; los otros usuarios no ven esta división.
+- **Firmado por el cliente:** lo que el cliente devolvió firmado al aprobar (la aprobación en la que se apoya la facturación). La ve cualquiera que vea Facturación.
+
+Con permiso de modificar presupuestos (y, para la primera división, también el de precios) se pueden **subir más archivos desde acá**, varios a la vez (hasta 10 por vez, de 20 MB cada uno) y también con el presupuesto aprobado. Lo que ya estaba se conserva; borrar solo se puede en la división "Firmado por el cliente" (cualquier estado aprobado) y, en "Enviado al cliente", en Borrador. Es la misma sección que en **Presupuestos** (ver ese tema, "Documentos del presupuesto"); no confundir con **Documentos para facturar** (los de Facturación, ver el tema **Órdenes de compra y cauciones**). Si el presupuesto no tiene documentos que el usuario pueda ver, el botón no aparece.
+
+## Total del presupuesto
+
+En el detalle de cada presupuesto, arriba de las tarjetas de **Materiales** y **Mano de obra**, hay una tarjeta **Total del presupuesto** por moneda (por ejemplo, "Total del presupuesto (ARS)"). Suma materiales y mano de obra, **ya con la bonificación**, y muestra el total neto (con el IVA), lo **facturado** con su porcentaje del total, el **saldo** (con y sin IVA) y una barra. El discriminado de abajo no cambia. Si la moneda tiene un solo concepto, la tarjeta no aparece porque el total sería igual a esa tarjeta.
+
+## Facturar un % del total
+
+Hasta ahora se facturaba **por concepto** (materiales, mano de obra o los dos). Ahora también se puede **facturar un porcentaje del total del presupuesto**, por ejemplo un **anticipo**. Es **una opción más**: facturar solo materiales, o una parte de mano de obra, **sigue igual**.
+
+1. Al armar la factura, en el bloque del presupuesto, tocá **Facturar % del total** (al lado de "Facturar todo el saldo").
+2. Cargá el **% del total** o el **monto**: se calculan entre sí. Arriba ves el total y el saldo del presupuesto. Si existen, aparecen atajos con el **anticipo de la OC** ("Anticipo de la OC 117242: 30%", el que manda porque lo fijó el cliente) y el **anticipo propuesto** en el presupuesto.
+3. Debajo se ve el **reparto** en vivo. Tocá **Aplicar**: reemplaza las líneas de materiales y de mano de obra de ese presupuesto por las del reparto.
+
+**Cómo se reparte:** el porcentaje es **sobre el total** (no sobre el saldo) y se cubre **primero con materiales y después con mano de obra**. Ejemplo: 6 M de materiales + 14 M de mano de obra son 20 M; el **50%** son 10 M: **6 M de materiales y 4 M de mano de obra**. Una segunda factura del **25%** son 5 M y cae **entera en mano de obra**, porque materiales ya no tiene saldo. Si pedís más de lo que queda, avisa el máximo posible ("El % pedido supera el saldo del presupuesto (máximo 20%)").
+
+**Cosas para saber:**
+- Cada concepto sigue siendo **una línea** de la factura, así los saldos, las OC y las notas de crédito funcionan igual. El texto de cada línea cita el porcentaje: "Se factura el 50% del total del presupuesto — materiales — OC 117242 · Pres. cliente …". Se puede editar como cualquier descripción.
+- Si la línea va contra una **OC con monto**, el límite de cada concepto es el menor entre el saldo del presupuesto y el de la OC; si no alcanza, el reparto lo avisa.
+- Si después **tocás a mano el monto o el porcentaje** de una de esas líneas (o quitás una), deja de ser "% del total": se les saca la marca a todas las del presupuesto y quedan como líneas comunes (y el texto vuelve a citar el % de cada concepto). El servidor también lo controla: las líneas marcadas tienen que sumar exactamente ese porcentaje del total.
+- En el registro de facturas, las facturas armadas así llevan el indicador **"50% del total"**. Las notas de crédito **no** heredan la marca.
+- El aviso **"Facturado > avance"** puede aparecer al facturar un anticipo con mano de obra: es correcto, solo informa.
+
 ## Facturar varios presupuestos y OC en una sola factura
 
 Una factura puede cobrar **más de un presupuesto del mismo cliente**, y cada línea puede ir contra una **OC** del cliente.

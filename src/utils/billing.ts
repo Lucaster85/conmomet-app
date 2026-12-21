@@ -206,6 +206,38 @@ export const ivaInfoFromRates = (rates?: number[] | null): { rates: number[]; de
 
 // OC del cliente, cauciones y documentos extra (FLOWS.md §69).
 export const PO_CONCEPT_LABELS = { materials: 'Materiales', labor: 'Mano de obra', all: 'Materiales y mano de obra' } as const;
+/**
+ * "Facturar un % del total del presupuesto" (FLOWS.md §112): reparte lo pedido PRIMERO en materiales y después en mano de obra. Espejo de `splitTotalPercent`
+ * de api_conmomet/services/billingMath.js. El % es sobre el TOTAL (no sobre el saldo); `balances` son los saldos disponibles de cada concepto. Se pasa `percent` o
+ * `amount` y el otro se recalcula. Tira un Error con el mensaje listo para mostrar si no hay importe o si lo pedido supera el saldo.
+ */
+export function splitTotalPercent(
+  { total, balances, percent = null, amount = null }: { total: number; balances: { materials: number; labor: number }; percent?: number | null; amount?: number | null },
+): { total: number; percent: number; amount: number; parts: { materials: number; labor: number } } {
+  const whole = roundMoney(total);
+  if (!(whole > 0.01)) throw new Error('El presupuesto no tiene importe para facturar en esta moneda.');
+  const available = { materials: Math.max(balances.materials || 0, 0), labor: Math.max(balances.labor || 0, 0) };
+  let wanted: number;
+  let pct: number;
+  if ((amount || 0) > 0) {
+    wanted = roundMoney(amount as number);
+    pct = roundPercent((wanted / whole) * 100);
+  } else if ((percent || 0) > 0) {
+    pct = roundPercent(percent as number);
+    wanted = roundMoney((whole * pct) / 100);
+  } else {
+    throw new Error('Indicá el porcentaje o el monto a facturar.');
+  }
+  if (!(wanted > 0)) throw new Error('El monto a facturar es demasiado chico.');
+  const left = roundMoney(available.materials + available.labor);
+  if (wanted > left + 0.01) {
+    throw new Error(`El % pedido supera el saldo del presupuesto (máximo ${roundPercent((left / whole) * 100).toLocaleString('es-AR', { maximumFractionDigits: 4 })}%).`);
+  }
+  const materials = roundMoney(Math.min(wanted, available.materials));
+  const labor = roundMoney(Math.min(wanted - materials, available.labor));
+  return { total: whole, percent: pct, amount: roundMoney(materials + labor), parts: { materials, labor } };
+}
+
 // Condiciones comerciales propuestas / fijadas por la OC (FLOWS.md §110 y §111).
 export const formatAdvance = (value: number | null | undefined): string =>
   (value === null || value === undefined ? '—' : value > 0 ? `${value.toLocaleString('es-AR', { maximumFractionDigits: 2 })}%` : 'Sin anticipo');

@@ -5,7 +5,8 @@ import {
   Alert, Box, Button, Card, CardContent, Chip, Grid, LinearProgress, Link as MuiLink, Paper, Stack, Table,
   TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
 } from '@mui/material';
-import { AddOutlined as AddIcon, ArrowBackOutlined as BackIcon } from '@mui/icons-material';
+import { AddOutlined as AddIcon, ArrowBackOutlined as BackIcon, AttachFileOutlined as AttachIcon } from '@mui/icons-material';
+import BudgetDocumentsDialog from '../../../../components/budgets/BudgetDocumentsDialog';
 import FeedbackModal from '../../../../components/FeedbackModal';
 import GearSpinner from '../../../../components/GearSpinner';
 import BudgetPreviewDialog from '../../../../components/budgets/BudgetPreviewDialog';
@@ -41,6 +42,9 @@ export default function BillingDetailPage() {
   // Emitir es irreversible: además de poder cargar facturas hace falta invoices_emit.
   const canEmit = canWrite && userHasPermission(user, 'invoices_emit');
   const canSeeBudgets = userHasPermission(user, 'budgets_read');
+  // Sumar archivos al presupuesto (en cualquier estado, también aprobado): mismo permiso que en Presupuestos (FLOWS.md §97).
+  const canAttach = userHasPermission(user, 'budgets_update') && userHasPermission(user, 'budget_prices_read');
+  const canManageApproval = userHasPermission(user, 'budgets_update');
   const canSeeProjects = userHasPermission(user, 'projects_read');
 
   const [detail, setDetail] = useState<BudgetBillingDetail | null>(null);
@@ -50,6 +54,8 @@ export default function BillingDetailPage() {
   // Vista del presupuesto sin salir de Facturación (FLOWS.md §98).
   const [previewBudget, setPreviewBudget] = useState<Budget | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
+  // "Documentos del presupuesto" (FLOWS.md §115).
+  const [docsOpen, setDocsOpen] = useState(false);
 
   const [newOpen, setNewOpen] = useState(false);
   const [editInvoice, setEditInvoice] = useState<Invoice | null>(null);
@@ -187,6 +193,7 @@ export default function BillingDetailPage() {
   }
 
   const { budget, billing, hour_buckets: hourBuckets, invoices, iva } = detail;
+  const docsCount = (detail.budget_attachments || []).length + (detail.approval_files || []).length;
   const status = BILLING_STATUS_LABELS[billing.billing_status];
   const progress = billing.project_progress;
   const currencies = CURRENCIES.filter((c) => billing.bases[c].materials.net > 0 || billing.bases[c].labor.net > 0);
@@ -239,6 +246,39 @@ export default function BillingDetailPage() {
                   <Chip size="small" color="warning" label="Facturado > avance" sx={{ mt: 0.5 }} />
                 )}
               </Box>
+            )}
+          </CardContent>
+        </Card>
+      </Grid>
+    );
+  };
+
+  // "Total del presupuesto" por moneda (FLOWS.md §112): materiales + mano de obra juntos, arriba del discriminado. Si la moneda tiene un solo concepto, el total sería
+  // igual a esa tarjeta y no se repite.
+  const totalCard = (currency: BudgetCurrency) => {
+    if (billing.bases[currency].materials.net <= 0 || billing.bases[currency].labor.net <= 0) return null;
+    const totals = billing.totals?.[currency];
+    if (!totals) return null;
+    return (
+      <Grid size={{ xs: 12 }} key={`${currency}-total`}>
+        <Card sx={{ borderRadius: 2, borderLeft: 4, borderColor: 'primary.main' }}>
+          <CardContent>
+            <Box display="flex" justifyContent="space-between" alignItems="center" mb={0.5}>
+              <Typography variant="subtitle1" fontWeight={700}>Total del presupuesto ({currency})</Typography>
+              {totals.balance <= 0.01 && <Chip size="small" color="success" label="Todo facturado" />}
+            </Box>
+            <Typography variant="body2" color="text.secondary">
+              Materiales + mano de obra: <strong>{formatMoney(totals.base, currency)}</strong> + IVA {formatPercent(iva.default_rate)} ({formatMoney(ivaOf(totals.base, iva.default_rate), currency)})
+            </Typography>
+            <LinearProgress variant="determinate" value={Math.min(totals.billed_percent, 100)} sx={{ height: 8, borderRadius: 4, my: 1.5 }} />
+            <Box display="flex" justifyContent="space-between" flexWrap="wrap" gap={1}>
+              <Typography variant="body2">Facturado: <strong>{formatMoney(totals.billed, currency)}</strong> ({formatPercent(totals.billed_percent)} del total)</Typography>
+              <Typography variant="body2">Saldo: <strong>{formatMoney(totals.balance, currency)}</strong></Typography>
+            </Box>
+            {totals.balance > 0.01 && (
+              <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+                Saldo con IVA: {formatMoney(totals.balance + ivaOf(totals.balance, iva.default_rate), currency)}
+              </Typography>
             )}
           </CardContent>
         </Card>
@@ -299,6 +339,12 @@ export default function BillingDetailPage() {
                 {loadingPreview && <GearSpinner size={14} />}
               </Box>
             )}
+            {/* Todos los documentos del presupuesto en un solo lugar, divididos en "Enviado al cliente" y "Firmado por el cliente" (FLOWS.md §115). */}
+            {(detail.budget_attachments !== undefined || (detail.approval_files || []).length > 0) && (
+              <Button size="small" variant="outlined" startIcon={<AttachIcon fontSize="small" />} onClick={() => setDocsOpen(true)}>
+                Documentos del presupuesto{docsCount > 0 ? ` (${docsCount})` : ''}
+              </Button>
+            )}
           </Box>
         </Box>
         {canWrite && (
@@ -316,7 +362,7 @@ export default function BillingDetailPage() {
 
       {/* Un bloque por moneda y concepto */}
       <Grid container spacing={2} sx={{ mb: 3 }}>
-        {currencies.flatMap((c) => [conceptCard(c, 'materials'), conceptCard(c, 'labor')])}
+        {currencies.flatMap((c) => [totalCard(c), conceptCard(c, 'materials'), conceptCard(c, 'labor')])}
       </Grid>
 
       {(billing.adjustments.ARS > 0 || billing.adjustments.USD > 0) && (
@@ -400,6 +446,18 @@ export default function BillingDetailPage() {
       />
 
       <InvoiceViewDialog invoice={viewInvoice} onClose={() => setViewInvoice(null)} />
+      <BudgetDocumentsDialog
+        open={docsOpen}
+        onClose={() => setDocsOpen(false)}
+        budget={{ id: budget.id, number: budget.number, status: budget.status as 'draft' | 'sent' | 'approved' | 'rejected' }}
+        attachments={detail.budget_attachments}
+        approvalFiles={detail.approval_files}
+        canManageAttachments={canAttach}
+        canManageApproval={canManageApproval}
+        onAttachmentsChange={(_id, files) => setDetail((d) => (d ? { ...d, budget_attachments: files } : d))}
+        onApprovalFilesChange={(_id, files) => setDetail((d) => (d ? { ...d, approval_files: files } : d))}
+        onError={setError}
+      />
       <BudgetPreviewDialog budget={previewBudget} onClose={() => setPreviewBudget(null)} onError={setError} readOnly />
       <PayInvoiceDialog invoice={payTarget} onClose={() => setPayTarget(null)} onDone={() => handleSaved('Factura marcada como cobrada')} />
       <CancelInvoiceDialog invoice={cancelTarget} onClose={() => setCancelTarget(null)} onDone={() => handleSaved('Factura anulada')} />

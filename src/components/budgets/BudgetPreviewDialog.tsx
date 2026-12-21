@@ -11,7 +11,7 @@ import AppDialog from '../common/AppDialog';
 import GearSpinner from '../GearSpinner';
 import TotalWithTax from './TotalWithTax';
 import BudgetHistoryPanel from './BudgetHistoryPanel';
-import BudgetAttachmentsSection from './BudgetAttachmentsSection';
+import BudgetDocumentsPanel from './BudgetDocumentsPanel';
 import { EnvironmentPrintNotice } from '../layout/EnvironmentBadge';
 import { useAppEnvironment } from '../EnvironmentProvider';
 import { Budget, BudgetService } from '../../utils/api';
@@ -283,15 +283,18 @@ export default function BudgetPreviewDialog({
             hace falta la clase explícita, no alcanza con la ubicación. Visible aunque no se
             tenga permiso de edición — es justo el caso de quien solo puede Ver (ver
             FLOWS.md §35). */}
-        {printBudget && hasPricesRead && (
+        {printBudget && (hasPricesRead || printBudget.status === 'approved') && (
           <Box className="no-print" sx={{ mt: 3 }}>
-            <BudgetAttachmentsSection
-              key={printBudget.id}
+            <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1 }}>Documentos del presupuesto</Typography>
+            <BudgetDocumentsPanel
               budgetId={printBudget.id}
-              isDraft={printBudget.status === 'draft'}
-              attachments={printBudget.attachments}
-              canManage={canManageAttachments}
-              onChange={(list) => onBudgetChange?.(printBudget.id, { attachments: list })}
+              status={printBudget.status}
+              attachments={hasPricesRead ? (printBudget.attachments ?? []) : undefined}
+              approvalFiles={printBudget.approval_files}
+              canManageAttachments={canManageAttachments}
+              canManageApproval={!readOnly && hasUpdatePermission}
+              onAttachmentsChange={(list) => onBudgetChange?.(printBudget.id, { attachments: list })}
+              onApprovalFilesChange={(list) => onBudgetChange?.(printBudget.id, { approval_files: list })}
               onError={onError}
             />
           </Box>

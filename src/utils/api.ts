@@ -1962,6 +1962,17 @@ export interface BudgetAttachment {
   uploader?: { id: number; name: string; lastname: string } | null;
 }
 
+// Documento firmado por el cliente al aprobar un presupuesto (FLOWS.md §114). Puede haber varios y se suman con el presupuesto aprobado.
+export interface BudgetApprovalFile {
+  id: number;
+  file_url: string;
+  file_name: string | null;
+  mime_type: string | null;
+  size_bytes: number | null;
+  createdAt: string;
+  uploader?: { id: number; name: string; lastname: string } | null;
+}
+
 export interface Budget {
   id: number;
   // Solo con budget_prices_read.
@@ -2004,7 +2015,10 @@ export interface Budget {
   rejected_at?: string;
   rejection_reason?: string;
   approved_by?: number;
+  // LEGADO (el documento firmado de antes de §114): usar `approval_files`.
   approved_document_url?: string;
+  // Documentos firmados por el cliente (FLOWS.md §114).
+  approval_files?: BudgetApprovalFile[];
   approved_by_supervisor_id?: number;
   created_by: number;
   // Pedido de Cotización que originó este presupuesto (opcional — ver utils/api.ts#QuoteRequest)
@@ -2234,11 +2248,12 @@ export class BudgetService {
     }
   }
 
-  static async changeStatus(id: number, status: string, options?: { rejection_reason?: string; file?: File; approved_by_supervisor_id?: number; client_budget_number?: string }): Promise<Budget> {
+  // Con `files` (documentos firmados, varios) al aprobar, o al volver a aprobar uno ya aprobado para sumar más. Devuelve los avisos de lo que no se pudo subir.
+  static async changeStatus(id: number, status: string, options?: { rejection_reason?: string; files?: File[]; approved_by_supervisor_id?: number; client_budget_number?: string }): Promise<Budget & { warnings: string[] }> {
     const formData = new FormData();
     formData.append('status', status);
     if (options?.rejection_reason) formData.append('rejection_reason', options.rejection_reason);
-    if (options?.file) formData.append('file', options.file);
+    (options?.files || []).forEach((file) => formData.append('files', file));
     if (options?.approved_by_supervisor_id) formData.append('approved_by_supervisor_id', String(options.approved_by_supervisor_id));
     if (options?.client_budget_number?.trim()) formData.append('client_budget_number', options.client_budget_number.trim());
 
@@ -2255,7 +2270,33 @@ export class BudgetService {
       throw new Error(error.error || 'Error al cambiar el estado del presupuesto');
     }
     const data = await response.json();
-    return data.data;
+    return { ...data.data, warnings: data.warnings || [] };
+  }
+
+  // Documentos firmados por el cliente (FLOWS.md §114): se suman (varios a la vez) y se borran con el presupuesto aprobado.
+  static async addApprovalFiles(id: number, files: File[]): Promise<{ data: BudgetApprovalFile[]; warnings: string[] }> {
+    const formData = new FormData();
+    files.forEach((file) => formData.append('files', file));
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/budgets/${id}/approval-files`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'SKIP_MULTIPART_HEADER' },
+      body: formData,
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Error al subir los documentos');
+    }
+    const body = await response.json();
+    return { data: body.data || [], warnings: body.warnings || [] };
+  }
+
+  static async removeApprovalFile(id: number, fileId: number): Promise<BudgetApprovalFile[]> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/budgets/${id}/approval-files/${fileId}`, { method: 'DELETE' });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Error al borrar el documento');
+    }
+    return (await response.json()).data || [];
   }
 
   static async generateProject(id: number): Promise<Budget> {
@@ -5694,6 +5735,8 @@ export interface InvoiceLine {
   adjustment_type_name?: string | null;
   adjustment_percent?: number | null;
   adjustment_base_amount?: number | null;
+  // Solo en las líneas que salieron de "Facturar % del total" (FLOWS.md §112): ese %. `percent` sigue siendo el de su concepto.
+  total_percent?: number | null;
   // Solo en una nota de crédito: la línea de la factura original que acredita.
   credits_line_id?: number | null;
   // Solo en las líneas de una factura emitida: neto ya acreditado por notas (los borradores también cuentan: reservan lo que acreditan).
@@ -5899,6 +5942,8 @@ export interface BudgetBillingSummary {
   real_progress: RealProgress | null;
   overbilled_vs_real: boolean;
   balances: BillingByCurrency<number>;
+  // Total del presupuesto por moneda (materiales + mano de obra, netos con bonificación): lo que sale en la tarjeta "Total del presupuesto" y la base de "Facturar % del total" (FLOWS.md §112).
+  totals: Record<BudgetCurrency, { base: number; billed: number; balance: number; billed_percent: number }>;
   billed_percent: BillingByCurrency<number>;
   covered_by_reserved: BillingByCurrency<boolean>;
   has_balance: boolean;
@@ -6133,6 +6178,10 @@ export interface BudgetPurchaseOrderSummary { active_count: number; numbers: str
 
 export interface BudgetBillingDetail {
   budget: Omit<BillableBudget, 'billing'>;
+  // Archivos del presupuesto (FLOWS.md §97), solo con budget_prices_read.
+  budget_attachments?: BudgetAttachment[];
+  // Documentos firmados por el cliente (FLOWS.md §114).
+  approval_files?: BudgetApprovalFile[];
   billing: BudgetBillingSummary;
   hour_buckets: HourBucket[];
   invoices: Invoice[];
@@ -6154,6 +6203,8 @@ export interface InvoiceLineInput {
   // Línea de ajuste: la línea de la factura original que se ajusta y el índice.
   adjusts_line_id?: number;
   adjustment_type?: AdjustmentType;
+  // "Facturar % del total" (FLOWS.md §112): el servidor verifica que las líneas del presupuesto sumen ese % de su total.
+  total_percent?: number | null;
   budget_id?: number;
   purchase_order_id?: number | null;
   // Nota de crédito: la línea de la factura original que se acredita (el monto o el porcentaje es sobre esa línea).
