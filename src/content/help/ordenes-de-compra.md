@@ -12,13 +12,13 @@ La OC es **opcional**: hay clientes que no la emiten, y se puede facturar igual.
 
 1. Entrá a **Facturación** y abrí el presupuesto (tocá su fila).
 2. En **Órdenes de compra del cliente**, tocá **Cargar OC**.
-3. Completá el **número** y la **fecha** (lo único obligatorio). Si querés, también el **concepto** (materiales, mano de obra o ambos), la **moneda**, el **monto**, las **condiciones de pago**, y si la OC admite **ajuste de precios** (con su índice: IPC, UOCRA u otro).
+3. Completá el **número** y la **fecha** (lo único obligatorio). Si querés, también el **concepto** (materiales, mano de obra o ambos), la **moneda**, el **monto**, las **condiciones de pago**, y si la OC admite **ajuste de precios** (con su índice, que se elige de la lista de **tipos de actualización**: IPC INDEC, UOCRA, Otro y los que se hayan agregado).
 4. Si la OC del cliente viene dividida en **posiciones**, cargalas con **Agregar posición** (número, descripción y monto, todo libre).
 5. Podés **adjuntar archivos** (PDF, imágenes, Word o Excel; hasta 10 por vez, de 20 MB cada uno).
 
 Un presupuesto puede tener **más de una OC vigente**. No puede haber dos vigentes con el mismo número en el mismo presupuesto.
 
-**Ajuste de precios:** si la OC lo admite (con su índice), las facturas contra esa OC se pueden ajustar después (ver el tema **Facturación**, "Ajustes de precio"). Una OC que no lo admite bloquea el ajuste de sus líneas.
+**Ajuste de precios:** el **índice** de la OC sale de la lista de **tipos de actualización** que se administra en **Configuración General → Tipos de actualización** (ver el tema **Facturación**, sección "Tipos de actualización", para agregar uno nuevo, como "Dólar", o desactivar uno). Si un tipo se desactiva después, las OC que ya lo tenían lo siguen mostrando y se pueden seguir editando con él. Si la OC lo admite (con su índice), las facturas contra esa OC se pueden ajustar después (ver el tema **Facturación**, "Ajustes de precio"). Una OC que no lo admite bloquea el ajuste de sus líneas.
 
 **Sin monto:** si dejás el monto vacío, la OC queda **solo de referencia**: sirve para tenerla a mano y nombrarla en las facturas, pero no se compara contra nada.
 

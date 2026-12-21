@@ -5475,6 +5475,38 @@ export class SystemSettingService {
   }
 }
 
+// Tipos de actualización de precios (FLOWS.md §109): catálogo configurable que comparten la OC y los ajustes. Se referencian por `key`.
+export interface AdjustmentTypeRecord {
+  id: number;
+  key: string;
+  name: string;
+  active: boolean;
+  is_system: boolean;
+  sort_order: number;
+}
+
+export class AdjustmentTypeService {
+  /** `includeInactive`: también los desactivados (para mostrar el nombre de lo que ya los usa y para la pantalla de administración). */
+  static async list(includeInactive = false): Promise<AdjustmentTypeRecord[]> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/adjustment-types${includeInactive ? '?include_inactive=1' : ''}`);
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Error al obtener los tipos de actualización');
+    const data = await response.json();
+    return data.data || [];
+  }
+
+  static async create(body: { name: string; sort_order?: number }): Promise<AdjustmentTypeRecord> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/adjustment-types`, { method: 'POST', body: JSON.stringify(body) });
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Error al crear el tipo de actualización');
+    return (await response.json()).data;
+  }
+
+  static async update(id: number, body: { name?: string; sort_order?: number; active?: boolean }): Promise<AdjustmentTypeRecord> {
+    const response = await TokenManager.authenticatedFetch(`${API_BASE_URL}/adjustment-types/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'Error al actualizar el tipo de actualización');
+    return (await response.json()).data;
+  }
+}
+
 // --- DATOS DE MI EMPRESA + ARCA (PLAN_ARCA.md §3.0, FLOWS.md §64) ---
 export type CompanyVatCondition = 'responsable_inscripto' | 'monotributo' | 'exento';
 export type FceTransferOption = 'SCA' | 'ADC';
@@ -5624,7 +5656,8 @@ export type InvoiceSource = 'manual' | 'arca';
 // Factura o sus notas: una nota de crédito acredita (anula total o parcialmente) una factura emitida y una de débito suma un cargo.
 export type InvoiceKind = 'invoice' | 'credit_note' | 'debit_note';
 export type InvoiceConcept = 'materials' | 'labor' | 'other' | 'adjustment' | 'oca';
-export type AdjustmentType = 'ipc_indec' | 'uocra' | 'other';
+// Clave de un tipo del catálogo AdjustmentTypes (FLOWS.md §109): 'ipc_indec', 'uocra', 'other' y los que se agreguen en Configuración General.
+export type AdjustmentType = string;
 // Los conceptos que se cargan en el armado de una factura (el de ajuste solo existe en las facturas de ajuste).
 export type EditableInvoiceConcept = Exclude<InvoiceConcept, 'adjustment' | 'oca'>;
 export type BillingStatus = 'unbilled' | 'partial' | 'billed' | 'billed_and_paid';
@@ -5641,10 +5674,11 @@ export interface InvoiceLine {
   // El avance real que factura la línea (opcional).
   progress_entry_id?: number | null;
   progressEntry?: { id: number; percent: number; date: string; source: ProgressSource; certificate_number: string | null; status: ProgressCertificateStatus | null } | null;
-  purchaseOrder?: { id: number; number: string; allows_adjustment?: boolean; adjustment_type?: AdjustmentType; adjustment_notes?: string | null } | null;
+  purchaseOrder?: { id: number; number: string; allows_adjustment?: boolean; adjustment_type?: AdjustmentType; adjustment_type_name?: string | null; adjustment_notes?: string | null } | null;
   // Solo en líneas de ajuste (FLOWS.md §71): la línea de la original que ajustan, el índice, el % y la base sobre la que se calculó.
   adjusts_line_id?: number | null;
   adjustment_type?: AdjustmentType | null;
+  adjustment_type_name?: string | null;
   adjustment_percent?: number | null;
   adjustment_base_amount?: number | null;
   // Solo en una nota de crédito: la línea de la factura original que acredita.
@@ -5895,7 +5929,7 @@ export interface HourBucket { budget_item_type_id: number | null; item_type_name
 
 // OC del cliente, cauciones y documentos extra del presupuesto (FLOWS.md §69).
 export type PurchaseOrderConcept = 'materials' | 'labor' | 'all';
-export type PurchaseOrderAdjustmentType = 'ipc_indec' | 'uocra' | 'other';
+export type PurchaseOrderAdjustmentType = AdjustmentType;
 export type PurchaseOrderStatus = 'active' | 'rejected' | 'replaced';
 export type SuretyBondPurpose = 'advance_payment' | 'other';
 export type SuretyBondStatus = 'released' | 'no_expiration' | 'expired' | 'expiring_soon' | 'active';
@@ -5926,6 +5960,8 @@ export interface PurchaseOrder {
   payment_terms: string | null;
   allows_adjustment: boolean;
   adjustment_type: PurchaseOrderAdjustmentType;
+  // Nombre del tipo según el catálogo (FLOWS.md §109).
+  adjustment_type_name?: string | null;
   adjustment_notes: string | null;
   status: PurchaseOrderStatus;
   // Lo facturado contra la OC y su saldo (null si no tiene monto).

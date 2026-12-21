@@ -325,6 +325,17 @@ alícuota que usó.
 
 Un cobro **"Sin factura"** no lleva IVA (ver más abajo).
 
+## Tipos de actualización
+
+Cuando una OC admite **ajuste de precios**, o cuando se crea un **ajuste** sobre una factura, se elige **cómo se actualiza** el precio: IPC INDEC, UOCRA, Otro, y los que se agreguen. Esa lista se administra en **Configuración General → Tipos de actualización** (hace falta el permiso de configuración del sistema; cualquiera puede elegir un tipo en una OC o un ajuste).
+
+- **Agregar uno nuevo** (por ejemplo, "Dólar"): tocá **Agregar**, escribí el nombre y guardá. Queda disponible enseguida en la OC y en los ajustes. El **orden** define cómo se ofrecen (los números más chicos primero; vacío = al final).
+- **Cambiar el nombre**: con el lápiz. Se actualiza en todos lados, también en lo ya cargado.
+- **Desactivar en lugar de borrar**: un tipo no se borra. Si lo desactivás deja de ofrecerse en OC y ajustes **nuevos**, pero lo que ya lo usa lo sigue mostrando con su nombre (y una OC o un ajuste en borrador que ya lo tenían pueden conservarlo al editarse). Se puede volver a activar cuando haga falta.
+- **Los tres del sistema** (IPC INDEC, UOCRA y Otro) vienen con la app: se pueden renombrar y reordenar, pero **no desactivar**. IPC INDEC es el que se usa cuando no se elige ninguno y el que aplica la calculadora del IPC.
+
+El tipo es **informativo**: indica con qué índice se acordó actualizar, pero la app no calcula el ajuste por sí sola (salvo la calculadora del IPC del INDEC, ver "Ajustes de precio"). El monto de cada ajuste se carga a mano.
+
 ## Marcar como cobrada, corregir y anular
 
 Una factura recién cargada queda **Pendiente de cobro**.
@@ -450,7 +461,7 @@ Cuando el precio de lo facturado se ajusta por un índice, el ajuste **se factur
 
 1. En el listado, en una factura **ya emitida por ARCA**, tocá **Crear ajuste** (el ícono de la flecha hacia arriba).
 2. Tildá las **líneas que se ajustan**. Solo se ajustan materiales y mano de obra; si la línea es de una OC, la OC tiene que **admitir ajuste de precios** (se marca al cargar la OC). Sin OC, se puede.
-3. Para cada línea elegí el **índice** (IPC INDEC, UOCRA u otro) y cargá el **porcentaje** o el **monto**. La base es lo que queda de la línea después de las notas de crédito. Por ejemplo, 20% de $1.000.000 es una factura de $200.000.
+3. Para cada línea elegí el **índice** (IPC INDEC, UOCRA, Otro o cualquiera de los que se agregaron en **Configuración General → Tipos de actualización**; ver esa sección) y cargá el **porcentaje** o el **monto**. La base es lo que queda de la línea después de las notas de crédito. Por ejemplo, 20% de $1.000.000 es una factura de $200.000.
 4. Indicá la fecha, el punto de venta, el vencimiento y, si querés, el **período** (sale en la descripción: "Ajuste IPC INDEC (Octubre 2026) s/ Factura A 0003-00000123 – OC … – Pres. cliente …"). La **descripción de cada línea viene precargada** con ese texto y es editable (se actualiza sola si cambiás el índice o el período y no la tocaste; **Restaurar texto estándar** vuelve al original).
 5. Se guarda como **borrador** y se emite desde el listado, igual que cualquier factura.
 

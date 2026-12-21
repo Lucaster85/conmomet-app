@@ -384,7 +384,8 @@ export const HELP_TOPICS: HelpTopic[] = [
       'facturar oca', 'facturar ocas', 'ocas por facturar', 'oca facturada', 'hora hombre', 'remito de horas', 'horas de grua', 'horas de grúa',
       'diferencia de cambio', 'nota por diferencia de cambio', 'dolar', 'dólar', 'cotizacion nueva', 'cotización nueva', 'ipc indec', 'calcular ipc',
       'avance real', 'avance real de obra', 'certificado', 'certificado de avance', 'facturado mayor al avance', 'avance de obra',
-      'ajuste', 'ajustes', 'ajuste de precio', 'crear ajuste', 'ipc', 'uocra', 'factura de ajuste', 'actualizacion de precio', 'actualización de precio',
+      'ajuste', 'ajustes', 'ajuste de precio', 'crear ajuste', 'ipc', 'uocra', 'tipos de actualizacion', 'tipos de actualización', 'tipo de actualizacion', 'tipo de actualización',
+      'agregar tipo de actualizacion', 'agregar tipo de actualización', 'actualizacion', 'actualización', 'indice de ajuste', 'índice de ajuste', 'configuracion general', 'configuración general', 'factura de ajuste', 'actualizacion de precio', 'actualización de precio',
       'seguimiento de fce', 'aceptación', 'aceptacion', 'aceptada', 'aceptada tácitamente', 'tácita', 'tacita', 'rechazada por el cliente', 'wsfecred', 'sincronizar', 'sincronizar con arca',
       'adc', 'sca', 'cuenta corriente', 'saldo', 'pestaña fce', 'vence la aceptación', 'nota de crédito de anulación', 'informada al adc',
     ],
@@ -398,6 +399,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     keywords: [
       'oc', 'orden de compra', 'ordenes de compra', 'órdenes de compra', 'oc del cliente', 'sin oc', 'no lleva oc',
       'presupuesto sin oc', 'posiciones', 'reemplazar oc', 'rechazar oc', 'ajuste de precios', 'ipc', 'uocra',
+      'tipos de actualizacion', 'tipos de actualización', 'actualizacion de precios', 'actualización de precios', 'indice de ajuste', 'índice de ajuste', 'dolar', 'dólar',
       'caucion', 'caución', 'seguro de caucion', 'seguro de caución', 'poliza', 'póliza', 'aseguradora',
       'vencimiento de caucion', 'vencimiento de caución', 'anticipo', 'liberada', 'documentos para facturar',
       'adjuntar', 'contrato',

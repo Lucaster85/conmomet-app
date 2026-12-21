@@ -10,7 +10,8 @@ import DateField from '../DateField';
 import {
   BudgetCurrency, PurchaseOrder, PurchaseOrderAdjustmentType, PurchaseOrderConcept, PurchaseOrderInput, BillingDocsService,
 } from '../../utils/api';
-import { BILLING_FILE_ACCEPT, PO_ADJUSTMENT_LABELS, PO_CONCEPT_LABELS, todayISO, validateBillingFiles } from '../../utils/billing';
+import { selectableAdjustmentTypes, useAdjustmentTypes } from '../../utils/useAdjustmentTypes';
+import { BILLING_FILE_ACCEPT, PO_CONCEPT_LABELS, todayISO, validateBillingFiles } from '../../utils/billing';
 
 export type PurchaseOrderDialogMode =
   | { kind: 'create' }
@@ -41,6 +42,8 @@ export default function PurchaseOrderDialog({ open, onClose, budgetId, budgetCur
   const [paymentTerms, setPaymentTerms] = useState('');
   const [allowsAdjustment, setAllowsAdjustment] = useState(false);
   const [adjustmentType, setAdjustmentType] = useState<PurchaseOrderAdjustmentType>('ipc_indec');
+  // Los tipos salen del catálogo de Configuración General (FLOWS.md §109); uno desactivado se sigue mostrando si la OC ya lo tenía.
+  const { types: adjustmentTypes } = useAdjustmentTypes();
   const [adjustmentNotes, setAdjustmentNotes] = useState('');
   const [items, setItems] = useState<ItemRow[]>([]);
   const [files, setFiles] = useState<File[]>([]);
@@ -152,8 +155,10 @@ export default function PurchaseOrderDialog({ open, onClose, budgetId, budgetCur
             <FormControlLabel control={<Switch checked={allowsAdjustment} onChange={(e) => setAllowsAdjustment(e.target.checked)} />} label="La OC admite ajuste de precios" />
             {allowsAdjustment && (
               <Box display="grid" gridTemplateColumns={{ xs: '1fr', sm: '220px 1fr' }} gap={2} mt={1}>
-                <TextField select label="Índice de ajuste" value={adjustmentType} onChange={(e) => setAdjustmentType(e.target.value as PurchaseOrderAdjustmentType)}>
-                  {Object.entries(PO_ADJUSTMENT_LABELS).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
+                <TextField select label="Índice de ajuste" value={adjustmentType} onChange={(e) => setAdjustmentType(e.target.value)}>
+                  {selectableAdjustmentTypes(adjustmentTypes, source?.adjustment_type ?? adjustmentType).map((t) => (
+                    <MenuItem key={t.key} value={t.key}>{t.name}{t.active ? '' : ' (desactivado)'}</MenuItem>
+                  ))}
                 </TextField>
                 <TextField label="Notas del ajuste (opcional)" value={adjustmentNotes} onChange={(e) => setAdjustmentNotes(e.target.value)} fullWidth />
               </Box>

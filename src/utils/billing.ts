@@ -195,7 +195,7 @@ export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, { label: string; color
 };
 
 export const CONCEPT_LABELS = { materials: 'Materiales', labor: 'Mano de obra', other: 'Otro', adjustment: 'Ajuste', oca: 'OCA' } as const;
-export const ADJUSTMENT_TYPE_LABELS = { ipc_indec: 'IPC (INDEC)', uocra: 'UOCRA', other: 'Otro índice' } as const;
+// Los nombres de los tipos de actualización salen del catálogo (utils/useAdjustmentTypes.ts, FLOWS.md §109), no de un mapa fijo.
 
 // Alícuotas de IVA configuradas (Configuración General). El 21% es el valor por defecto si está en
 // la lista; si no, la primera.
@@ -206,7 +206,6 @@ export const ivaInfoFromRates = (rates?: number[] | null): { rates: number[]; de
 
 // OC del cliente, cauciones y documentos extra (FLOWS.md §69).
 export const PO_CONCEPT_LABELS = { materials: 'Materiales', labor: 'Mano de obra', all: 'Materiales y mano de obra' } as const;
-export const PO_ADJUSTMENT_LABELS = { ipc_indec: 'IPC (INDEC)', uocra: 'UOCRA', other: 'Otro índice' } as const;
 export const PO_STATUS_LABELS = {
   active: { label: 'Vigente', color: 'success' },
   rejected: { label: 'Rechazada', color: 'error' },

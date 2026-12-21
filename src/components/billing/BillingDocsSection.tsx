@@ -12,7 +12,7 @@ import {
   BillingDocsService, BillingStoredFile, BudgetBillingDetail, BudgetBillingFile, PurchaseOrder, SuretyBond,
 } from '../../utils/api';
 import {
-  BILLING_FILE_ACCEPT, bondDaysLabel, BOND_PURPOSE_LABELS, BOND_STATUS_LABELS, formatDate, formatMoney, PO_ADJUSTMENT_LABELS, PO_CONCEPT_LABELS,
+  BILLING_FILE_ACCEPT, bondDaysLabel, BOND_PURPOSE_LABELS, BOND_STATUS_LABELS, formatDate, formatMoney, PO_CONCEPT_LABELS,
   PO_STATUS_LABELS, validateBillingFiles,
 } from '../../utils/billing';
 import PurchaseOrderDialog, { PurchaseOrderDialogMode } from './PurchaseOrderDialog';
@@ -132,7 +132,7 @@ export default function BillingDocsSection({ detail, canWrite, canUpdate, canDel
         {order.payment_terms && <Typography variant="body2" sx={{ mt: 1 }}><strong>Condiciones de pago:</strong> {order.payment_terms}</Typography>}
         {order.allows_adjustment && (
           <Typography variant="body2" sx={{ mt: 0.5 }}>
-            <strong>Ajuste de precios:</strong> {PO_ADJUSTMENT_LABELS[order.adjustment_type]}{order.adjustment_notes ? ` · ${order.adjustment_notes}` : ''}
+            <strong>Ajuste de precios:</strong> {order.adjustment_type_name || order.adjustment_type}{order.adjustment_notes ? ` · ${order.adjustment_notes}` : ''}
           </Typography>
         )}
         {order.items.length > 0 && (
