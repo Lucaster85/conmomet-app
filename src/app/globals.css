@@ -126,17 +126,6 @@ html {
     transform: translateX(1600px) scaleX(-1);
   }
 }
-/* Halo detrás del bloque de texto del hero: casi liso en el centro y se desvanece hacia los bordes */
-.hero-halo {
-  position: absolute;
-  inset: -3rem -5rem;
-  background: radial-gradient(
-    ellipse closest-side,
-    color-mix(in srgb, var(--pub-bg) 88%, transparent) 55%,
-    transparent 100%
-  );
-  pointer-events: none;
-}
 /* La misma flotación, solo desde desktop (el carrusel de la portada no flota en el celular) */
 @media (min-width: 1024px) {
   .float-slow-lg {
