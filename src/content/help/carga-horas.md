@@ -34,7 +34,8 @@ Al abrir **"Nuevo Registro"** hay dos modos:
 - **Concepto** (opcional): si el empleado tiene una tarifa especial configurada para ese
   concepto, ese bloque se paga con esa tarifa en vez de la general. Si el concepto es de
   **horas de grúa**, se habilita (y se vuelve obligatorio) elegir la **Grúa / Vehículo**
-  correspondiente.
+  correspondiente. Si además elegís el **proyecto**, ese vehículo aparece en **Vehículos utilizados** del proyecto o
+  adicional (ver el tema **Proyectos**).
 - **Planta / Proyecto**: opcional. Al elegir un proyecto se habilita elegir el **Supervisor**
   del cliente que corresponde a esas horas, y un selector de **Rubro** (ver abajo). Los **adicionales**
   (ver el tema **Adicionales**) aparecen en este selector como cualquier proyecto, con el formato

@@ -856,6 +856,17 @@ export interface HourBucket {
   counts_in_total?: boolean;
 }
 
+// Vehículo utilizado en un proyecto según las horas aprobadas de Carga de Horas (FLOWS.md §118).
+export interface VehicleUsage {
+  vehicle: { id: number; brand: string | null; model: string | null; plate: string; type: string; deleted: boolean };
+  // Horas de USO del vehículo: si dos empleados cargan el mismo a la misma hora, cuentan una sola vez.
+  hours: number;
+  days: number;
+  first_date: string;
+  last_date: string;
+  projects: { id: number; code: string }[];
+}
+
 export interface Project {
   id: number;
   name: string;
@@ -871,6 +882,9 @@ export interface Project {
   budgeted_hours_total?: number;
   consumed_hours_own?: number;
   consumed_hours_total?: number;
+  // Solo en el detalle. `_total` incluye a los adicionales; la ficha de un adicional trae solo `_own`.
+  vehicle_usage_own?: VehicleUsage[];
+  vehicle_usage_total?: VehicleUsage[];
   consumed_cost_labor?: number;
   status: 'draft' | 'active' | 'paused' | 'completed' | 'cancelled';
   start_date?: string;

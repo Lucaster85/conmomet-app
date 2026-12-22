@@ -260,6 +260,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Gestión de Clientes',
     title: 'Proyectos',
     keywords: [
+      'vehiculos utilizados', 'vehículos utilizados', 'grua utilizada', 'grúa utilizada', 'horas de grua', 'horas de grúa',
       'proyecto', 'proyectos', 'subproyecto', 'subproyectos', 'supervisor', 'supervisores',
       'presupuesto', 'obra', 'completado', 'cancelado', 'terminado', 'terminados',
       'ver terminados', 'no aparece',
@@ -326,6 +327,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     category: 'Gestión de Clientes',
     title: 'Adicionales',
     keywords: [
+      'vehiculos utilizados', 'vehículos utilizados', 'grua utilizada', 'grúa utilizada', 'horas de grua', 'horas de grúa',
       'adicional', 'adicionales', 'urgente', 'urgencia', 'proyecto padre', 'padre', 'subproyecto',
       'codigo', 'código', 'a-2026', 'materiales', 'presupuesto rechazado', 'rechazo',
       'nuevo presupuesto', 'historial de presupuestos', 'sin pedido de cotizacion',

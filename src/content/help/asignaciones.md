@@ -3,6 +3,9 @@
 Es la pantalla donde se entrega y devuelve tanto **herramientas** como **grúas/vehículos** — es
 una sola pantalla para los dos tipos de activo. Se ubica en **Pañol → Asignaciones**.
 
+**Asignado no es lo mismo que utilizado**: acá se registra a quién y a qué proyecto se **entregó** un vehículo. Qué vehículos
+se **usaron** en un proyecto sale de la Carga de Horas y se ve en la pestaña **Pañol** del proyecto (ver el tema **Proyectos**).
+
 ## Crear una asignación
 
 Con el botón **"Nueva Asignación"**:

@@ -117,6 +117,25 @@ Cada proyecto tiene una pestaña **Seguimiento**, donde se van dejando notas de 
 autor** (y fotos opcionales): qué se compró, qué se hizo. Se carga igual desde el celular que desde la
 computadora. Es un registro de solo agregar. Ver el tema **Seguimiento de proyectos y adicionales**.
 
+## Vehículos utilizados
+
+En la pestaña **Pañol** de la ficha del proyecto, el primer sector muestra **qué grúas y vehículos se usaron**. No hay que
+cargar nada ahí: sale solo de la **Carga de Horas**, de los registros **aprobados** que tienen una grúa/vehículo elegido
+(los de concepto de horas de grúa). Por cada vehículo se ven las **horas de uso**, la cantidad de **días** y el **primer y
+último uso**.
+
+- **Horas de uso** son las del vehículo, no las de las personas: si dos empleados cargan la misma grúa de 7 a 16, son
+  **9 horas** de grúa, no 18. Son horas reales: el recargo del 50% o del 100% no las aumenta. Por eso pueden no coincidir
+  con las barras del Resumen.
+- Si el proyecto tiene **adicionales**, la lista los incluye y la columna **Dónde** dice en cuál se usó cada vehículo. El
+  botón **"Ver solo los de este proyecto"** los saca.
+- Un vehículo eliminado de la flota se sigue viendo, marcado como **"Eliminado"**.
+- Es distinto de **Grúas y vehículos asignados**, más abajo: eso son las entregas y devoluciones registradas en
+  **Asignaciones**.
+
+Si falta un vehículo, revisá en Carga de Horas que el registro tenga elegidos el **proyecto** y la **grúa**, y que esté
+aprobado. La pestaña Pañol se ve con el permiso de ver asignaciones.
+
 ## Asignar Supervisores del Cliente
 
 Dentro de la ficha de un proyecto hay una sección **"Asignación de Supervisores"**: se eligen,
@@ -183,4 +202,4 @@ con el visor de Microsoft); **no se descarga**, salvo que toques **Descargar** e
 ícono y el botón no aparecen. Lo ve cualquiera con acceso a Proyectos, igual que el N° de cotización;
 para agregar o quitar archivos hay que ir a **Pedidos de Cotización**.
 
-<!-- ref: conmomet-app/src/components/projects/QuoteRequestFilesButton.tsx, conmomet-app/src/app/dashboard/additionals/page.tsx, conmomet-app/src/app/dashboard/projects/page.tsx, conmomet-app/src/app/dashboard/projects/[id]/page.tsx, conmomet-app/src/components/common/ListFilters.tsx, api_conmomet/controllers/projectController.js, api_conmomet/services/projectFactory.js, conmomet-app/src/components/budgets/TotalWithTax.tsx, conmomet-app/src/components/budgets/ClientBudgetNumberLabel.tsx, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js -->
+<!-- ref: conmomet-app/src/components/projects/QuoteRequestFilesButton.tsx, conmomet-app/src/app/dashboard/additionals/page.tsx, conmomet-app/src/app/dashboard/projects/page.tsx, conmomet-app/src/app/dashboard/projects/[id]/page.tsx, conmomet-app/src/components/common/ListFilters.tsx, api_conmomet/controllers/projectController.js, api_conmomet/services/projectFactory.js, conmomet-app/src/components/budgets/TotalWithTax.tsx, conmomet-app/src/components/budgets/ClientBudgetNumberLabel.tsx, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js, conmomet-app/src/components/projects/VehicleUsageList.tsx, api_conmomet/services/vehicleUsageService.js -->
