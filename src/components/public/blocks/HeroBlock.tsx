@@ -36,9 +36,7 @@ export default function HeroBlock({ block, manifest }: BlockProps<'hero'>) {
       <div
         className={`mx-auto grid w-full max-w-6xl items-center gap-12 ${hasMedia ? 'lg:grid-cols-[1.15fr_0.85fr]' : ''}`}
       >
-        <div className="relative">
-          {/* Halo: el texto queda sobre un fondo casi liso aunque detrás esté lo más cargado del plano */}
-          <div className="hero-halo -z-10 hidden sm:block" aria-hidden="true" />
+        <div>
           {content.eyebrow && (
             <Reveal>
               <p className="inline-flex items-center gap-2 rounded-full border border-pub-line bg-white/70 px-3.5 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-pub-brand-deep backdrop-blur">
@@ -48,13 +46,14 @@ export default function HeroBlock({ block, manifest }: BlockProps<'hero'>) {
             </Reveal>
           )}
           <Reveal delay={0.08}>
-            <h1 className="font-display mt-6 text-5xl font-extrabold tracking-tight text-pub-navy md:text-7xl">
+            {/* Sin velo detrás: el plano se ve igual que en el resto del hero; solo un resplandor fino alrededor de las letras */}
+            <h1 className="font-display mt-6 text-5xl font-extrabold tracking-tight text-pub-navy [text-shadow:0_0_10px_var(--pub-bg)] md:text-7xl">
               {legalName}
             </h1>
           </Reveal>
           {content.subtitle && (
             <Reveal delay={0.16}>
-              <p className="mt-6 max-w-xl text-lg font-medium uppercase leading-snug tracking-wide text-pub-muted md:text-xl">
+              <p className="mt-6 max-w-xl text-lg font-medium uppercase leading-snug tracking-wide text-pub-muted [text-shadow:0_0_8px_var(--pub-bg)] md:text-xl">
                 <RichText>{content.subtitle}</RichText>
               </p>
             </Reveal>
