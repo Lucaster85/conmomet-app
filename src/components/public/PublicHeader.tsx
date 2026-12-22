@@ -118,11 +118,12 @@ export default function PublicHeader({ navItems, contactHref }: PublicHeaderProp
         </button>
       </div>
 
-      {/* Menú mobile: overlay a pantalla completa debajo del header */}
+      {/* Menú mobile: ocupa el resto de la pantalla debajo del header. Va `absolute` con alto propio y no `fixed`: el
+          backdrop-blur del header lo vuelve la referencia de sus hijos `fixed`, y con `bottom-0` el menú quedaba sin alto. */}
       <div
         id="menu-mobile"
         hidden={!open}
-        className="fixed inset-x-0 top-14 bottom-0 overflow-y-auto bg-pub-bg px-5 py-8 lg:hidden"
+        className="absolute inset-x-0 top-full h-[calc(100dvh-3.5rem)] overflow-y-auto bg-pub-bg px-5 py-8 lg:hidden"
       >
         <nav aria-label="Menú móvil" className="flex flex-col gap-1">
           {navItems.map((item) => (
