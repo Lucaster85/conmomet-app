@@ -23,6 +23,7 @@ import ProjectCodeLabel from '../../../../components/projects/ProjectCodeLabel';
 import ProjectLogPanel from '../../../../components/projects/ProjectLogPanel';
 import ManualHoursPanel from '../../../../components/projects/ManualHoursPanel';
 import HourProgress from '../../../../components/projects/HourProgress';
+import VehicleUsageList from '../../../../components/projects/VehicleUsageList';
 import QuoteRequestFilesButton from '../../../../components/projects/QuoteRequestFilesButton';
 import IconTileGrid, { IconTileItem } from '../../../../components/common/IconTileGrid';
 import GearSpinner from '../../../../components/GearSpinner';
@@ -140,6 +141,7 @@ export default function ProjectDetailPage() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState(0);
   const [includeChildrenHours, setIncludeChildrenHours] = useState(true);
+  const [includeChildrenVehicles, setIncludeChildrenVehicles] = useState(true);
 
   // Planilla Diaria state
   const [selectedMonday, setSelectedMonday] = useState<string>(getMondayStr());
@@ -318,6 +320,7 @@ export default function ProjectDetailPage() {
     code: sp.code,
     parent: { id: project.id, code: project.code },
   });
+  const hasChildren = (project.subprojects || []).length > 0;
   const openChild = (sp: NonNullable<typeof project.subprojects>[number]) =>
     router.push(sp.is_additional && hasAdditionalsRead ? `/dashboard/additionals/${sp.id}` : `/dashboard/projects/${sp.id}`);
 
@@ -1008,9 +1011,26 @@ export default function ProjectDetailPage() {
         </Paper>
       )}
 
-      {/* Tab Pañol: Herramientas y grúas/vehículos asignados a este proyecto */}
+      {/* Tab Pañol: vehículos utilizados (según las horas) + herramientas y grúas/vehículos asignados a este proyecto */}
       {tab === panolTabIndex && (
         <Paper sx={{ p: 3 }}>
+          <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
+            <Typography variant="h6" fontWeight={700}>Vehículos utilizados</Typography>
+            {hasChildren && (
+              <Button size="small" onClick={() => setIncludeChildrenVehicles(!includeChildrenVehicles)}>
+                {includeChildrenVehicles ? 'Ver solo los de este proyecto' : 'Incluir los de adicionales'}
+              </Button>
+            )}
+          </Box>
+          <Typography variant="body2" color="text.secondary" mb={2}>
+            Según las horas aprobadas de Carga de Horas que tienen grúa/vehículo.
+          </Typography>
+          <VehicleUsageList
+            usage={(hasChildren && includeChildrenVehicles ? project.vehicle_usage_total : project.vehicle_usage_own) || []}
+            showProjects={hasChildren && includeChildrenVehicles}
+          />
+          <Divider sx={{ my: 3 }} />
+
           {loadingAssignments ? (
             <Box display="flex" justifyContent="center" py={3}><GearSpinner size={24} /></Box>
           ) : (

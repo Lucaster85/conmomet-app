@@ -17,6 +17,7 @@ import ProjectCodeLabel from '../../../../components/projects/ProjectCodeLabel';
 import ProjectLogPanel from '../../../../components/projects/ProjectLogPanel';
 import ManualHoursPanel from '../../../../components/projects/ManualHoursPanel';
 import HourProgress from '../../../../components/projects/HourProgress';
+import VehicleUsageList from '../../../../components/projects/VehicleUsageList';
 import NotifyFinishDialog from '../../../../components/additionals/NotifyFinishDialog';
 import AssignAdditionalDialog from '../../../../components/additionals/AssignAdditionalDialog';
 import AssignmentTimeline from '@/components/common/AssignmentTimeline';
@@ -686,6 +687,17 @@ export default function AdditionalDetailPage() {
           onChanged={refreshHours}
         />
       </Paper>
+
+      {/* Vehículos utilizados (FLOWS.md §118): referencia, aparece solo si hay horas cargadas con grúa/vehículo. */}
+      {(additional.vehicle_usage_own || []).length > 0 && (
+        <Paper sx={{ p: 2, mb: 2 }}>
+          <Typography variant="h6" fontWeight={700} mb={0.5}>Vehículos utilizados</Typography>
+          <Typography variant="body2" color="text.secondary" mb={2}>
+            Según las horas aprobadas de Carga de Horas que tienen grúa/vehículo.
+          </Typography>
+          <VehicleUsageList usage={additional.vehicle_usage_own || []} />
+        </Paper>
+      )}
 
       {/* Asignaciones (FLOWS.md §88): el ida y vuelta de responsables, la finalización y los eventos del presupuesto. */}
       <Paper sx={{ p: 2, mb: 2 }}>

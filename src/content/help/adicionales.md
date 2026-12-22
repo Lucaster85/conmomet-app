@@ -78,6 +78,12 @@ manuales"**, con rubro, horas, fecha y un detalle obligatorio. Descuentan de la 
 modifican el presupuesto, la liquidación ni las OCAs, y se anulan con motivo (no se editan ni se borran). Todo el
 detalle está en el tema **Proyectos**, sección "Horas manuales".
 
+### Vehículos utilizados
+
+Si en esas horas se eligió una **grúa/vehículo**, la ficha del adicional muestra debajo de Horas el bloque **"Vehículos
+utilizados"**: cada vehículo con sus horas de uso, días, y primer y último uso. Cuenta solo las horas aprobadas; si no hay
+ninguna con vehículo, el bloque no aparece. Cómo se cuentan está explicado en el tema **Proyectos**.
+
 ## Cargar materiales
 
 En la sección **Materiales** del adicional se cargan **material, cantidad, unidad, proveedor** y —con
@@ -208,4 +214,4 @@ Los botones **"Notificar finalización"** y **"Asignar"** (y la asignación en e
 **modificar adicionales** (**additionals_update**). Las listas de personas para elegir no piden ningún permiso
 extra. El historial de asignaciones lo ve cualquiera que pueda ver el adicional.
 
-<!-- ref: conmomet-app/src/app/dashboard/additionals/page.tsx, conmomet-app/src/app/dashboard/additionals/[id]/page.tsx, conmomet-app/src/utils/projectCode.ts, conmomet-app/src/components/additionals/NotifyFinishDialog.tsx, conmomet-app/src/components/additionals/AssignAdditionalDialog.tsx, conmomet-app/src/components/common/AssignmentTimeline.tsx, conmomet-app/src/components/common/AdditionalPendingBudgetAlert.tsx, conmomet-app/src/components/common/AdditionalAssignedAlert.tsx, api_conmomet/services/additionalAssignmentService.js, api_conmomet/controllers/additionalController.js, api_conmomet/services/additionalBudgetService.js, api_conmomet/services/budgetMaterialService.js, api_conmomet/services/projectFactory.js, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js -->
+<!-- ref: conmomet-app/src/app/dashboard/additionals/page.tsx, conmomet-app/src/app/dashboard/additionals/[id]/page.tsx, conmomet-app/src/utils/projectCode.ts, conmomet-app/src/components/additionals/NotifyFinishDialog.tsx, conmomet-app/src/components/additionals/AssignAdditionalDialog.tsx, conmomet-app/src/components/common/AssignmentTimeline.tsx, conmomet-app/src/components/common/AdditionalPendingBudgetAlert.tsx, conmomet-app/src/components/common/AdditionalAssignedAlert.tsx, api_conmomet/services/additionalAssignmentService.js, api_conmomet/controllers/additionalController.js, api_conmomet/services/additionalBudgetService.js, api_conmomet/services/budgetMaterialService.js, api_conmomet/services/projectFactory.js, conmomet-app/src/components/projects/ManualHoursPanel.tsx, api_conmomet/controllers/manualHoursController.js, api_conmomet/services/projectHoursService.js, conmomet-app/src/components/projects/VehicleUsageList.tsx, api_conmomet/services/vehicleUsageService.js -->
