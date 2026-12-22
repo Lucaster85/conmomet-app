@@ -17,7 +17,7 @@ import { PayrollEntry, PayrollService, PayPeriod, PayrollLine, PayrollAdjustment
 import LoanDeductionDialog from '@/components/loans/LoanDeductionDialog';
 import LoanReceiptLines from '@/components/loans/LoanReceiptLines';
 import { entryLoanFlag, summarizeEntryLoans } from '@/utils/loanInstallments';
-import { buildDisplayLines, isWorkedHolidayLine, type DisplayLine, type PeriodHoliday } from './displayLines';
+import { buildDisplayLines, holidaysForEmployee, isWorkedHolidayLine, type DisplayLine, type PeriodHoliday } from './displayLines';
 import SignaturePad from '../../../../../components/SignaturePad';
 import { TokenManager, userHasPermission } from '../../../../../utils/auth';
 import { isFixedSalaryPayType, payTypeLabel } from '../../../../../utils/payType';
@@ -1213,7 +1213,10 @@ export default function PayrollPage() {
                     if (detailEntry.lines && detailEntry.lines.length > 0) {
                       const isFixedSalary = isFixedSalaryPayType(detailEntry.employee?.pay_type);
 
-                      const displayLines = buildDisplayLines(detailEntry.lines, isFixedSalary, periodHolidays);
+                      const displayLines = buildDisplayLines(
+                        detailEntry.lines, isFixedSalary,
+                        holidaysForEmployee(detailEntry.lines, periodHolidays, detailEntry.employee?.hire_date, detailEntry.attendance)
+                      );
 
                       const totalHours = isFixedSalary
                         ? 0
@@ -1632,7 +1635,10 @@ export default function PayrollPage() {
                   if (entry.lines && entry.lines.length > 0) {
                     const isFixedSalary = isFixedSalaryPayType(entry.employee?.pay_type);
 
-                    const displayLines = buildDisplayLines(entry.lines, isFixedSalary, periodHolidays);
+                    const displayLines = buildDisplayLines(
+                      entry.lines, isFixedSalary,
+                      holidaysForEmployee(entry.lines, periodHolidays, entry.employee?.hire_date, entry.attendance)
+                    );
 
                     const totalHours = isFixedSalary
                       ? 0

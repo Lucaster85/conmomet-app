@@ -33,6 +33,27 @@ const joinHolidays = (hs: PeriodHoliday[]): string | undefined =>
   hs.length > 0 ? hs.map(formatHoliday).join(' · ') : undefined;
 
 /**
+ * Feriados del período que el motor le liquida al empleado: no cuentan los anteriores a su ingreso ni
+ * los que caen en sus vacaciones (ese día ya se paga en la línea "Vacaciones"). Una quincena liquidada
+ * antes de esa regla puede tener más feriados pagos que estos: ahí se vuelve a la lista completa.
+ */
+export function holidaysForEmployee(
+  lines: PayrollLine[],
+  holidays: PeriodHoliday[],
+  hireDate?: string | null,
+  attendance: { date: string; status: string }[] = []
+): PeriodHoliday[] {
+  const vacationDates = new Set(attendance.filter((a) => a.status === 'vacation').map((a) => a.date.slice(0, 10)));
+  const payable = holidays.filter((h) => {
+    const date = h.date.slice(0, 10);
+    return !vacationDates.has(date) && !(hireDate && date < hireDate.slice(0, 10));
+  });
+  const nonWorkedHours = lines.filter(isNonWorkedHolidayLine).reduce((s, l) => s + Number(l.quantity || 0), 0);
+  const paidCount = Math.round(nonWorkedHours / HOURS_PER_HOLIDAY) + (lines.some(isWorkedHolidayLine) ? 1 : 0);
+  return paidCount > payable.length ? holidays : payable;
+}
+
+/**
  * Qué feriados del período corresponden a las líneas de feriado trabajado y no trabajado de un
  * empleado, sin consultar sus horas: se deduce de cuántos feriados no trabajó (horas "Feriado NT" / 8).
  * Si en la quincena hay más de un feriado y trabajó solo algunos, no se puede saber cuál fue cuál:
