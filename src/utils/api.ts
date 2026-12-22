@@ -3332,6 +3332,7 @@ export interface PayrollEntry {
     status: string;
   };
   lines?: PayrollLine[];
+  attendance?: { date: string; status: string }[]; // faltas, licencias y vacaciones del período
   pep_summary?: PepSummary;
   rate_fallback_warnings?: { concept_id: number; label: string }[];
 }

@@ -129,8 +129,14 @@ neto de la quincena, pero **no cuenta para el aguinaldo (SAC)**. El caso típico
   algunos, no se muestra la fecha (no se puede saber cuál fue cuál). Esto vale también para
   quincenas ya cerradas. En el Excel de **Exportar Horas** hay una columna **Hs Feriado**, y esas
   horas ya no se cuentan dentro de "Hs Regulares".
+
+  Un feriado no trabajado **no se paga** en dos casos: si es **anterior a la fecha de ingreso** del
+  empleado (por ejemplo, ingresó el 15/12 y el feriado fue el 8/12) y si cae **dentro de sus
+  vacaciones**, porque ese día ya se cobra en la línea "Vacaciones". Si la fecha de ingreso está mal
+  cargada, corregila en la ficha del empleado y volvé a generar la quincena.
 - **Vacaciones**: en el recibo aparecen en su propia línea, separadas de lo trabajado.
-  - **Jornalizados:** cobran los **días corridos** de vacaciones, a 8 horas por día.
+  - **Jornalizados:** cobran los **días corridos** de vacaciones, a 8 horas por día. Un feriado en
+    el medio es un día más de vacaciones: no se paga aparte.
   - **Mensualizados y quincenales:** depende de cómo liquide la empresa, de una de estas dos formas:
     - **Según la ley:** se pagan los **días corridos** a **sueldo ÷ 25** y se descuentan del sueldo
       los días hábiles (lunes a viernes). Ese mes cobran más que un mes normal.
@@ -138,6 +144,10 @@ neto de la quincena, pero **no cuenta para el aguinaldo (SAC)**. El caso típico
       del sueldo y se pagan por igual importe en la línea "Vacaciones".
 
     En los quincenales, el **sueldo ÷ 25** se calcula sobre el sueldo del mes (dos quincenas).
+- **Ingreso a mitad de período** (mensualizados y quincenales): se paga **sueldo del mes ÷ 30 × días
+  corridos desde el ingreso**, y la línea dice cuántos días son: "Sueldo base (17 días desde el
+  ingreso)". En los quincenales, el sueldo del mes son dos quincenas. Usa la **fecha de ingreso** de la
+  ficha del empleado: si está mal, corregila y volvé a generar.
 - **Licencia médica**: se descuenta del sueldo (o de las horas) y se paga aparte, en su propia línea.
 - **Faltas injustificadas**: se descuentan, el día completo o las horas que se hayan cargado (por
   ejemplo, una llegada tarde). Las faltas **justificadas** solo aplican a jornalizados (un
